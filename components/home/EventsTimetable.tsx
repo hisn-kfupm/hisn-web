@@ -12,6 +12,7 @@ import { t, type StringKey } from '@/lib/i18n/t'
 import { LayCourses } from './LayCourses'
 import type { Locale } from '@/lib/i18n/locale'
 import { localePath } from '@/lib/i18n/paths'
+import { EventTitle } from '@/components/EventTitle'
 
 type Props = {
   locale: Locale
@@ -81,7 +82,7 @@ function TimetableRow({ locale, event, taken }: { locale: Locale; event: PublicE
           )}
           <h3 className="text-[1.1875rem] leading-[1.5] font-bold lg:text-[1.5rem] lg:leading-[1.45]">
             <Link href={localePath(locale, `/events/${event.id}`)} className="tt-ink text-deep no-underline after:absolute after:inset-0 after:z-10">
-              {event.title}
+              <EventTitle event={event} locale={locale} />
               <span className="sr-only">{t(locale, 'a11y.when', { when: formatRiyadh(event.startsAt, 'datetime', locale) })}</span>
             </Link>
           </h3>

@@ -6,6 +6,10 @@ import { departments } from '@/lib/data/labels'
 import { standInPageIds } from '@/lib/events/stand-in'
 import { LOCALES } from '@/lib/i18n/locale'
 
+// no database in unit tests: the stand-in events (tests/fixtures), as the queries' own db test reads the seed
+vi.mock('@/lib/events/queries', () => import('@/tests/fixtures/event-queries'))
+vi.mock('@/lib/events/seats', () => import('@/tests/fixtures/event-seats'))
+
 // the sign-in page's form reaches server-only code (its action), as other page tests do
 vi.mock('server-only', () => ({}))
 // the event page reads its row per request

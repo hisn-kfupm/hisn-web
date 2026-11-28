@@ -15,6 +15,8 @@ import { formatRiyadh } from '@/lib/time/riyadh'
 import { youtubeId } from '@/lib/youtube'
 import type { Locale } from '@/lib/i18n/locale'
 import { localePath } from '@/lib/i18n/paths'
+import { EventTitle } from '@/components/EventTitle'
+import { eventText } from '@/lib/events/text'
 
 /** ?d=<CODE>: a department code from data/departments.json, or null (no filter) for anything else */
 export function libraryDepartment(param: string | string[] | undefined): string | null {
@@ -93,9 +95,9 @@ function RecordingItem({ locale, event }: { locale: Locale; event: PublicEvent }
   const cover = eventCover(event)
   return (
     <li id={`recording-${event.id}`} className="recording-item scroll-mt-[calc(var(--header-h)+1.5rem)]">
-      <VideoCard videoId={id} title={event.title} playLabel={t(locale, 'library.play', { title: event.title })} cardId={String(event.id)} fallback={{ src: cover.src, blurDataURL: cover.remote ? undefined : cover.blurDataURL }}>
+      <VideoCard videoId={id} title={eventText(event, locale).title} playLabel={t(locale, 'library.play', { title: eventText(event, locale).title })} cardId={String(event.id)} fallback={{ src: cover.src, blurDataURL: cover.remote ? undefined : cover.blurDataURL }}>
         {event.departmentCode && <p className="mt-4 text-label text-accent-strong">{t(locale, `dept.${event.departmentCode}.title` as StringKey)}</p>}
-        <h3 className="mt-1 text-[1.0625rem] leading-[1.55] font-bold text-deep lg:text-[1.125rem]">{event.title}</h3>
+        <h3 className="mt-1 text-[1.0625rem] leading-[1.55] font-bold text-deep lg:text-[1.125rem]"><EventTitle event={event} locale={locale} /></h3>
         <p className="mt-1 text-small text-muted">{formatRiyadh(event.startsAt, 'date', locale)}</p>
       </VideoCard>
     </li>
