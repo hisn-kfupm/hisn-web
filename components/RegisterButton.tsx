@@ -10,7 +10,7 @@ import { afterCancel, afterJoin, afterRegister, type Notice, type Outcome } from
 import type { RegisterLabels } from '@/lib/events/register-labels'
 import type { ButtonState, CancelResult, JoinWaitlistResult, RegisterResult } from '@/lib/events/types'
 import { fmtNum } from '@/lib/i18n/number'
-import { useProfileGate } from '@/lib/profile/gate-stub' // swap for D2-7's useProfileGate once it merges
+import { useProfileGate } from '@/lib/profile/gate'
 import type { Locale } from '@/lib/i18n/locale'
 
 type Actions = {
@@ -41,8 +41,9 @@ type Kind = 'register' | 'join' | 'cancel'
  * The register control on the event page (dev-1 D1-11, spec §7.4), in all eight states. Signed
  * out, every actionable state is a link to sign in that comes back here. Cancel and leave ask
  * first in a ConfirmDialog. While an action runs every button is disabled (useTransition); a
- * { needsProfile: true } result goes to useProfileGate with a retry of the same action. The stub
- * actions persist nothing, so the new state is kept here until the next page load.
+ * { needsProfile: true } result goes to useProfileGate (D2-7), which opens the profile step and
+ * runs the same action again once the profile is saved. The new state is kept here until the
+ * next page load.
  */
 export function RegisterButton({ locale, eventId, state: initialState, position: initialPosition, signedIn, recordingUrl, actions, labels, reopensAs = 'open', onChange }: Props) {
   const [here, setHere] = useState({ state: initialState, position: initialPosition })
@@ -52,7 +53,7 @@ export function RegisterButton({ locale, eventId, state: initialState, position:
   const gate = useProfileGate()
   const { state, position } = here
 
-  const apply = (outcome: Outcome, retry: () => void) => {
+  const apply = (outcome: Outcome, retry: () => Promise<void>) => {
     if (outcome.gate) {
       gate(retry)
       return
@@ -73,7 +74,7 @@ export function RegisterButton({ locale, eventId, state: initialState, position:
             : kind === 'join'
               ? afterJoin(await actions.joinWaitlist(eventId), now, reopensAs)
               : afterCancel(await actions.cancel(eventId), now, reopensAs)
-        startTransition(() => apply(outcome, () => run(kind)))
+        startTransition(() => apply(outcome, async () => run(kind)))
       } catch {
         setNotice('error')
       }
