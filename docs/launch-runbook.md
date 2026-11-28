@@ -13,8 +13,8 @@
 
 ## Before the rehearsal
 
-- [ ] The TTL on the hisn-sa.org records is 1 min (lowered in A-8). Cloudflare → hisn-sa.org → DNS → Records, TTL column.
-- [ ] The new project is deployed: the latest **Main** run on GitHub shows `migrate-dev` → `migrate-prod` → `deploy` green (A-8), and the private production address serves the site.
+- [x] The TTL on the hisn-sa.org records is 1 min (lowered in A-8). Cloudflare → hisn-sa.org → DNS → Records, TTL column. (28 Nov: 1 min.)
+- [x] The new project is deployed: the latest **Main** run on GitHub shows `migrate-dev` → `migrate-prod` → `deploy` green (A-8), and the private production address serves the site. (28 Nov: green, site served.)
 - [x] No CAA record blocks Vercel's certificates (28 Nov: none). Empty output is fine; otherwise the list must include `letsencrypt.org`:
 
 ```bash
