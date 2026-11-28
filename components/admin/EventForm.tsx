@@ -2,7 +2,8 @@
 import { useEffect, useId, useRef, useState, useTransition, type FormEvent, type ReactNode } from 'react'
 import { unstable_rethrow, useRouter } from 'next/navigation'
 import { CircleAlert, CircleCheck } from 'lucide-react'
-import { saveEvent } from '@/app/admin/actions'
+import { saveEvent, type ChangedField } from '@/app/admin/actions'
+import { WarningBanners } from '@/components/admin/WarningBanners'
 import { Button } from '@/components/ui/Buttons'
 import { Icon } from '@/components/ui/Icon'
 import { eventErrors, eventSchema, type EventInput } from '@/lib/admin/event-schema'
@@ -25,7 +26,11 @@ type Props = {
   initial: EventInput
   /** this edit page was opened right after the event was created (?saved=1) */
   justSaved?: boolean
+  /** people registered now (edit), for the warning after a change they should hear about (D1-15) */
+  registered?: number
 }
+
+type Warnings = { capacityWarning?: { registered: number; capacity: number }; changed?: ChangedField[] }
 
 const labelClass = 'mb-2 block text-small font-semibold text-deep'
 const fieldClass =
@@ -59,7 +64,7 @@ function Section({ legend, hint, hintId, children }: { legend: StringKey; hint?:
   )
 }
 
-export function EventForm({ initial, justSaved = false }: Props) {
+export function EventForm({ initial, justSaved = false, registered = 0 }: Props) {
   const base = useId()
   const router = useRouter()
   const form = useRef<HTMLFormElement>(null)
@@ -67,6 +72,8 @@ export function EventForm({ initial, justSaved = false }: Props) {
   const [meetingUrl, setMeetingUrl] = useState(initial.meetingUrl ?? '')
   const [errors, setErrors] = useState<FieldErrors>({})
   const [saved, setSaved] = useState(justSaved)
+  const [warnings, setWarnings] = useState<Warnings | null>(null)
+  const warningsRef = useRef<HTMLDivElement>(null)
   const [pending, startTransition] = useTransition()
   // after errors are shown, the first field that has one takes focus
   const [focusError, setFocusError] = useState(0)
@@ -74,6 +81,11 @@ export function EventForm({ initial, justSaved = false }: Props) {
   useEffect(() => {
     if (focusError) form.current?.querySelector<HTMLElement>('[aria-invalid="true"]')?.focus()
   }, [focusError])
+
+  // a save with warnings takes the reader to them, at the top of the form
+  useEffect(() => {
+    if (warnings) warningsRef.current?.focus()
+  }, [warnings])
 
   function show(next: FieldErrors) {
     setErrors(next)
@@ -107,6 +119,7 @@ export function EventForm({ initial, justSaved = false }: Props) {
   function submit(e: FormEvent<HTMLFormElement>) {
     e.preventDefault()
     setSaved(false)
+    setWarnings(null)
     const input = readForm(new FormData(e.currentTarget), initial.id, format, meetingUrl)
     const checked = eventSchema.safeParse(input)
     if (!checked.success) return show(eventErrors(checked.error))
@@ -120,6 +133,9 @@ export function EventForm({ initial, justSaved = false }: Props) {
           router.replace(`/admin/events/${result.id}?saved=1`)
         } else {
           setSaved(true)
+          if (result.capacityWarning || result.changedFieldsWithRegistrants) {
+            setWarnings({ capacityWarning: result.capacityWarning, changed: result.changedFieldsWithRegistrants })
+          }
           router.refresh()
         }
       } catch (error) {
@@ -134,6 +150,11 @@ export function EventForm({ initial, justSaved = false }: Props) {
 
   return (
     <form ref={form} onSubmit={submit} noValidate aria-busy={pending} className="mt-10 max-w-4xl">
+      {warnings && (
+        <div ref={warningsRef} tabIndex={-1} className="mb-6 outline-none">
+          <WarningBanners capacityWarning={warnings.capacityWarning} changed={warnings.changed} registered={registered} />
+        </div>
+      )}
       <div className="grid gap-10 border border-line bg-white p-5 sm:p-8">
         <Section legend="admin.form.section.about">
           <div className="sm:col-span-2">
