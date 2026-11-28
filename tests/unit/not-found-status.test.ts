@@ -13,7 +13,7 @@ vi.mock('@/lib/events/queries', () => import('@/tests/fixtures/event-queries'))
 import { config, proxy } from '@/proxy'
 import { departments } from '@/lib/data/labels'
 import { STAND_IN_IDS } from '@/tests/fixtures/stand-in'
-import { isMissingPage, NOT_FOUND_PATH } from '@/lib/routing/missing'
+import { isMissingPage, notFoundPath } from '@/lib/routing/missing'
 
 /*
   Unknown department and event pages must answer 404, not 200 (Abdullah, 22 Nov). With Cache
@@ -53,16 +53,21 @@ describe('proxy', () => {
   const run = (path: string) => proxy(new NextRequest(`http://localhost${path}`))
 
   // Unprefixed paths are redirected to /ar first (D2-4, tests/unit/proxy.test.ts), so these carry a locale.
-  it('rewrites a missing page to the 404 page before it renders', async () => {
-    for (const p of ['/ar/departments/nope', '/en/events/999999', '/ar/events/abc', `/en/events/${STAND_IN_IDS.draft}`]) {
-      expect((await run(p)).headers.get('x-middleware-rewrite'), p).toBe(`http://localhost${NOT_FOUND_PATH}`)
+  it('rewrites a missing page to the 404 page in its own language, before it renders', async () => {
+    for (const p of ['/ar/departments/nope', '/ar/events/abc']) {
+      expect((await run(p)).headers.get('x-middleware-rewrite'), p).toBe('http://localhost/ar/_not-found-page')
+    }
+    for (const p of ['/en/events/999999', `/en/events/${STAND_IN_IDS.draft}`, '/en/departments/nope']) {
+      expect((await run(p)).headers.get('x-middleware-rewrite'), p).toBe('http://localhost/en/_not-found-page')
     }
   })
 
-  it('targets a path under a real locale, so it still matches no route once pages live under app/[locale]', () => {
+  it('targets a path under a real locale that no page claims, which app/[locale]/[...rest] answers with notFound()', () => {
     // '/_not-found-page' would match app/[locale] (locale "_not-found-page") and get Next's bare 404;
     // '/_not-found' is cached for a year
-    expect(NOT_FOUND_PATH).toMatch(/^\/(ar|en)\/[^/]+$/)
+    expect(notFoundPath('/ar/events/1')).toBe('/ar/_not-found-page')
+    expect(notFoundPath('/en/departments/nope')).toBe('/en/_not-found-page')
+    expect(notFoundPath('/events/1')).toBe('/ar/_not-found-page')
   })
 
   it('lets real pages through untouched, a cancelled event included', async () => {

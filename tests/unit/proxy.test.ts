@@ -12,7 +12,6 @@ vi.mock('@supabase/ssr', () => ({ createServerClient: ssr.createServerClient }))
 import { config, proxy } from '@/proxy'
 import nextConfig from '@/next.config'
 import { departments } from '@/lib/data/labels'
-import { NOT_FOUND_PATH } from '@/lib/routing/missing'
 
 beforeEach(() => {
   vi.clearAllMocks()
@@ -64,10 +63,9 @@ describe("PR #8's 404 after the redirect", () => {
     expect(location(await run('/departments/nope'))).toMatch(/\/ar\/departments\/nope$/)
   })
 
-  it('rewrites a missing page under a locale to the 404 page', async () => {
-    for (const p of ['/ar/departments/nope', '/en/events/999999']) {
-      expect((await run(p)).headers.get('x-middleware-rewrite'), p).toBe(`http://localhost${NOT_FOUND_PATH}`)
-    }
+  it('rewrites a missing page under a locale to the 404 page in that language', async () => {
+    expect((await run('/ar/departments/nope')).headers.get('x-middleware-rewrite')).toBe('http://localhost/ar/_not-found-page')
+    expect((await run('/en/events/999999')).headers.get('x-middleware-rewrite')).toBe('http://localhost/en/_not-found-page')
   })
 
   it('leaves a real department page alone', async () => {
