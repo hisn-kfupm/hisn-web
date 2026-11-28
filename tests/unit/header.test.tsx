@@ -7,11 +7,15 @@ vi.mock('next/navigation', async (original) => ({
   usePathname: () => nav.pathname,
   useSearchParams: () => new URLSearchParams(nav.search),
 }))
-// the stand-in for D2-4's signOut(locale)
-vi.mock('@/lib/auth/sign-out-stub', () => ({ signOut: vi.fn(async () => {}) }))
+// the live entry waits for the request first
+vi.mock('next/server', async (original) => ({ ...(await original<typeof import('next/server')>()), connection: vi.fn(async () => {}) }))
+// the real session (D2-4): signed out unless a test says otherwise
+const auth = vi.hoisted(() => ({ session: null as null | { userId: string; email: string } }))
+vi.mock('@/lib/auth/session', () => ({ getSession: vi.fn(async () => auth.session), signOut: vi.fn(async () => {}) }))
 
 import { Header } from '@/components/Header'
-import { signOut } from '@/lib/auth/sign-out-stub'
+import { AuthEntry } from '@/components/AuthEntry'
+import { signOut } from '@/lib/auth/session'
 import { departments } from '@/lib/data/labels'
 import { t } from '@/lib/i18n/t'
 
@@ -19,6 +23,7 @@ afterEach(() => {
   nav.pathname = '/ar'
   nav.search = ''
   vi.mocked(signOut).mockClear()
+  auth.session = null
 })
 
 const authEntry = (container: HTMLElement) => container.querySelector('[data-testid="auth-entry"]')
@@ -85,5 +90,22 @@ describe('Header', () => {
     fireEvent.click(screen.getByRole('button', { name: t(locale, 'auth.accountMenu') }))
     fireEvent.click(screen.getByRole('button', { name: t(locale, 'auth.signOut') }))
     expect(signOut).toHaveBeenCalledWith(locale)
+  })
+
+  it('reads the visitor’s own session for the live entry: signed out, the sign-in button', async () => {
+    const { container } = render(await AuthEntry({ locale: 'en' }))
+    expect(container.querySelector('a[href="/en/sign-in"]')).not.toBeNull()
+  })
+
+  it('reads the visitor’s own session for the live entry: signed in, the account menu', async () => {
+    auth.session = { userId: 'u1', email: 'a@b.com' }
+    render(await AuthEntry({ locale: 'ar' }))
+    expect(screen.getByRole('button', { name: t('ar', 'auth.accountMenu') })).toBeInTheDocument()
+    expect(document.querySelector('a[href="/ar/sign-in"]')).toBeNull()
+  })
+
+  it('without a session prop, the header shows sign-in until the live entry streams in', () => {
+    const { container } = render(<Header locale="en" />)
+    expect(container.querySelector('[data-testid="auth-entry"] a[href="/en/sign-in"]')).not.toBeNull()
   })
 })

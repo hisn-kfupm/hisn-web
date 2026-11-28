@@ -3,7 +3,7 @@ import type { Metadata } from 'next'
 import { generateMetadata as layoutMetadata } from '@/app/[locale]/layout'
 import { alternatesFor } from '@/lib/i18n/alternates'
 import { departments } from '@/lib/data/labels'
-import { standInPageIds } from '@/lib/events/stand-in'
+import { standInPageIds } from '@/tests/fixtures/stand-in'
 import { LOCALES } from '@/lib/i18n/locale'
 
 // no database in unit tests: the stand-in events (tests/fixtures), as the queries' own db test reads the seed

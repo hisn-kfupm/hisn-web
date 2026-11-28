@@ -44,8 +44,8 @@ export default async function RootLayout({ children, params }: { children: React
       <body className="antialiased">
         <SkipLink locale={locale} />
         <ProgressHairline />
-        {/* session is null until D2-4 (getSession) merges — dev-1 D1-5 stub */}
-        <Header locale={locale} session={null} />
+        {/* the visitor's session is read inside the header's Suspense boundary (AuthEntry) */}
+        <Header locale={locale} />
         <main id="main" tabIndex={-1} className="min-h-dvh outline-none">{children}</main>
         <Footer locale={locale} />
       </body>

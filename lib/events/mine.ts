@@ -1,12 +1,12 @@
-import { getSession } from '@/lib/auth/session-stub'
+import { getSession } from '@/lib/auth/session'
+import { supabaseProdServer } from '@/lib/db/prod'
 
 /*
   The visitor's own place in an event (dev-1 D1-11).
 
-  STAND-IN: there is no auth (D2-4) and no registrations table (A-3) yet. getSession() is null for
-  everyone (or a demo user with DEMO_SIGNED_IN=1) and the stand-in has no registrations, so both
-  functions return null. The real queries are in each comment; the result handling is already in
-  readMyStatus / readWaitlistPosition, which the switch keeps calling.
+  Through the visitor's own session (D2-4) and client (A-2): row-level security shows only their
+  own registration row, and rpc('waitlist_position') (D2-10) answers for the caller. Signed out,
+  both are null without a query.
 */
 
 type PgError = { code?: string; message?: string } | null
@@ -35,23 +35,17 @@ export function readWaitlistPosition({ data, error }: WaitlistPositionRpcResult)
   return data ?? null
 }
 
-/**
- * Real:
- *   const db = await supabaseProdServer()
- *   // RLS returns only the visitor's own rows
- *   return readMyStatus(await db.from('registrations').select('status').eq('event_id', eventId).maybeSingle())
- */
+/** the visitor's registration status for an event: 'registered', 'waitlisted', or null */
 export async function myStatus(eventId: number): Promise<'registered' | 'waitlisted' | null> {
-  if (!(await getSession()) || !Number.isInteger(eventId)) return null
-  return readMyStatus({ data: null, error: null })
+  if (!Number.isInteger(eventId) || !(await getSession())) return null
+  const db = await supabaseProdServer()
+  // RLS returns only the visitor's own rows
+  return readMyStatus((await db.from('registrations').select('status').eq('event_id', eventId).maybeSingle()) as MyStatusQueryResult)
 }
 
-/**
- * Real:
- *   const db = await supabaseProdServer()
- *   return readWaitlistPosition(await db.rpc('waitlist_position', { p_event_id: eventId }))
- */
+/** the visitor's place on an event's waitlist, or null */
 export async function myWaitlistPosition(eventId: number): Promise<number | null> {
-  if (!(await getSession()) || !Number.isInteger(eventId)) return null
-  return readWaitlistPosition({ data: null, error: null })
+  if (!Number.isInteger(eventId) || !(await getSession())) return null
+  const db = await supabaseProdServer()
+  return readWaitlistPosition((await db.rpc('waitlist_position', { p_event_id: eventId })) as WaitlistPositionRpcResult)
 }

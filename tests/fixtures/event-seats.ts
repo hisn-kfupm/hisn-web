@@ -1,4 +1,4 @@
-import { standInRows, standInSeatsTaken } from '@/lib/events/stand-in'
+import { standInRows, standInSeatsTaken } from '@/tests/fixtures/stand-in'
 
 /*
   lib/events/seats.ts for unit tests, which have no database: seat counts from the stand-in rows.

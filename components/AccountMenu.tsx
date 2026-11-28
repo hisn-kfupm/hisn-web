@@ -6,7 +6,7 @@ import { Icon } from '@/components/ui/Icon'
 import { Bdi } from '@/components/Bdi'
 import { buttonClass } from '@/components/ui/button'
 import { useDisclosure } from '@/components/ui/useDisclosure'
-import { signOut } from '@/lib/auth/sign-out-stub' // D2-4: '@/lib/auth/session'
+import { signOut } from '@/lib/auth/session'
 import type { Locale } from '@/lib/i18n/locale'
 import { localePath } from '@/lib/i18n/paths'
 
