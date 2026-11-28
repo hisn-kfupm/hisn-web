@@ -35,8 +35,8 @@ import { t, type StringKey } from '@/lib/i18n/t'
   /events/[id], the event page (dev-1 D1-11). Seats and the visitor's own status are live, so the
   page renders per request: dev-1 asks for `dynamic = 'force-dynamic'`, which Cache Components
   replaces with reading the request (params) inside a Suspense boundary, after connection(). The
-  meeting link is never read here (PublicEvent has none). The register actions are the stub until
-  D2-11 switches this import to ./actions.ts.
+  meeting link is never read here (PublicEvent has none). The register actions are D2-11's
+  (app/events/[id]/actions.ts).
 */
 
 type Params = Promise<{ locale: string; id: string }>
