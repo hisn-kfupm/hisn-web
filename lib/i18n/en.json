@@ -259,6 +259,13 @@
   "cancel.result.already": "This was already cancelled. «مؤقت»",
   "cancel.result.started": "The event has started, so registration can't be cancelled now. «مؤقت»",
   "cancel.result.invalid": "This link isn't valid. You can cancel from the event page after signing in. «مؤقت»",
+  "unsub.page": "Unsubscribe «مؤقت»",
+  "unsub.title": "Stop Hisn announcements to this address? «مؤقت»",
+  "unsub.body": "You'll stop getting announcements of new events. Emails about events you register for still come as usual. «مؤقت»",
+  "unsub.confirm": "Yes, stop them «مؤقت»",
+  "unsub.result.done": "Done. You won't get Hisn announcements anymore. «مؤقت»",
+  "unsub.already": "Hisn announcements to this address were already stopped. «مؤقت»",
+  "unsub.invalid": "This link isn't valid. «مؤقت»",
 
   "calendar.meta.title": "Events calendar «مؤقت»",
   "calendar.timezone": "All times are Riyadh time. «مؤقت»",
