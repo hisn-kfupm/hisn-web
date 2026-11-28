@@ -184,23 +184,58 @@ describe('all-accounts', () => {
     )
   })
 
+  // Other db test files create and delete accounts while these run, so these tests never compare
+  // against a count of profiles: they check that each account made here appears exactly once.
   describe('with more accounts than one API page (max_rows = 1000)', () => {
     const PREFIX = 'a14-bulk-'
+    const BULK = 1005
+    const bulkEmails = Array.from({ length: BULK }, (_, i) => `${PREFIX}${i + 1}@test.local`)
+
+    /** how many times each bulk account appears in the export, for those not appearing exactly once */
+    function notExactlyOnce(rows: Record<string, string>[]): Record<string, number> {
+      const seen = new Map<string, number>()
+      for (const r of rows) seen.set(r['البريد الإلكتروني'], (seen.get(r['البريد الإلكتروني']) ?? 0) + 1)
+      return Object.fromEntries(bulkEmails.map((e) => [e, seen.get(e) ?? 0]).filter(([, n]) => n !== 1))
+    }
 
     beforeAll(async () => {
-      await db.query(`select tests.create_user($1 || n || '@test.local') from generate_series(1, 1005) as n`, [PREFIX])
+      await db.query(`select tests.create_user($1 || n || '@test.local') from generate_series(1, $2::int) as n`, [PREFIX, BULK])
     })
 
     afterAll(async () => {
+      vi.restoreAllMocks()
       await db.query(`delete from auth.users where email like $1`, [`${PREFIX}%`])
     })
 
-    it('lists every account', async () => {
-      const { rows: [{ n }] } = await db.query<{ n: number }>('select count(*)::int as n from profiles')
+    it('lists every account exactly once', async () => {
       const { rows } = await table(await get('all-accounts'))
-      expect(n).toBeGreaterThan(1000)
-      expect(rows).toHaveLength(n)
-      expect(new Set(rows.map((r) => r['البريد الإلكتروني'])).size).toBe(n)
+      expect(rows.length).toBeGreaterThan(1000)
+      expect(notExactlyOnce(rows)).toEqual({})
+    })
+
+    it('still lists every other account exactly once when one is deleted between two pages', async () => {
+      // An account on the first page when paging by created_at (it is the oldest). Deleting it after
+      // that page is read moves every later row back one place, so paging by position would skip
+      // the row at the page boundary. Paging by id can't skip or repeat, wherever the account sorts.
+      const victim = await createUser({ email: `a14-victim-${Date.now()}@test.local` })
+      await db.query(`update profiles set created_at = '2000-01-01' where id = $1`, [victim.id])
+
+      // Delete it as soon as the first page of the export has been read, before the next is asked for.
+      const realFetch = globalThis.fetch
+      let pages = 0
+      vi.spyOn(globalThis, 'fetch').mockImplementation(async (input, init) => {
+        const response = await realFetch(input, init)
+        const url = String(input instanceof Request ? input.url : input)
+        if (url.includes('/rest/v1/profiles') && url.includes('announcements_opt_in') && ++pages === 1) {
+          await db.query('delete from auth.users where id = $1', [victim.id])
+        }
+        return response
+      })
+
+      const { rows } = await table(await get('all-accounts'))
+      vi.restoreAllMocks()
+      expect(pages).toBeGreaterThan(1)
+      expect(notExactlyOnce(rows)).toEqual({})
     })
   })
 })
