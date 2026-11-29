@@ -19,6 +19,8 @@ type Props = {
   email: string
   /** the profile as saved */
   profile: ProfileInput
+  /** the form has just replaced the profile step, whose save created this profile */
+  justCompleted?: boolean
 }
 
 type Fields = Omit<ProfileInput, 'major_other'> & { major_other: string }
@@ -54,7 +56,7 @@ function FieldError({ id, children }: { id: string; children: ReactNode }) {
  * (profiles.locale, A-19), not the page's. As in the profile step (D2-7), the server checks
  * everything: saveProfile names each problem, shown under its field, and focus moves to the first.
  */
-export function ProfileForm({ locale, email, profile }: Props) {
+export function ProfileForm({ locale, email, profile, justCompleted = false }: Props) {
   const id = useId()
   const [fields, setFields] = useState<Fields>(() => ({ ...profile, major_other: profile.major_other ?? '' }))
   const [errors, setErrors] = useState<FieldErrors>({})
@@ -74,6 +76,11 @@ export function ProfileForm({ locale, email, profile }: Props) {
   const focusTarget = (field: Field) => (field === 'gender' ? `${id}-gender-${fields.gender}` : field === 'locale' ? `${id}-locale-${fields.locale}` : controlId(field))
   /** major_other has a field only while «أخرى» is the major */
   const shown = (field: Field) => field !== 'major_other' || fields.major_code === 'OTHER'
+
+  // just after the profile step: its button is gone, so focus would drop to the page; the first field takes it
+  useEffect(() => {
+    if (justCompleted) document.getElementById(`${id}-full_name_ar`)?.focus()
+  }, [justCompleted, id])
 
   useEffect(() => {
     if (!focusError.current) return

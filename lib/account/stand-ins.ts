@@ -12,8 +12,9 @@ import type { Locale } from '@/lib/i18n/locale'
   lib/profile/gate-stub.ts: D2-11 deletes those, and the account page must still build whichever
   pull request lands first.
 
-  Nothing here saves anything: saveProfile and cancelAction answer as if they worked, and
-  useProfileGate runs the action straight away, as there is no profile step to show yet.
+  Nothing here saves anything: saveProfile and cancelAction answer as if they worked. useProfileGate
+  never runs the action: the real one runs it once the profile step has saved a profile, and without
+  that step nothing is ever saved (running it anyway would tell the person their details were saved).
 */
 
 /** lib/profile/schema.ts's ProfileInput (D2-6), field for field */
@@ -33,7 +34,5 @@ export const saveProfile: (input: ProfileInput) => Promise<{ ok: true } | { ok: 
 export const cancelAction: (eventId: number) => Promise<CancelResult> = async () => 'cancelled'
 
 export function useProfileGate(): (action: () => Promise<void>) => void {
-  return (action) => {
-    void action()
-  }
+  return () => {}
 }

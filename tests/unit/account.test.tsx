@@ -1,9 +1,11 @@
+import { Activity } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { CompleteProfile } from '@/components/account/CompleteProfile'
 import { MyEvents } from '@/components/account/MyEvents'
 import { ProfileForm } from '@/components/account/ProfileForm'
+import { ProfileSection } from '@/components/account/ProfileSection'
 import { TalentStatus } from '@/components/account/TalentStatus'
 import type { AccountEventView } from '@/lib/account/my-events'
 import type { ProfileInput } from '@/lib/account/stand-ins'
@@ -309,6 +311,44 @@ describe('MyEvents', () => {
     await waitFor(() => expect(screen.getByRole('button', { name: t('ar', 'waitlist.leave') })).toBeEnabled())
   })
 
+  it('an event cancelled and then registered for again shows once the server’s list has it again', async () => {
+    mocks.cancelAction.mockResolvedValue('cancelled')
+    const user = userEvent.setup()
+    const { rerender } = render(<MyEvents locale="ar" upcoming={[VIEW()]} past={[]} />)
+    await user.click(screen.getByRole('button', { name: t('ar', 'register.cancel') }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: t('ar', 'register.confirm.cancel.yes') }))
+    await waitFor(() => expect(screen.queryByRole('link', { name: 'لقاء مع قادة القطاع' })).toBeNull())
+    // the server's refreshed list: registered again (spec §7.5 allows it)
+    rerender(<MyEvents locale="ar" upcoming={[VIEW()]} past={[]} />)
+    expect(screen.getByRole('link', { name: 'لقاء مع قادة القطاع' })).toBeInTheDocument()
+  })
+
+  it('clears what the status line said once the page is hidden (Next keeps pages alive in the tab)', async () => {
+    mocks.cancelAction.mockResolvedValue('started')
+    const user = userEvent.setup()
+    const page = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <MyEvents locale="ar" upcoming={[VIEW()]} past={[]} />
+      </Activity>
+    )
+    const { rerender } = render(page('visible'))
+    await user.click(screen.getByRole('button', { name: t('ar', 'register.cancel') }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: t('ar', 'register.confirm.cancel.yes') }))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(t('ar', 'register.started')))
+    rerender(page('hidden'))
+    rerender(page('visible'))
+    await waitFor(() => expect(screen.getByRole('status')).toHaveTextContent(''))
+  })
+
+  it('a cancel that comes back started also moves focus to the list’s heading (its button goes once the page refreshes)', async () => {
+    mocks.cancelAction.mockResolvedValue('started')
+    const user = userEvent.setup()
+    render(<MyEvents locale="ar" upcoming={[VIEW()]} past={[]} />)
+    await user.click(screen.getByRole('button', { name: t('ar', 'register.cancel') }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: t('ar', 'register.confirm.cancel.yes') }))
+    await waitFor(() => expect(screen.getByRole('heading', { name: t('ar', 'account.events.upcoming') })).toHaveFocus())
+  })
+
   it('a cancelled event and one under way say so and offer no cancel', () => {
     render(<MyEvents locale="ar" upcoming={[VIEW({ state: 'cancelled' }), VIEW({ id: 8, title: 'ورشة', state: 'under_way' })]} past={[]} />)
     expect(screen.getByText(t('ar', 'register.cancelledEvent'))).toBeInTheDocument()
@@ -357,6 +397,27 @@ describe('TalentStatus', () => {
   it('links to the talent page in the page’s language', () => {
     render(<TalentStatus locale="en" log={null} />)
     expect(screen.getByRole('link', { name: t('en', 'account.talent.link') })).toHaveAttribute('href', '/en/talent')
+  })
+})
+
+describe('ProfileSection', () => {
+  it('with a profile: the form, with nothing focused and nothing announced', () => {
+    render(<ProfileSection locale="ar" email="sara@example.com" profile={PROFILE} />)
+    expect(screen.getByLabelText(t('ar', 'account.name'))).not.toHaveFocus()
+    expect(screen.queryByText(t('ar', 'account.saved'))).toBeNull()
+    expect(mocks.gate).not.toHaveBeenCalled()
+  })
+
+  it('once the profile step saves, the form takes its place with the name focused, and says the details are saved', async () => {
+    const { rerender } = render(<ProfileSection locale="ar" email="sara@example.com" profile={null} />)
+    expect(screen.getByRole('button', { name: t('ar', 'account.completeProfile') })).toBeInTheDocument()
+    await mocks.gate.mock.calls[0][0]()
+    expect(mocks.refresh).toHaveBeenCalledTimes(1)
+    // the refreshed page now has the profile
+    rerender(<ProfileSection locale="ar" email="sara@example.com" profile={PROFILE} />)
+    await waitFor(() => expect(screen.getByLabelText(t('ar', 'account.name'))).toHaveFocus())
+    // read out from a status line that was already on the page
+    expect(screen.getByText(t('ar', 'account.saved')).closest('[role="status"]')).not.toBeNull()
   })
 })
 

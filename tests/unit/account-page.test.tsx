@@ -1,7 +1,9 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen } from '@testing-library/react'
+import { render, screen, waitFor, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import type { Account } from '@/lib/account/queries'
 import { alternatesFor } from '@/lib/i18n/alternates'
+import { fmtNum } from '@/lib/i18n/number'
 import { t } from '@/lib/i18n/t'
 
 /*
@@ -32,9 +34,11 @@ vi.mock('@/lib/account/queries', () => ({
     mocks.loaded.push(userId)
     return mocks.account
   },
-  withWaitlistPositions: async <T,>(items: T) => items,
+  // each waitlisted event's place, as the database would answer
+  withWaitlistPositions: async (items: { state: string; position: number | null }[]) =>
+    items.map((item) => (item.state === 'waitlisted' ? { ...item, position: 2 } : item)),
 }))
-vi.mock('@/lib/account/stand-ins', () => ({ saveProfile: vi.fn(), cancelAction: vi.fn(), useProfileGate: () => mocks.gate }))
+vi.mock('@/lib/account/stand-ins', () => ({ saveProfile: vi.fn(), cancelAction: vi.fn(async () => 'cancelled'), useProfileGate: () => mocks.gate }))
 vi.mock('@/lib/profile/gate', () => ({ useProfileGate: () => mocks.gate }))
 
 const page = await import('@/app/[locale]/account/page')
@@ -126,6 +130,37 @@ describe('account page', () => {
     expect(screen.getByRole('heading', { level: 1 })).toHaveTextContent(t('en', 'auth.account'))
     expect(screen.getByText(t('en', 'account.events.none'))).toBeInTheDocument()
     expect(screen.getByText(t('en', 'talent.status.none'))).toBeInTheDocument()
+  })
+
+  it('shows a waitlisted event’s place, as the database gives it', async () => {
+    mocks.session = { userId: 'u1', email: 'sara@example.com' }
+    mocks.account = { profile: PROFILE, registrations: [{ event: LATER, status: 'waitlisted' }], talent: null } satisfies Account
+    render(await AccountPage(inLocale('ar')))
+    expect(screen.getByText(t('ar', 'waitlist.position', { n: fmtNum(2, 'ar') }))).toBeInTheDocument()
+  })
+
+  it('the next person in the same tab never sees what the previous one typed, cancelled or was told (P-1)', async () => {
+    const user = userEvent.setup()
+    mocks.session = { userId: 'u1', email: 'sara@example.com' }
+    mocks.account = { profile: PROFILE, registrations: [{ event: LATER, status: 'registered' }], talent: null } satisfies Account
+    const { rerender } = render(await AccountPage(inLocale('ar')))
+    await user.type(screen.getByLabelText(t('ar', 'account.name')), ' ب')
+    await user.click(screen.getByRole('button', { name: t('ar', 'register.cancel') }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: t('ar', 'register.confirm.cancel.yes') }))
+    await waitFor(() => expect(screen.getByText(t('ar', 'account.events.cancelled'))).toBeInTheDocument())
+
+    // someone else signs in on the same tab; Next may keep this page alive and only re-render it
+    mocks.session = { userId: 'u2', email: 'khalid@example.com' }
+    mocks.account = {
+      profile: { ...PROFILE, email: 'khalid@example.com', full_name_ar: 'خالد الحربي', gender: 'male' },
+      registrations: [{ event: LATER, status: 'registered' }],
+      talent: null,
+    } satisfies Account
+    rerender(await AccountPage(inLocale('ar')))
+    expect(screen.getByLabelText(t('ar', 'account.name'))).toHaveValue('خالد الحربي')
+    expect(screen.getByRole('radio', { name: t('ar', 'account.gender.male') })).toBeChecked()
+    expect(screen.getByRole('link', { name: 'لقاء مع قادة القطاع' })).toBeInTheDocument()
+    expect(screen.queryByText(t('ar', 'account.events.cancelled'))).toBeNull()
   })
 
   it('signed in with no profile yet: asks for it, and shows no profile form', async () => {

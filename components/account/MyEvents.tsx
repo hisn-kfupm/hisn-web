@@ -1,5 +1,5 @@
 'use client'
-import { useEffect, useId, useRef, useState, useTransition, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, useTransition, type ReactNode } from 'react'
 import Link from 'next/link'
 import { Ban, Check, CircleDot, Hourglass } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
@@ -38,12 +38,13 @@ const NOTICE: Record<Notice, StringKey> = {
 /**
  * The person's events on the account page (dev-1 D1-16, spec §7.8): upcoming registrations and
  * waitlist places, with cancel and leave behind a confirm dialog (§7.5), then past events, with the
- * recording where there is one. A cancelled or vanished registration comes off the list at once;
- * the server's own refresh then agrees (the real cancelAction revalidates /ar/account and
+ * recording where there is one. A cancelled or vanished registration comes off the list at once,
+ * until the server's next list says what is true (the real cancelAction revalidates /ar/account and
  * /en/account). Every button is disabled while one runs.
  */
 export function MyEvents({ locale, upcoming, past }: Props) {
-  const [removed, setRemoved] = useState<ReadonlySet<number>>(new Set())
+  /** ids taken off `list`; they hold only for that list, so a fresher one from the server wins */
+  const [removed, setRemoved] = useState<{ list: AccountEventView[]; ids: ReadonlySet<number> }>({ list: upcoming, ids: new Set() })
   const [confirming, setConfirming] = useState<AccountEventView | null>(null)
   const [notice, setNotice] = useState<Notice | null>(null)
   const [pending, startTransition] = useTransition()
@@ -51,12 +52,22 @@ export function MyEvents({ locale, upcoming, past }: Props) {
   const focusHeading = useRef(false)
   const id = useId()
 
-  // after a row is removed its button is gone: put focus on the list's heading, not the page's top
+  // after an answer the row or its button may be gone: put focus on the list's heading, not the page's top
   useEffect(() => {
     if (!focusHeading.current) return
     focusHeading.current = false
     heading.current?.focus()
   })
+
+  // Next keeps this page alive in the tab while the person is elsewhere (Cache Components): when it is
+  // hidden, drop the status line and any open dialog, so coming back shows neither out of date
+  useLayoutEffect(
+    () => () => {
+      setNotice(null)
+      setConfirming(null)
+    },
+    [],
+  )
 
   const run = (item: AccountEventView) => {
     setNotice(null)
@@ -73,15 +84,15 @@ export function MyEvents({ locale, upcoming, past }: Props) {
       startTransition(() => {
         setNotice(next)
         setConfirming(null)
-        if (gone) {
-          setRemoved((now) => new Set(now).add(item.id))
-          focusHeading.current = true
-        }
+        if (gone) setRemoved((now) => ({ list: upcoming, ids: new Set(now.list === upcoming ? now.ids : []).add(item.id) }))
+        // a failure keeps the row and its button, where the dialog puts focus back
+        if (next !== 'error') focusHeading.current = true
       })
     })
   }
 
-  const shown = upcoming.filter((item) => !removed.has(item.id))
+  const taken = removed.list === upcoming ? removed.ids : null
+  const shown = taken ? upcoming.filter((item) => !taken.has(item.id)) : upcoming
   const leaving = confirming?.state === 'waitlisted'
   const confirm = leaving ? 'leave' : 'cancel'
 
@@ -146,14 +157,16 @@ export function MyEvents({ locale, upcoming, past }: Props) {
 /** one event: a date brick, the title (to the event page) and its time, then its state and what can be done */
 function Row({ locale, item, titleId, quiet = false, children }: { locale: Locale; item: AccountEventView; titleId: string; quiet?: boolean; children?: ReactNode }) {
   return (
-    <li className="grid grid-cols-[3.5rem_minmax(0,1fr)] gap-x-4 gap-y-3 border-b border-line py-5 sm:grid-cols-[4rem_minmax(0,1fr)_auto] sm:items-center sm:gap-x-6">
+    // positioned, so the title link's ::after covers the whole row (a large target, like every event card)
+    <li className="relative grid grid-cols-[4.5rem_minmax(0,1fr)] gap-x-4 gap-y-3 border-b border-line py-5 sm:grid-cols-[4.5rem_minmax(0,1fr)_auto] sm:items-center sm:gap-x-6">
       <time dateTime={item.startsAt} className={cn('row-span-2 flex flex-col items-center self-start py-2 text-center sm:row-span-1 sm:self-center', quiet ? 'bg-box text-muted' : 'bg-deep text-white')}>
         <span className="text-[1.75rem] leading-[1.1] font-bold">{item.day}</span>
-        <span className="text-label font-normal">{item.month}</span>
+        {/* 4.5rem: room for the longest month, «September» */}
+        <span className="text-label font-normal whitespace-nowrap">{item.month}</span>
       </time>
       <div className="min-w-0">
         <h4 id={titleId} className="text-[1.125rem] leading-[1.5] font-bold">
-          <Link href={localePath(locale, `/events/${item.id}`)} className={cn('no-underline hover:underline', quiet ? 'text-muted' : 'text-deep')}>
+          <Link href={localePath(locale, `/events/${item.id}`)} className={cn('no-underline after:absolute after:inset-0 hover:underline', quiet ? 'text-muted' : 'text-deep')}>
             {item.titleLang === locale ? item.title : <Bdi lang={item.titleLang}>{item.title}</Bdi>}
           </Link>
         </h4>
@@ -161,7 +174,8 @@ function Row({ locale, item, titleId, quiet = false, children }: { locale: Local
           {item.date} · {item.time}
         </p>
       </div>
-      <div className="col-start-2 flex flex-wrap items-center gap-x-5 gap-y-2 sm:col-start-3 sm:justify-end">
+      {/* above the title link's ::after, so its buttons and links stay their own targets */}
+      <div className="relative z-10 col-start-2 flex flex-wrap items-center gap-x-5 gap-y-2 sm:col-start-3 sm:justify-end">
         <State locale={locale} item={item} />
         {children}
       </div>

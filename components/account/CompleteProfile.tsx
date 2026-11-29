@@ -12,12 +12,16 @@ import { t } from '@/lib/i18n/t'
  * once the profile is saved, reloads the page to show it. Closing the step leaves this note and a
  * button that opens it again.
  */
-export function CompleteProfile({ locale }: { locale: Locale }) {
+export function CompleteProfile({ locale, onSaved }: { locale: Locale; /** the profile step saved the profile */ onSaved?: () => void }) {
   const gate = useProfileGate()
   const router = useRouter()
   const asked = useRef(false)
 
-  const ask = () => gate(async () => router.refresh())
+  const ask = () =>
+    gate(async () => {
+      onSaved?.()
+      router.refresh()
+    })
 
   // once per visit to the page, not on every render: a re-render after the step closes must not reopen it
   useEffect(() => {

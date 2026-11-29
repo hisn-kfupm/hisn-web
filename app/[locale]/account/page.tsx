@@ -1,9 +1,8 @@
 import type { Metadata } from 'next'
 import { redirect } from 'next/navigation'
 import { connection } from 'next/server'
-import { CompleteProfile } from '@/components/account/CompleteProfile'
 import { MyEvents } from '@/components/account/MyEvents'
-import { ProfileForm } from '@/components/account/ProfileForm'
+import { ProfileSection } from '@/components/account/ProfileSection'
 import { TalentStatus } from '@/components/account/TalentStatus'
 import { PageHead } from '@/components/brand/PageHead'
 import { SectionHead } from '@/components/brand/SectionHead'
@@ -22,6 +21,11 @@ import { t } from '@/lib/i18n/t'
   instant = false lets the page block on the server, which keeps the sign-in redirect a real one with
   nothing rendered first (the admin pages do the same; Next docs: Authentication with Cache
   Components).
+
+  Next keeps recent pages alive in the tab, and a page that is shown again keeps its client state. So
+  the parts that hold the person's own state (the form, the list's removed rows and notices) are keyed
+  by user: if someone else signs in on the same tab, they start fresh instead of showing, or saving,
+  what the last person typed (P-1; Next docs: Preserving UI state, "State and authentication").
 */
 export const instant = false
 
@@ -52,14 +56,14 @@ export default async function AccountPage({ params }: { params: Params }) {
       <section aria-labelledby="account-events" className="bg-page py-14 lg:py-20">
         <div className="wrap">
           <SectionHead locale={locale} number={1} id="account-events" title={t(locale, 'account.events.title')} />
-          <MyEvents locale={locale} upcoming={upcoming} past={past} />
+          <MyEvents key={session.userId} locale={locale} upcoming={upcoming} past={past} />
         </div>
       </section>
 
       <section aria-labelledby="account-profile" className="bg-box py-14 lg:py-20">
         <div className="wrap">
           <SectionHead locale={locale} number={2} id="account-profile" title={t(locale, 'account.profile.title')} />
-          {account.profile ? <ProfileForm locale={locale} email={account.profile.email} profile={profileInput(account.profile)} /> : <CompleteProfile locale={locale} />}
+          <ProfileSection key={session.userId} locale={locale} email={account.profile?.email ?? session.email} profile={account.profile ? profileInput(account.profile) : null} />
         </div>
       </section>
 
