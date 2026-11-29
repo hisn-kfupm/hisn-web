@@ -46,7 +46,7 @@ Write the task's listed tests → run them and see them fail → implement → r
 - CSV exports start with a UTF-8 BOM and use data-file labels, not codes.
 - Data-file codes (`data/*.json`) are append-only after launch; migrations' allowed codes must equal the files.
 - Production migrations are expand-only. Schema changes only as migrations.
-- Contact `Contact@Hisn-sa.org`. Sender `حصن <noreply@hisn-sa.org>`.
+- Contact `hisn@kfupm.edu.sa`. Sender `حصن <noreply@hisn-sa.org>`.
 - Verbatim copy, never paraphrase: announcements checkbox «لقاءات مع قادة القطاع، وورش تقرّبك من دورك فيه، تصلك أولًا بأول على بريدك.»;
   almost-full badge «المقاعد شارفت على الاكتمال!».
 - Placeholder copy carries «مؤقت» (in `ar.json`, `en.json` and `content/`); `check:content` fails while any remain.
