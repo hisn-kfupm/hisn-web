@@ -14,7 +14,7 @@ import { LOCALES } from '@/lib/i18n/locale'
   so the admin policies (A-4) are the last line.
 */
 
-// events (dev-1 D1-14; D1-15 adds status and delete here)
+// events (dev-1 D1-14, D1-15)
 
 /** what changed that people already registered should hear about (D2-15 sends the notice) */
 export type ChangedField = 'time' | 'location' | 'format' | 'meeting_url'
@@ -97,6 +97,68 @@ export async function saveEvent(input: EventInput): Promise<SaveEventResult> {
     if (registered > 0 && changed.length > 0) saved.changedFieldsWithRegistrants = changed
   }
 
+  revalidateEventPages(id)
+  return saved
+}
+
+export type EventStatus = 'draft' | 'published' | 'cancelled'
+
+const STATUSES: readonly string[] = ['draft', 'published', 'cancelled'] satisfies EventStatus[]
+
+/** an id as the database makes them; an action can be called with anything */
+const isEventId = (id: unknown): id is number => Number.isInteger(id) && (id as number) > 0
+
+/**
+ * Publish, back to draft, or cancel (dev-1 D1-15; spec §7.11):
+ * - published: an online event needs its meeting link (event_private) first → missing_meeting_url;
+ * - draft: refused while anyone is registered or waitlisted → has_registrations;
+ * - cancelled: always allowed. It sets the status and nothing else: no email. Admins cancel with
+ *   D2-15's "cancel & notify", which calls this and then sends the notices.
+ * Not ok, with no reason, for an event that isn't there or an input that isn't an id and a status.
+ * The check and the write are two requests: a registration landing between them isn't caught (one
+ * SQL function would close that gap).
+ */
+export async function setStatus(id: number, to: EventStatus): Promise<{ ok: boolean; reason?: 'has_registrations' | 'missing_meeting_url' }> {
+  await requireAdmin()
+  if (!isEventId(id) || !STATUSES.includes(to)) return { ok: false }
+  const db = await supabaseProdServer()
+  if (to === 'published') {
+    const event = await db.from('events').select('format').eq('id', id).maybeSingle()
+    if (event.error) throw new Error(`setStatus: could not read event ${id} (${event.error.message})`)
+    if (!event.data) return { ok: false }
+    if (event.data.format === 'online') {
+      const link = await db.from('event_private').select('event_id').eq('event_id', id).maybeSingle()
+      if (link.error) throw new Error(`setStatus: could not read the meeting link of event ${id} (${link.error.message})`)
+      if (!link.data) return { ok: false, reason: 'missing_meeting_url' }
+    }
+  } else if (to === 'draft' && (await countRegistrations(db, id, ['registered', 'waitlisted'])) > 0) {
+    return { ok: false, reason: 'has_registrations' }
+  }
+  const { data, error } = await db.from('events').update({ status: to }).eq('id', id).select('id')
+  if (error) throw new Error(`setStatus: could not set event ${id} to ${to} (${error.message})`)
+  if (!data?.length) return { ok: false }
+  revalidateEventPages(id)
+  return { ok: true }
+}
+
+/**
+ * Deletes an event nobody ever registered for (dev-1 D1-15). Any registration row, cancelled ones
+ * included, keeps the event: records are kept, and the admin cancels it instead.
+ */
+export async function deleteEvent(id: number): Promise<{ ok: boolean; reason?: 'has_registrations' }> {
+  await requireAdmin()
+  if (!isEventId(id)) return { ok: false }
+  const db = await supabaseProdServer()
+  if ((await countRegistrations(db, id)) > 0) return { ok: false, reason: 'has_registrations' }
+  const { data, error } = await db.from('events').delete().eq('id', id).select('id')
+  if (error) throw new Error(`deleteEvent: could not delete event ${id} (${error.message})`)
+  if (!data?.length) return { ok: false }
+  revalidateEventPages(id)
+  return { ok: true }
+}
+
+/** the public pages that show events, in both languages */
+function revalidateEventPages(id: number) {
   for (const l of LOCALES) {
     revalidatePath(`/${l}`)
     revalidatePath(`/${l}/events`)
@@ -104,7 +166,14 @@ export async function saveEvent(input: EventInput): Promise<SaveEventResult> {
     revalidatePath(`/${l}/library`)
   }
   revalidatePath('/[locale]/departments/[slug]', 'page')
-  return saved
+}
+
+/** an event's registration rows, in the given statuses or in any */
+async function countRegistrations(db: SupabaseClient, id: number, statuses?: string[]): Promise<number> {
+  const rows = db.from('registrations').select('id', { count: 'exact', head: true }).eq('event_id', id)
+  const { count, error } = await (statuses ? rows.in('status', statuses) : rows)
+  if (error) throw new Error(`could not count the registrations of event ${id} (${error.message})`)
+  return count ?? 0
 }
 
 /** the events columns the form writes, capacity aside; times from Riyadh wall time to UTC */
