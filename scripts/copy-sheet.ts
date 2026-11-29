@@ -52,6 +52,7 @@ const PLACES: [string, string[]][] = [
   ['Event page · registration', ['register.', 'waitlist.']],
   ['Library', ['library.']],
   ['Talent pool page', ['talent.']],
+  ['Account page', ['account.']],
   ['Sign-in', ['signin.']],
   ['Privacy page', ['privacy.']],
   ['Photo credits page', ['credits.']],
