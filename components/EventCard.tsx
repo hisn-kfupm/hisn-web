@@ -10,6 +10,7 @@ import { t, type StringKey } from '@/lib/i18n/t'
 import { cn } from '@/lib/cn'
 import type { Locale } from '@/lib/i18n/locale'
 import { localePath } from '@/lib/i18n/paths'
+import { EventTitle } from '@/components/EventTitle'
 
 type Props = {
   locale: Locale
@@ -56,7 +57,7 @@ export function EventCard({ locale, event, variant }: Props) {
               href={localePath(locale, `/events/${event.id}`)}
               className={cn('no-underline after:absolute after:inset-0 hover:underline', cancelled ? 'text-muted' : 'text-deep')}
             >
-              {event.title}
+              <EventTitle event={event} locale={locale} />
               <span className="sr-only">{t(locale, 'a11y.when', { when: formatRiyadh(event.startsAt, 'date', locale) })}</span>
             </Link>
           </h3>
