@@ -2,7 +2,7 @@
 import { useEffect, useRef } from 'react'
 import { useRouter } from 'next/navigation'
 import { Button } from '@/components/ui/Buttons'
-import { useProfileGate } from '@/lib/account/stand-ins' // D2-7's useProfileGate (lib/profile/gate.tsx) once it is on main
+import { useProfileGate } from '@/lib/profile/gate'
 import type { Locale } from '@/lib/i18n/locale'
 import { t } from '@/lib/i18n/t'
 

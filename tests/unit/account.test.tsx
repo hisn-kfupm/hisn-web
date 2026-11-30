@@ -8,16 +8,15 @@ import { ProfileForm } from '@/components/account/ProfileForm'
 import { ProfileSection } from '@/components/account/ProfileSection'
 import { TalentStatus } from '@/components/account/TalentStatus'
 import type { AccountEventView } from '@/lib/account/my-events'
-import type { ProfileInput } from '@/lib/account/stand-ins'
+import type { ProfileInput } from '@/lib/profile/schema'
 import type { Locale } from '@/lib/i18n/locale'
 import { fmtNum } from '@/lib/i18n/number'
 import { t, type StringKey } from '@/lib/i18n/t'
 import { formatRiyadh } from '@/lib/time/riyadh'
 
 /*
-  dev-1 D1-16: the account page's parts. saveProfile, cancelAction and useProfileGate are mocked
-  both where the account page takes them now (lib/account/stand-ins.ts) and where Abdullah's real
-  ones live (D2-6, D2-7, D2-11), so these tests stay as they are when the imports switch.
+  dev-1 D1-16: the account page's parts. saveProfile, cancelAction and useProfileGate are mocked where
+  they live (D2-6, D2-7, D2-11).
 */
 const mocks = vi.hoisted(() => ({
   saveProfile: vi.fn(),
@@ -26,7 +25,6 @@ const mocks = vi.hoisted(() => ({
   getSession: vi.fn(),
   refresh: vi.fn(),
 }))
-vi.mock('@/lib/account/stand-ins', () => ({ saveProfile: mocks.saveProfile, cancelAction: mocks.cancelAction, useProfileGate: () => mocks.gate }))
 vi.mock('@/app/account/actions', () => ({ saveProfile: mocks.saveProfile }))
 vi.mock('@/app/events/[id]/actions', () => ({ cancelAction: mocks.cancelAction }))
 vi.mock('@/lib/profile/gate', () => ({ useProfileGate: () => mocks.gate }))

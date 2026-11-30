@@ -8,7 +8,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ArrowLink } from '@/components/ui/ArrowLink'
 import { Button } from '@/components/ui/Buttons'
 import { Tag } from '@/components/ui/Tag'
-import { cancelAction } from '@/lib/account/stand-ins' // D2-11's cancelAction (app/events/[id]/actions.ts) once it is on main
+import { cancelAction } from '@/app/events/[id]/actions'
 import type { AccountEventView } from '@/lib/account/my-events'
 import { cn } from '@/lib/cn'
 import type { Locale } from '@/lib/i18n/locale'

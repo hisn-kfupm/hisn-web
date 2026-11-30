@@ -1,6 +1,6 @@
 import 'server-only'
 import type { AccountEvent, MyRegistration } from './my-events'
-import type { ProfileInput } from './stand-ins'
+import type { ProfileInput } from '@/lib/profile/schema'
 import { supabaseProdServer } from '@/lib/db/prod'
 import { myWaitlistPosition } from '@/lib/events/mine'
 import { PUBLIC_EVENT_COLUMNS, toPublicEvent } from '@/lib/events/rows'
