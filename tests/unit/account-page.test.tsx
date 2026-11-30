@@ -38,7 +38,8 @@ vi.mock('@/lib/account/queries', () => ({
   withWaitlistPositions: async (items: { state: string; position: number | null }[]) =>
     items.map((item) => (item.state === 'waitlisted' ? { ...item, position: 2 } : item)),
 }))
-vi.mock('@/lib/account/stand-ins', () => ({ saveProfile: vi.fn(), cancelAction: vi.fn(async () => 'cancelled'), useProfileGate: () => mocks.gate }))
+vi.mock('@/app/account/actions', () => ({ saveProfile: vi.fn() }))
+vi.mock('@/app/events/[id]/actions', () => ({ cancelAction: vi.fn(async () => 'cancelled') }))
 vi.mock('@/lib/profile/gate', () => ({ useProfileGate: () => mocks.gate }))
 
 const page = await import('@/app/[locale]/account/page')

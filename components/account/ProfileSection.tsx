@@ -2,7 +2,7 @@
 import { useState } from 'react'
 import { CompleteProfile } from './CompleteProfile'
 import { ProfileForm } from './ProfileForm'
-import type { ProfileInput } from '@/lib/account/stand-ins'
+import type { ProfileInput } from '@/lib/profile/schema'
 import type { Locale } from '@/lib/i18n/locale'
 import { t } from '@/lib/i18n/t'
 
