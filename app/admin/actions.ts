@@ -5,8 +5,11 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { eventErrors, eventSchema, riyadhLocalToUtc, type EventInput } from '@/lib/admin/event-schema'
 import { requireAdmin } from '@/lib/admin/require-admin'
 import { supabaseProdServer } from '@/lib/db/prod'
+import { announcementProgress, continueAnnouncement, startAnnouncement, type NoticeKind } from '@/lib/email/announce'
+import { announcementAudience } from '@/lib/email/audience'
+import { renderNoticePreview } from '@/lib/email/render'
 import type { FieldErrors } from '@/lib/forms/types'
-import { LOCALES } from '@/lib/i18n/locale'
+import { LOCALES, type Locale } from '@/lib/i18n/locale'
 
 /*
   The admin's server actions (spec §7.11). Each one calls requireAdmin() first: the layout's check
@@ -235,4 +238,128 @@ function changedFields(before: Before, event: EventInput): ChangedField[] {
   if (before.format !== event.format) changed.push('format')
   if (before.meetingUrl !== event.meetingUrl) changed.push('meeting_url')
   return changed
+}
+
+// notices (dev-2 D2-15)
+
+const NOTICE_KINDS: readonly string[] = ['announcement', 'event_cancelled', 'event_changed'] satisfies NoticeKind[]
+
+/** an action's arguments come from the browser: anything but an event id and a notice kind is refused */
+function checkNotice(eventId: unknown, kind?: unknown): void {
+  if (!isEventId(eventId) || (kind !== undefined && (typeof kind !== 'string' || !NOTICE_KINDS.includes(kind)))) {
+    throw new Error('invalid notice request')
+  }
+}
+
+/** startAnnouncement's refusals (D2-14), answered rather than thrown, so the panel can say which */
+type Refusal = 'already_started' | 'in_progress' | 'not_published' | 'not_cancelled' | 'not_found'
+const REFUSALS: readonly string[] = ['already_started', 'in_progress', 'not_published', 'not_cancelled', 'not_found'] satisfies Refusal[]
+
+async function start(eventId: number, kind: NoticeKind): Promise<{ total: number } | { error: Refusal }> {
+  try {
+    return await startAnnouncement(eventId, kind)
+  } catch (thrown) {
+    if (thrown instanceof Error && REFUSALS.includes(thrown.message)) return { error: thrown.message as Refusal }
+    throw thrown
+  }
+}
+
+/**
+ * How many a notice would reach now: the announcement audience (service key only), or the event's registered (and
+ * waitlisted), counted with the admin's own session (A-4 lets an admin read registrations).
+ */
+async function recipientsOf(db: SupabaseClient, eventId: number, kind: NoticeKind): Promise<number> {
+  if (kind === 'announcement') return (await announcementAudience()).length
+  const { count, error } = await db
+    .from('registrations')
+    .select('id', { count: 'exact', head: true })
+    .eq('event_id', eventId)
+    .in('status', kind === 'event_cancelled' ? ['registered', 'waitlisted'] : ['registered'])
+  if (error) throw new Error(`previewNotice: could not count the recipients of event ${eventId} (${error.message})`)
+  return count ?? 0
+}
+
+/**
+ * The notice as it would go out, in Arabic and in English (recipients get it in their own email language; an
+ * event without English text shows its Arabic title in the English one), and how many it would reach now, both
+ * languages together. A notice that names its reader names the admin.
+ */
+export async function previewNotice(eventId: number, kind: NoticeKind): Promise<{ previews: Record<Locale, { subject: string; html: string }>; recipients: number }> {
+  const { userId } = await requireAdmin()
+  checkNotice(eventId, kind)
+  const db = await supabaseProdServer()
+  const { data: profile, error } = await db.from('profiles').select('full_name_ar').eq('id', userId).single()
+  if (error) throw new Error(`previewNotice: could not read the admin's profile (${error.message})`)
+  const [ar, en, recipients] = await Promise.all([
+    renderNoticePreview(kind, eventId, 'ar', profile.full_name_ar),
+    renderNoticePreview(kind, eventId, 'en', profile.full_name_ar),
+    recipientsOf(db, eventId, kind),
+  ])
+  return { previews: { ar, en }, recipients }
+}
+
+/**
+ * Starts the event's announcement: one queued email per person in the audience. An event is announced once
+ * ('already_started'), and only while published ('not_published'). The panel then sends with continueAction.
+ */
+export async function sendAnnouncementAction(eventId: number): Promise<{ total: number } | { error: 'already_started' | 'not_published' }> {
+  await requireAdmin()
+  checkNotice(eventId)
+  const result = await start(eventId, 'announcement')
+  if ('error' in result) {
+    if (result.error === 'already_started' || result.error === 'not_published') return { error: result.error }
+    throw new Error(`sendAnnouncementAction: ${result.error}`)
+  }
+  return result
+}
+
+/** where a notice stands on the server (announcementProgress): total, sent, failed and queued */
+export type NoticeProgress = { total: number; sent: number; failed: number; queued: number }
+
+/**
+ * Sends a run of the notice's queued emails (up to 20 batches, about 30 seconds); failedOnly first puts the failed
+ * ones back ("resend to failed only"). Also answers where the notice stands on the server after the run, so the
+ * panel shows the real counts even when an earlier answer was lost. The panel calls it again while remaining > 0,
+ * pausing when a call sent nothing (another call holds the rows, or the event is unpublished).
+ */
+export async function continueAction(
+  eventId: number,
+  kind: NoticeKind,
+  failedOnly: boolean,
+): Promise<{ sent: number; failed: number; remaining: number; progress: NoticeProgress }> {
+  await requireAdmin()
+  checkNotice(eventId, kind)
+  if (typeof failedOnly !== 'boolean') throw new Error('invalid notice request')
+  const run = await continueAnnouncement(eventId, kind, { failedOnly })
+  return { ...run, progress: await announcementProgress(eventId, kind) }
+}
+
+/**
+ * Cancel & notify (spec §7.11): cancels the event (setStatus, D1-15), then queues the cancellation notice for its
+ * registered and waitlisted; records are kept. A cancelled event can be notified this way once
+ * ('already_started'). The two steps are not one transaction: if the second fails, the event stays cancelled
+ * and the panel can notify again.
+ */
+export async function cancelAndNotifyAction(eventId: number): Promise<{ ok: true; total: number } | { ok: false; reason: string }> {
+  await requireAdmin()
+  checkNotice(eventId)
+  const cancelled = await setStatus(eventId, 'cancelled')
+  if (!cancelled.ok) return { ok: false, reason: cancelled.reason ?? 'failed' }
+  const result = await start(eventId, 'event_cancelled')
+  return 'error' in result ? { ok: false, reason: result.error } : { ok: true, total: result.total }
+}
+
+/**
+ * Notify of a change (spec §7.11): queues the change notice, with the updated .ics, for the event's registered.
+ * Not while an earlier change notice is still being sent ('in_progress'); only for a published event.
+ */
+export async function notifyChangeAction(eventId: number): Promise<{ total: number } | { error: 'in_progress' | 'not_published' }> {
+  await requireAdmin()
+  checkNotice(eventId)
+  const result = await start(eventId, 'event_changed')
+  if ('error' in result) {
+    if (result.error === 'in_progress' || result.error === 'not_published') return { error: result.error }
+    throw new Error(`notifyChangeAction: ${result.error}`)
+  }
+  return result
 }

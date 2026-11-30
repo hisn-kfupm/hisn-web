@@ -1,0 +1,79 @@
+import { beforeEach, describe, expect, it, vi } from 'vitest'
+import { render, screen } from '@testing-library/react'
+
+/* dev-2 D2-15: which notice panels the edit page shows, with the database and D2-14's progress mocked */
+const data = vi.hoisted(() => ({
+  startedAt: null as string | null,
+  progress: {} as Record<string, { total: number; sent: number; failed: number; queued: number }>,
+}))
+vi.mock('@/lib/db/prod', () => ({
+  supabaseProdServer: async () => ({
+    from: () => ({ select: () => ({ eq: () => ({ maybeSingle: async () => ({ data: { announcement_started_at: data.startedAt }, error: null }) }) }) }),
+  }),
+}))
+vi.mock('@/lib/email/announce', () => ({
+  announcementProgress: async (_id: number, kind: string) => data.progress[kind] ?? { total: 0, sent: 0, failed: 0, queued: 0 },
+}))
+vi.mock('@/app/admin/actions', () => ({}))
+vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
+
+import { NoticesSection } from '@/components/admin/NoticesSection'
+import type { EventStatus } from '@/app/admin/actions'
+import { fmtNum } from '@/lib/i18n/number'
+import { t } from '@/lib/i18n/t'
+
+async function show(status: EventStatus, registered = 0) {
+  const element = await NoticesSection({ id: 7, status, registered })
+  return element === null ? null : render(element)
+}
+const panel = (kind: 'announcement' | 'event_cancelled' | 'event_changed') => document.getElementById(`admin-notice-${kind}`)
+const canPreview = (kind: 'announcement' | 'event_cancelled' | 'event_changed') =>
+  Boolean(panel(kind)?.querySelector('button') && [...panel(kind)!.querySelectorAll('button')].some((b) => b.textContent === t('ar', 'admin.notice.preview')))
+
+beforeEach(() => {
+  data.startedAt = null
+  data.progress = {}
+})
+
+describe('NoticesSection', () => {
+  it('a draft: nothing to send, so nothing shown', async () => {
+    expect(await show('draft')).toBeNull()
+  })
+
+  it('a published event with people registered: announcement, cancel & notify and the change notice can each start', async () => {
+    await show('published', 3)
+    expect(screen.getByRole('heading', { name: t('ar', 'admin.notice.section') })).toBeInTheDocument()
+    expect(canPreview('announcement')).toBe(true)
+    expect(canPreview('event_cancelled')).toBe(true)
+    expect(canPreview('event_changed')).toBe(true)
+  })
+
+  it('nobody registered: no change notice to start', async () => {
+    await show('published', 0)
+    expect(panel('event_changed')).toBeNull()
+  })
+
+  it('announced: its progress, never a second start', async () => {
+    data.startedAt = '2026-11-30T10:00:00Z'
+    data.progress.announcement = { total: 40, sent: 25, failed: 0, queued: 15 }
+    await show('published')
+    expect(canPreview('announcement')).toBe(false)
+    expect(panel('announcement')?.textContent).toContain(t('ar', 'admin.progress', { sent: fmtNum(25, 'ar'), total: fmtNum(40, 'ar') }))
+  })
+
+  it('cancelled and told: the cancellation’s progress; no announcement and no change notice', async () => {
+    data.progress.event_cancelled = { total: 3, sent: 3, failed: 0, queued: 0 }
+    await show('cancelled', 2)
+    expect(panel('announcement')).toBeNull()
+    expect(panel('event_changed')).toBeNull()
+    expect(canPreview('event_cancelled')).toBe(false)
+    expect(panel('event_cancelled')?.textContent).toContain(t('ar', 'admin.progress', { sent: fmtNum(3, 'ar'), total: fmtNum(3, 'ar') }))
+  })
+
+  it('a change notice under way: its progress, and no new one until it is done', async () => {
+    data.progress.event_changed = { total: 5, sent: 2, failed: 0, queued: 3 }
+    await show('published', 5)
+    expect(canPreview('event_changed')).toBe(false)
+    expect(panel('event_changed')?.textContent).toContain(t('ar', 'admin.progress', { sent: fmtNum(2, 'ar'), total: fmtNum(5, 'ar') }))
+  })
+})

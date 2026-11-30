@@ -23,7 +23,7 @@ type Message = { tone: 'ok' | 'danger'; key: StringKey }
  * The edit page's status bar (dev-1 D1-15; spec §7.11): the event's status and what can happen next.
  * A draft can be published; a published event can go back to draft or be cancelled; a cancelled one
  * can be published again; any event can be deleted. The server decides (setStatus, deleteEvent) and
- * a refusal says why. Cancelling and deleting ask first. D2-15 adds "cancel & notify" here.
+ * a refusal says why. Cancelling and deleting ask first. Cancel & notify is in the notices below (D2-15).
  */
 export function StatusControls({ id, status }: Props) {
   const labelId = useId()

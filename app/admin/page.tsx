@@ -6,6 +6,7 @@ import { Icon } from '@/components/ui/Icon'
 import { Tag } from '@/components/ui/Tag'
 import { adminEvents, type AdminEvent, type AdminEventStatus } from '@/lib/admin/events'
 import { requireAdmin } from '@/lib/admin/require-admin'
+import { announcementProgress } from '@/lib/email/announce'
 import { fmtNum } from '@/lib/i18n/number'
 import { t } from '@/lib/i18n/t'
 import { formatRiyadh } from '@/lib/time/riyadh'
@@ -16,13 +17,13 @@ export const metadata: Metadata = { title: `${t('ar', 'admin.events.title')} · 
 /*
   /admin, the events list (dev-1 D1-13; spec §7.11): every event, drafts included, with its Riyadh
   date, status, registered / capacity, waitlist and announcement status, and a link to edit it
-  (/admin/events/{id}, D1-14). Events that haven't ended come first, then past ones.
-  STAND-IN until D2-14: the announcement column only says whether sending started; D2-15 shows the
-  live progress.
+  (/admin/events/{id}, D1-14). Events that haven't ended come first, then past ones. The announcement
+  column shows where it stands (D2-15): not sent, sending, «أُرسل N من M», or complete.
 */
 export default async function AdminEventsPage() {
   await requireAdmin()
   const { upcoming, past } = await adminEvents()
+  const announce = new Map(await Promise.all([...upcoming, ...past].map(async (event) => [event.id, await announcementStatus(event)] as const)))
   return (
     <>
       <div className="flex flex-wrap items-end justify-between gap-x-8 gap-y-5">
@@ -35,8 +36,8 @@ export default async function AdminEventsPage() {
           {t('ar', 'admin.events.new')}
         </LinkButton>
       </div>
-      <EventTable id="admin-upcoming" title={t('ar', 'admin.events.upcoming')} events={upcoming} />
-      <EventTable id="admin-past" title={t('ar', 'admin.events.past')} events={past} />
+      <EventTable id="admin-upcoming" title={t('ar', 'admin.events.upcoming')} events={upcoming} announce={announce} />
+      <EventTable id="admin-past" title={t('ar', 'admin.events.past')} events={past} announce={announce} />
     </>
   )
 }
@@ -47,11 +48,23 @@ const STATUS: Record<AdminEventStatus, { tone: 'muted' | 'ok' | 'danger'; icon: 
   cancelled: { tone: 'danger', icon: Ban },
 }
 
+/**
+ * The announcement column: not sent; sending (nothing gone yet); «أُرسل N من M» while some are left or failed;
+ * complete. Only an event whose announcement started is read (D2-14's announcementProgress).
+ */
+async function announcementStatus(event: AdminEvent): Promise<string> {
+  if (event.announcementStartedAt === null) return t('ar', 'admin.announce.notSent')
+  const progress = await announcementProgress(event.id, 'announcement')
+  if (progress.queued === 0 && progress.failed === 0) return t('ar', 'admin.announce.complete')
+  if (progress.sent === 0 && progress.failed === 0) return t('ar', 'admin.announce.started')
+  return t('ar', 'admin.progress', { sent: fmtNum(progress.sent, 'ar'), total: fmtNum(progress.total, 'ar') })
+}
+
 const cell = 'px-4 py-3.5 align-middle'
 /** headers, tags and short values stay on one line; the table scrolls instead */
 const short = `${cell} whitespace-nowrap`
 
-function EventTable({ id, title, events }: { id: string; title: string; events: AdminEvent[] }) {
+function EventTable({ id, title, events, announce }: { id: string; title: string; events: AdminEvent[]; announce: Map<number, string> }) {
   return (
     <section className="mt-12">
       <h2 id={id} className="mb-4 text-h3 text-deep">
@@ -79,7 +92,7 @@ function EventTable({ id, title, events }: { id: string; title: string; events: 
             </thead>
             <tbody>
               {events.map((event) => (
-                <EventRow key={event.id} event={event} />
+                <EventRow key={event.id} event={event} announce={announce.get(event.id) ?? ''} />
               ))}
             </tbody>
           </table>
@@ -89,7 +102,7 @@ function EventTable({ id, title, events }: { id: string; title: string; events: 
   )
 }
 
-function EventRow({ event }: { event: AdminEvent }) {
+function EventRow({ event, announce }: { event: AdminEvent; announce: string }) {
   const look = STATUS[event.status]
   return (
     <tr className="border-t border-line">
@@ -114,9 +127,7 @@ function EventRow({ event }: { event: AdminEvent }) {
         )}
       </td>
       <td className={cell}>{fmtNum(event.waitlisted, 'ar')}</td>
-      <td className={`${short} text-muted`}>
-        {event.announcementStartedAt === null ? t('ar', 'admin.announce.notSent') : t('ar', 'admin.announce.started')}
-      </td>
+      <td className={`${short} text-muted`}>{announce}</td>
       <td className={`${short} text-end`}>
         <Link
           href={`/admin/events/${event.id}`}
