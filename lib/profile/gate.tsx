@@ -1,5 +1,5 @@
 'use client'
-import { createContext, useCallback, useContext, useEffect, useRef, useState, type JSX, type ReactNode } from 'react'
+import { createContext, Suspense, useCallback, useContext, useEffect, useRef, useState, type JSX, type ReactNode } from 'react'
 import { usePathname } from 'next/navigation'
 import { ProfileOverlay } from '@/components/ProfileOverlay'
 import type { Locale } from '@/lib/i18n/locale'
@@ -18,8 +18,28 @@ const GateContext = createContext<Gate | null>(null)
  *
  * Each opening mounts a new overlay, so every opening starts blank, even one an action asks for as
  * soon as it runs: nothing one person typed is shown to the next person on the same tab (P-1).
+ *
+ * It reads the address (usePathname), which suspends while `next build` prerenders a route whose
+ * address it doesn't know yet (/[locale]/[...rest]); outside a <Suspense> boundary that fails the
+ * build. So the provider sits in one, and the fallback renders the same page, so nothing flickers
+ * when the address arrives.
  */
 export function ProfileGateProvider({ children, locale }: { children: ReactNode; locale: Locale }): JSX.Element {
+  return (
+    <Suspense fallback={<GateContext value={beforeAddress}>{children}</GateContext>}>
+      <GateOnAddress locale={locale}>{children}</GateOnAddress>
+    </Suspense>
+  )
+}
+
+/**
+ * The gate while the address isn't known yet. That is only the prerendered HTML of a route with an
+ * unknown address, before the page has loaded, so nothing can ask. An ask would be dropped, never
+ * run without a profile (P-1).
+ */
+const beforeAddress: Gate = () => {}
+
+function GateOnAddress({ children, locale }: { children: ReactNode; locale: Locale }): JSX.Element {
   const waiting = useRef<(() => Promise<void>) | null>(null)
   /** the overlay on show, by opening (a new number mounts a new, blank overlay), or null */
   const [opening, setOpening] = useState<number | null>(null)
