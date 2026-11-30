@@ -13,6 +13,8 @@ if (existsSync('.env.local')) process.loadEnvFile('.env.local')
 
 export default defineConfig({
   testDir: 'tests/e2e',
+  // a test.only left in a spec would make both CI runs pass with one test
+  forbidOnly: !!process.env.CI,
   // one at a time: the journeys share the seeded events and the mail catcher
   workers: 1,
   // a journey waits for up to three emails

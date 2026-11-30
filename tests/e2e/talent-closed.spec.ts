@@ -14,7 +14,8 @@ async function opensSoon(page: Page, locale: Locale): Promise<void> {
   await page.goto(`/${locale}/talent`)
   await expect(page.locator('html')).toHaveAttribute('lang', locale)
   await expect(page.getByRole('heading', { name: t(locale, 'talent.opensSoon'), exact: true })).toBeVisible()
-  await expect(page.locator('form')).toHaveCount(0)
+  // the talent form would render in main; the header and footer are not this test's concern
+  await expect(page.getByRole('main').locator('form')).toHaveCount(0)
 }
 
 test.describe('the talent form is closed', { tag: '@talent-closed' }, () => {

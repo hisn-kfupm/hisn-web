@@ -9,9 +9,8 @@ import RootLayout from '@/app/[locale]/layout'
 import { MobileMenu } from '@/components/MobileMenu'
 import { departmentNav, primaryNav } from '@/components/nav-items'
 
-// the layout's profile overlay (D2-7) calls saveProfile and getSession, server actions whose modules are server-only
+// the layout's profile overlay (D2-7) calls saveProfile, a server action whose module is server-only
 vi.mock('@/app/account/actions', () => ({ saveProfile: vi.fn() }))
-vi.mock('@/lib/auth/session', () => ({ getSession: vi.fn(), signOut: vi.fn() }))
 
 function files(dir: string): string[] {
   return readdirSync(dir).flatMap((name) => {

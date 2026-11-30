@@ -35,7 +35,9 @@ test('the English journey: sign-in code, profile step and confirmation in Englis
   await expect(page.getByRole('main').getByText(t('en', 'register.registered'), { exact: true })).toBeVisible()
 
   const confirmation = await waitForEmail(email, subjectStart('confirmation', 'en'))
-  expect(confirmation.html).toContain('dir="ltr"')
+  // the document itself, not only an English title inside it
+  expect(confirmation.html).toMatch(/<html\b[^>]*\bdir="ltr"/)
+  expect(confirmation.html).toMatch(/<html\b[^>]*\blang="en"/)
   expect(linkIn(confirmation.html, '/en/registrations/cancel')).toContain('/en/registrations/cancel?t=')
 
   // the profile step saved the page's language as the email language
