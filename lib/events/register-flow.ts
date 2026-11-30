@@ -2,8 +2,8 @@ import type { ButtonState, CancelResult, JoinWaitlistResult, RegisterResult } fr
 
 /*
   What the register button shows after an action returns (dev-1 D1-11). Pure, so the mapping is
-  tested apart from the component. The stub actions persist nothing, so the button keeps the new
-  state locally until the next page load.
+  tested apart from the component. The button keeps the new state locally until the next page
+  load.
 */
 
 export type Notice = 'error' | 'started' | 'notFound'
