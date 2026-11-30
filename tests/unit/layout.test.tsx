@@ -2,6 +2,10 @@ import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
 import { renderToStaticMarkup } from 'react-dom/server'
 
+// the layout's profile overlay (D2-7) calls saveProfile and getSession, server actions whose modules are server-only
+vi.mock('@/app/account/actions', () => ({ saveProfile: vi.fn() }))
+vi.mock('@/lib/auth/session', () => ({ getSession: vi.fn(), signOut: vi.fn() }))
+
 const nav = vi.hoisted(() => ({ pathname: '/ar' }))
 vi.mock('next/navigation', async (original) => ({
   ...(await original<typeof import('next/navigation')>()),
@@ -75,7 +79,7 @@ describe('lib/i18n/locale', () => {
   })
 })
 
-describe('HeaderNav across the move to /ar and /en (D1-5 prefixes the links)', () => {
+describe('HeaderNav marks the current tab in both languages', () => {
   const current = (pathname: string, href: string) => {
     nav.pathname = pathname
     const { unmount } = render(<HeaderNav locale="ar" label="nav" departmentsLabel="depts" departments={[]} items={[{ href, label: 'events' }, { href: href.replace('events', 'library'), label: 'library' }]} />)
@@ -84,11 +88,11 @@ describe('HeaderNav across the move to /ar and /en (D1-5 prefixes the links)', (
     return marked
   }
 
-  it('marks the current tab with today’s unprefixed links', () => {
+  it('for a link without the language segment', () => {
     expect(current('/en/events', '/events')).toEqual(['page', null])
   })
 
-  it('still marks it once the links carry the locale', () => {
+  it('for the links localePath gives (dev-1 D1-5)', () => {
     expect(current('/ar/events', '/ar/events')).toEqual(['page', null])
     expect(current('/en/events/9001', '/en/events')).toEqual(['page', null])
   })
