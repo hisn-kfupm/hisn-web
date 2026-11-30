@@ -162,4 +162,12 @@ describe('sendBatch', () => {
     mail.batchSend.mockResolvedValue({ data: null, error: { name: 'rate_limit_exceeded', message: 'too many' } })
     await expect(sendBatch([email('a@x.com')], 'k')).rejects.toThrow('too many')
   })
+
+  it('a refusal carries Resend’s error name as its code, for the batch and for a single send (D2-14)', async () => {
+    const { sendBatch } = await load({ EMAIL_TRANSPORT: 'resend', RESEND_API_KEY: 're_test' })
+    mail.batchSend.mockResolvedValue({ data: null, error: { name: 'invalid_idempotent_request', message: 'key reused' } })
+    await expect(sendBatch([email('a@x.com')], 'k')).rejects.toMatchObject({ name: 'SendError', code: 'invalid_idempotent_request' })
+    mail.emailsSend.mockResolvedValue({ data: null, error: { name: 'concurrent_idempotent_requests', message: 'in flight' } })
+    await expect(sendBatch([email('a@x.com', true)], 'k')).rejects.toMatchObject({ code: 'concurrent_idempotent_requests' })
+  })
 })

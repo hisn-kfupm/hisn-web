@@ -23,6 +23,20 @@ export type OutgoingEmail = {
 
 export const FROM = 'حصن <noreply@hisn-sa.org>'
 
+/**
+ * A refusal from the provider, with its error name as `code` (Resend's names, e.g. 'validation_error',
+ * 'rate_limit_exceeded', 'invalid_idempotent_request'), so a caller can tell a reused idempotency key apart (D2-14).
+ */
+export class SendError extends Error {
+  constructor(
+    message: string,
+    readonly code?: string,
+  ) {
+    super(message)
+    this.name = 'SendError'
+  }
+}
+
 /** an .ics file is a calendar entry, so mail clients offer to add it */
 const contentType = (filename: string) => (filename.endsWith('.ics') ? { contentType: 'text/calendar; charset=utf-8; method=PUBLISH' } : {})
 
@@ -89,7 +103,7 @@ async function resendPayload(m: OutgoingEmail) {
 /** Resend's email id */
 async function viaResend(m: OutgoingEmail, idempotencyKey?: string): Promise<string> {
   const { data, error } = await resend().emails.send(await resendPayload(m), idempotencyKey ? { idempotencyKey } : undefined)
-  if (error || !data) throw new Error(`Resend: ${error?.message ?? 'no email id'}`)
+  if (error || !data) throw new SendError(`Resend: ${error?.message ?? 'no email id'}`, error?.name)
   return data.id
 }
 
@@ -118,7 +132,7 @@ export async function sendBatch(ms: OutgoingEmail[], idempotencyKey: string): Pr
   if (batched.length > 0) {
     const payload = await Promise.all(batched.map((i) => resendPayload(ms[i])))
     const { data, error } = await resend().batch.send(payload, { idempotencyKey })
-    if (error || !data) throw new Error(`Resend: ${error?.message ?? 'no email ids'}`)
+    if (error || !data) throw new SendError(`Resend: ${error?.message ?? 'no email ids'}`, error?.name)
     data.data.forEach((sent, k) => (ids[batched[k]] = sent.id))
   }
   return { ids }

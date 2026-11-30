@@ -1,0 +1,605 @@
+import { randomUUID } from 'node:crypto'
+import { render } from '@react-email/render'
+import { afterAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { addRegistration, createEvent, createUser, pgAdmin } from './helpers'
+
+vi.mock('server-only', () => ({}))
+vi.setConfig({ testTimeout: 60_000 })
+
+// The sender is mocked (the real SendError stays); the outbox rows, the rendering and the unsubscribe check are real.
+const send = vi.hoisted(() => ({ sendBatch: vi.fn(), sendEmail: vi.fn() }))
+vi.mock('@/lib/email/send', async (original) => ({ ...(await original<typeof import('@/lib/email/send')>()), sendBatch: send.sendBatch, sendEmail: send.sendEmail }))
+// The audience is D2-13's and has its own tests; here each test sets who is in it.
+const audience = vi.hoisted(() => ({ list: [] as { email: string; locale: 'ar' | 'en' }[] }))
+vi.mock('@/lib/email/audience', () => ({ announcementAudience: async () => audience.list }))
+const report = vi.hoisted(() => ({ reportError: vi.fn() }))
+vi.mock('@/lib/monitoring/report', () => report)
+// the transport as announce.ts sees it (single sends are paced only through Resend); null: .env.local's
+const env = vi.hoisted(() => ({ transport: null as null | 'resend' }))
+vi.mock('@/lib/env', async (original) => {
+  const real = await original<typeof import('@/lib/env')>()
+  return { ...real, serverEnv: () => (env.transport ? { ...real.serverEnv(), EMAIL_TRANSPORT: env.transport } : real.serverEnv()) }
+})
+// a light stand-in for the real rendering, for the test that sends 2,050 emails
+const rendering = vi.hoisted(() => ({ light: false }))
+vi.mock('@/lib/email/render', async (original) => {
+  const real = await original<typeof import('@/lib/email/render')>()
+  return {
+    ...real,
+    renderDelivery: (row: Parameters<typeof real.renderDelivery>[0]) =>
+      rendering.light ? Promise.resolve({ to: row.email, subject: 's', react: null as never }) : real.renderDelivery(row),
+  }
+})
+
+import { announcementProgress, BATCH_SIZE, batchKey, continueAnnouncement, startAnnouncement } from '@/lib/email/announce'
+import { SendError, type OutgoingEmail } from '@/lib/email/send'
+
+async function query<T>(sql: string, params: unknown[] = []): Promise<T[]> {
+  const db = await pgAdmin()
+  try {
+    return (await db.query(sql, params)).rows as T[]
+  } finally {
+    await db.end()
+  }
+}
+
+const events: number[] = []
+const users: string[] = []
+const unsubscribed: string[] = []
+
+async function newEvent(opts: Parameters<typeof createEvent>[0] = {}) {
+  const id = await createEvent(opts)
+  events.push(id)
+  return id
+}
+
+/** n audience entries with new addresses, all in one language unless given */
+const people = (n: number, locale: 'ar' | 'en' = 'ar') => {
+  const run = randomUUID().slice(0, 8)
+  return Array.from({ length: n }, (_, i) => ({ email: `aud-${run}-${String(i + 1).padStart(4, '0')}@test.local`, locale }))
+}
+
+async function unsubscribe(email: string) {
+  unsubscribed.push(email)
+  await query("insert into email_unsubscribes (email, source) values ($1, 'link')", [email])
+}
+
+type Call = { emails: OutgoingEmail[]; key: string; at: number }
+let log: Call[] = []
+const calls = () => log
+const sentTo = () => log.flatMap((c) => c.emails.map((m) => m.to))
+const rowsOf = (event: number, kind = 'announcement') =>
+  query<{ id: string; email: string; locale: string; status: string; batch_key: string | null; provider_message_id: string | null; registration_id: string | null; error: string | null }>(
+    'select id, email, locale, status, batch_key, provider_message_id, registration_id, error from email_deliveries where event_id = $1 and kind = $2 order by id',
+    [event, kind],
+  )
+
+/** a person with a profile (email language as given) and a registration in this state */
+async function registrant(event: number, status: 'registered' | 'waitlisted' | 'cancelled', locale: 'ar' | 'en' = 'ar') {
+  const user = await createUser()
+  users.push(user.id)
+  await query('update profiles set locale = $2 where id = $1', [user.id, locale])
+  await addRegistration(user.id, event, status)
+  return user
+}
+
+let sentIds = 0
+/** the sender's answer: ids for every email */
+const accept = async (ms: OutgoingEmail[]) => ({ ids: ms.map(() => `msg-${++sentIds}`) })
+
+/**
+ * A stand-in for the provider's idempotency (Resend): a key it took answers its first ids again for the same
+ * emails, and refuses other emails under it (409 invalid_idempotent_request). Records what was really delivered.
+ */
+function provider() {
+  const taken = new Map<string, { to: string; ids: string[] }>()
+  const delivered: string[] = []
+  const sendBatch = async (ms: OutgoingEmail[], key: string) => {
+    const to = ms.map((m) => m.to).join(',')
+    const before = taken.get(key)
+    if (before) {
+      if (before.to !== to) throw new SendError('Resend: key already used with another payload', 'invalid_idempotent_request')
+      return { ids: before.ids }
+    }
+    const ids = ms.map(() => `msg-${++sentIds}`)
+    taken.set(key, { to, ids })
+    delivered.push(...ms.map((m) => m.to))
+    return { ids }
+  }
+  return { sendBatch, delivered }
+}
+
+/** what the mocked sender answers in this test (null: accept) */
+let current: ((ms: OutgoingEmail[], key: string) => Promise<{ ids: string[] }>) | null = null
+const answerWith = (fn: typeof current) => (current = fn)
+
+beforeEach(() => {
+  vi.clearAllMocks()
+  rendering.light = false
+  env.transport = null
+  log = []
+  current = null
+  // every call is logged, whatever the test's answer
+  send.sendBatch.mockImplementation(async (ms: OutgoingEmail[], key: string) => {
+    log.push({ emails: ms, key, at: Date.now() })
+    return (current ?? accept)(ms, key)
+  })
+})
+
+afterAll(async () => {
+  await query('delete from email_deliveries where event_id = any($1)', [events])
+  await query('delete from events where id = any($1)', [events])
+  await query('delete from auth.users where id = any($1)', [users])
+  await query('delete from email_unsubscribes where email = any($1)', [unsubscribed])
+})
+
+/* dev-2 D2-14: the tests the task lists */
+describe('announcements', () => {
+  it('250 people: total 250, then three batches of 100, 100 and 50 under the run-1 keys', async () => {
+    const event = await newEvent()
+    audience.list = people(250)
+    expect(await startAnnouncement(event, 'announcement')).toStrictEqual({ total: 250 })
+    expect(await continueAnnouncement(event, 'announcement', { failedOnly: false })).toStrictEqual({ sent: 250, failed: 0, remaining: 0 })
+    expect(calls().map((c) => [c.key, c.emails.length])).toStrictEqual([
+      [`announcement-event-${event}-run-1-batch-1`, 100],
+      [`announcement-event-${event}-run-1-batch-2`, 100],
+      [`announcement-event-${event}-run-1-batch-3`, 50],
+    ])
+    // every address once, in queue order
+    expect(sentTo()).toStrictEqual(audience.list.map((p) => p.email))
+    expect(await announcementProgress(event, 'announcement')).toStrictEqual({ total: 250, sent: 250, failed: 0, queued: 0 })
+  })
+
+  it('every announcement carries its one-click unsubscribe headers', async () => {
+    const event = await newEvent()
+    audience.list = [...people(2, 'ar'), ...people(1, 'en')]
+    await startAnnouncement(event, 'announcement')
+    await continueAnnouncement(event, 'announcement', { failedOnly: false })
+    const emails = calls().flatMap((c) => c.emails)
+    expect(emails).toHaveLength(3)
+    for (const m of emails) {
+      expect(m.headers?.['List-Unsubscribe']).toMatch(/^<.+\/api\/unsubscribe\?t=.+>$/)
+      expect(m.headers?.['List-Unsubscribe-Post']).toBe('List-Unsubscribe=One-Click')
+    }
+  })
+
+  it('a batch that fails once is sent again under the same key, after a pause', async () => {
+    const event = await newEvent()
+    audience.list = people(3)
+    let first = true
+    answerWith(async (ms) => {
+      if (first) {
+        first = false
+        throw new Error('timeout')
+      }
+      return accept(ms)
+    })
+    await startAnnouncement(event, 'announcement')
+    expect(await continueAnnouncement(event, 'announcement', { failedOnly: false })).toStrictEqual({ sent: 3, failed: 0, remaining: 0 })
+    expect(calls().map((c) => c.key)).toStrictEqual([`announcement-event-${event}-run-1-batch-1`, `announcement-event-${event}-run-1-batch-1`])
+    expect(calls()[1].at - calls()[0].at).toBeGreaterThanOrEqual(900)
+  })
+
+  it('a batch that fails three times is failed, with the error; "resend to failed only" sends just those, under run-2 keys', async () => {
+    const event = await newEvent()
+    audience.list = people(250)
+    let call = 0
+    answerWith(async (ms) => {
+      call++
+      if (call >= 2 && call <= 4) throw new Error('provider down') // batch 2, all three tries
+      return accept(ms)
+    })
+    await startAnnouncement(event, 'announcement')
+    expect(await continueAnnouncement(event, 'announcement', { failedOnly: false })).toStrictEqual({ sent: 150, failed: 100, remaining: 0 })
+    const failed = (await rowsOf(event)).filter((r) => r.status === 'failed')
+    expect(failed).toHaveLength(100)
+    expect(new Set(failed.map((r) => r.batch_key))).toStrictEqual(new Set([`announcement-event-${event}-run-1-batch-2`]))
+    expect(failed[0].error).toContain('provider down')
+    // monitoring gets the code only, never the provider's message (it may hold addresses)
+    expect(report.reportError.mock.calls.map(([e]) => (e as Error).message)).toStrictEqual(['notice batch not sent: error'])
+
+    log = []
+    answerWith(null)
+    expect(await continueAnnouncement(event, 'announcement', { failedOnly: true })).toStrictEqual({ sent: 100, failed: 0, remaining: 0 })
+    expect(calls().map((c) => c.key)).toStrictEqual([`announcement-event-${event}-run-2-batch-1`])
+    expect(sentTo().sort()).toStrictEqual(failed.map((r) => r.email).sort())
+    expect(await announcementProgress(event, 'announcement')).toStrictEqual({ total: 250, sent: 250, failed: 0, queued: 0 })
+  })
+
+  it('an event is announced once: a second start is already_started, by that name', async () => {
+    const event = await newEvent()
+    audience.list = people(2)
+    await startAnnouncement(event, 'announcement')
+    await expect(startAnnouncement(event, 'announcement')).rejects.toThrow(/^already_started$/)
+    expect(await rowsOf(event)).toHaveLength(2)
+  })
+
+  it('someone who unsubscribes after the start is skipped and never sent', async () => {
+    const event = await newEvent()
+    audience.list = people(3)
+    const leaving = audience.list[1].email
+    await startAnnouncement(event, 'announcement')
+    await unsubscribe(leaving)
+    expect(await continueAnnouncement(event, 'announcement', { failedOnly: false })).toStrictEqual({ sent: 2, failed: 0, remaining: 0 })
+    expect(sentTo()).not.toContain(leaving)
+    expect((await rowsOf(event)).find((r) => r.email === leaving)?.status).toBe('skipped')
+    expect(await announcementProgress(event, 'announcement')).toStrictEqual({ total: 3, sent: 2, failed: 0, queued: 0 })
+  })
+
+  it('an Arabic and an English person: each row in its language, both in one batch, each email in its own', async () => {
+    const event = await newEvent()
+    const [ar] = people(1, 'ar')
+    const [en] = people(1, 'en')
+    audience.list = [en, ar]
+    await startAnnouncement(event, 'announcement')
+    expect((await rowsOf(event)).map((r) => [r.email, r.locale])).toStrictEqual([
+      [en.email, 'en'],
+      [ar.email, 'ar'],
+    ])
+    await continueAnnouncement(event, 'announcement', { failedOnly: false })
+    expect(calls()).toHaveLength(1)
+    expect(calls()[0].key).toBe(`announcement-event-${event}-run-1-batch-1`)
+    const html = async (to: string) => render(calls()[0].emails.find((m) => m.to === to)!.react)
+    const english = await html(en.email)
+    expect(english).toContain('dir="ltr"')
+    expect(english).toContain('/en/unsubscribe?t=')
+    const arabic = await html(ar.email)
+    expect(arabic).toContain('dir="rtl"')
+    expect(arabic).toContain('/ar/unsubscribe?t=')
+  })
+})
+
+describe('cancellation and change notices', () => {
+  it('a cancellation goes to the registered and the waitlisted, not the cancelled: total 3', async () => {
+    const event = await newEvent({ capacity: 2, status: 'cancelled' })
+    await registrant(event, 'registered')
+    await registrant(event, 'registered')
+    await registrant(event, 'waitlisted')
+    await registrant(event, 'cancelled')
+    expect(await startAnnouncement(event, 'event_cancelled')).toStrictEqual({ total: 3 })
+    const rows = await rowsOf(event, 'event_cancelled')
+    expect(rows.every((r) => r.registration_id !== null && r.status === 'queued')).toBe(true)
+  })
+
+  it('a change notice goes in each registrant’s own email language', async () => {
+    const event = await newEvent()
+    const english = await registrant(event, 'registered', 'en')
+    await registrant(event, 'waitlisted', 'en') // a change notice goes to the registered only
+    expect(await startAnnouncement(event, 'event_changed')).toStrictEqual({ total: 1 })
+    expect((await rowsOf(event, 'event_changed')).map((r) => [r.email, r.locale])).toStrictEqual([[english.email, 'en']])
+  })
+})
+
+/* The rest of the rules (spec §7.11, §10.3) and the independent test's findings */
+describe('starting, more', () => {
+  it('a cancellation is told once: a second start is already_started', async () => {
+    const event = await newEvent({ status: 'cancelled' })
+    await registrant(event, 'registered')
+    await startAnnouncement(event, 'event_cancelled')
+    await continueAnnouncement(event, 'event_cancelled', { failedOnly: false })
+    await expect(startAnnouncement(event, 'event_cancelled')).rejects.toThrow(/^already_started$/)
+  })
+
+  it('a change notice still being sent is in_progress; a later one supersedes the earlier one’s failures and is counted alone', async () => {
+    const event = await newEvent()
+    await registrant(event, 'registered')
+    await startAnnouncement(event, 'event_changed')
+    await expect(startAnnouncement(event, 'event_changed')).rejects.toThrow(/^in_progress$/)
+    answerWith(async () => {
+      throw new SendError('Resend: refused', 'validation_error')
+    })
+    expect(await continueAnnouncement(event, 'event_changed', { failedOnly: false })).toStrictEqual({ sent: 0, failed: 1, remaining: 0 })
+
+    answerWith(null)
+    expect(await startAnnouncement(event, 'event_changed')).toStrictEqual({ total: 1 })
+    expect(await announcementProgress(event, 'event_changed')).toStrictEqual({ total: 1, sent: 0, failed: 0, queued: 1 })
+    // the earlier failure is superseded, so "resend to failed only" never sends out-of-date details
+    expect((await rowsOf(event, 'event_changed')).map((r) => r.status)).toStrictEqual(['skipped', 'queued'])
+    log = []
+    expect(await continueAnnouncement(event, 'event_changed', { failedOnly: true })).toStrictEqual({ sent: 1, failed: 0, remaining: 0 })
+    expect(calls()).toHaveLength(1)
+    // its key is new: the first notice's batch 1 of run 1 was never given out again
+    expect((await rowsOf(event, 'event_changed')).map((r) => r.batch_key)).toStrictEqual([batchKey('event_changed', event, 1, 1), batchKey('event_changed', event, 2, 1)])
+  })
+
+  it('only a published event is announced or told of a change, and only a cancelled one is told it is cancelled', async () => {
+    audience.list = people(1)
+    await expect(startAnnouncement(await newEvent({ status: 'draft' }), 'announcement')).rejects.toThrow(/^not_published$/)
+    await expect(startAnnouncement(await newEvent({ status: 'cancelled' }), 'announcement')).rejects.toThrow(/^not_published$/)
+    await expect(startAnnouncement(await newEvent({ status: 'cancelled' }), 'event_changed')).rejects.toThrow(/^not_published$/)
+    await expect(startAnnouncement(await newEvent(), 'event_cancelled')).rejects.toThrow(/^not_cancelled$/)
+    await expect(startAnnouncement(999_999_999, 'event_changed')).rejects.toThrow(/^not_found$/)
+  })
+
+  it('a refused start writes nothing and does not mark the event announced', async () => {
+    const event = await newEvent({ status: 'draft' })
+    audience.list = people(2)
+    await expect(startAnnouncement(event, 'announcement')).rejects.toThrow()
+    expect(await rowsOf(event)).toStrictEqual([])
+    expect((await query<{ at: Date | null }>('select announcement_started_at as at from events where id = $1', [event]))[0].at).toBeNull()
+  })
+
+  it('two starts at once: one queues everyone, the other is refused', async () => {
+    const event = await newEvent({ status: 'cancelled' })
+    for (let i = 0; i < 3; i++) await registrant(event, 'registered')
+    const outcomes = await Promise.allSettled([startAnnouncement(event, 'event_cancelled'), startAnnouncement(event, 'event_cancelled')])
+    expect(outcomes.map((o) => o.status).sort()).toStrictEqual(['fulfilled', 'rejected'])
+    expect(await rowsOf(event, 'event_cancelled')).toHaveLength(3)
+  })
+
+  it('an announcement to nobody still starts, with total 0', async () => {
+    const event = await newEvent()
+    audience.list = []
+    expect(await startAnnouncement(event, 'announcement')).toStrictEqual({ total: 0 })
+    expect(await continueAnnouncement(event, 'announcement', { failedOnly: false })).toStrictEqual({ sent: 0, failed: 0, remaining: 0 })
+    expect(send.sendBatch).not.toHaveBeenCalled()
+  })
+})
+
+describe('sending, more', () => {
+  it('at most 20 batches a call; the next call goes on with batch 21 of the same run', async () => {
+    rendering.light = true
+    const event = await newEvent()
+    audience.list = people(20 * BATCH_SIZE + 50)
+    await startAnnouncement(event, 'announcement')
+    expect(await continueAnnouncement(event, 'announcement', { failedOnly: false })).toStrictEqual({ sent: 2000, failed: 0, remaining: 50 })
+    expect(calls()).toHaveLength(20)
+    log = []
+    expect(await continueAnnouncement(event, 'announcement', { failedOnly: false })).toStrictEqual({ sent: 50, failed: 0, remaining: 0 })
+    expect(calls().map((c) => c.key)).toStrictEqual([`announcement-event-${event}-run-1-batch-21`])
+  })
+
+  it('no new batch after 40 seconds: the call ends and the next one goes on', async () => {
+    const event = await newEvent()
+    audience.list = people(250)
+    const realNow = Date.now.bind(Date)
+    let later = 0
+    const clock = vi.spyOn(Date, 'now').mockImplementation(() => realNow() + later)
+    answerWith(async (ms) => {
+      later = 41_000 // the first batch took 41 seconds
+      return accept(ms)
+    })
+    try {
+      await startAnnouncement(event, 'announcement')
+      expect(await continueAnnouncement(event, 'announcement', { failedOnly: false })).toStrictEqual({ sent: 100, failed: 0, remaining: 150 })
+    } finally {
+      clock.mockRestore()
+    }
+    expect(await continueAnnouncement(event, 'announcement', { failedOnly: false })).toStrictEqual({ sent: 150, failed: 0, remaining: 0 })
+  })
+
+  it('two calls at once send every email exactly once, each batch under its own key', async () => {
+    const event = await newEvent()
+    audience.list = people(450)
+    await startAnnouncement(event, 'announcement')
+    await Promise.all([
+      continueAnnouncement(event, 'announcement', { failedOnly: false }),
+      continueAnnouncement(event, 'announcement', { failedOnly: false }),
+    ])
+    expect(sentTo().sort()).toStrictEqual(audience.list.map((p) => p.email).sort())
+    const keys = calls().map((c) => c.key)
+    expect(new Set(keys).size).toBe(keys.length)
+    expect(await announcementProgress(event, 'announcement')).toStrictEqual({ total: 450, sent: 450, failed: 0, queued: 0 })
+  })
+
+  it('"resend to failed only" racing a normal call: every failed email goes once, and no key ever names two sets of emails', async () => {
+    const event = await newEvent()
+    audience.list = people(250)
+    let call = 0
+    answerWith(async (ms) => {
+      call++
+      if (call >= 2 && call <= 4) throw new Error('provider down')
+      return accept(ms)
+    })
+    await startAnnouncement(event, 'announcement')
+    await continueAnnouncement(event, 'announcement', { failedOnly: false })
+    answerWith(null)
+    const firstRound = log.length
+    await Promise.all([
+      continueAnnouncement(event, 'announcement', { failedOnly: true }),
+      continueAnnouncement(event, 'announcement', { failedOnly: false }),
+    ])
+    const byKey = new Map<string, string>()
+    for (const c of calls()) {
+      const to = c.emails.map((m) => m.to).join(',')
+      expect(byKey.get(c.key) ?? to, c.key).toBe(to)
+      byKey.set(c.key, to)
+    }
+    const resent = calls().slice(firstRound).flatMap((c) => c.emails.map((m) => m.to))
+    expect(resent).toHaveLength(100)
+    expect(new Set(resent).size).toBe(100)
+    expect(await announcementProgress(event, 'announcement')).toStrictEqual({ total: 250, sent: 250, failed: 0, queued: 0 })
+  })
+
+  it('a batch whose call stopped after the provider took it: sent again under its key, the provider drops it, nobody gets two', async () => {
+    const event = await newEvent()
+    audience.list = people(3)
+    const fake = provider()
+    answerWith(fake.sendBatch)
+    await startAnnouncement(event, 'announcement')
+    // a call claims batch 1, the provider takes it, and the call stops before recording anything
+    const key = batchKey('announcement', event, 1, 1)
+    await query("update email_deliveries set batch_key = $2, attempted_at = now() - interval '10 minutes' where event_id = $1", [event, key])
+    await fake.sendBatch(audience.list.map((p) => ({ to: p.email, subject: 's', react: null as never })), key)
+    log = []
+    expect(await continueAnnouncement(event, 'announcement', { failedOnly: false })).toStrictEqual({ sent: 3, failed: 0, remaining: 0 })
+    expect(calls().map((c) => c.key)).toStrictEqual([key])
+    expect(fake.delivered.sort()).toStrictEqual(audience.list.map((p) => p.email).sort())
+  })
+
+  it('…and when someone unsubscribed meanwhile, the provider refuses the changed batch (409): it counts as sent, never failed, so nothing is resent', async () => {
+    const event = await newEvent()
+    audience.list = people(3)
+    const fake = provider()
+    answerWith(fake.sendBatch)
+    await startAnnouncement(event, 'announcement')
+    const key = batchKey('announcement', event, 1, 1)
+    await query("update email_deliveries set batch_key = $2, attempted_at = now() - interval '10 minutes' where event_id = $1", [event, key])
+    await fake.sendBatch(audience.list.map((p) => ({ to: p.email, subject: 's', react: null as never })), key)
+    await unsubscribe(audience.list[0].email)
+    expect(await continueAnnouncement(event, 'announcement', { failedOnly: false })).toStrictEqual({ sent: 2, failed: 0, remaining: 0 })
+    expect((await rowsOf(event)).map((r) => [r.status, r.error])).toStrictEqual([
+      ['skipped', null],
+      ['sent', `the provider already took ${key}`],
+      ['sent', `the provider already took ${key}`],
+    ])
+    expect(await continueAnnouncement(event, 'announcement', { failedOnly: true })).toStrictEqual({ sent: 0, failed: 0, remaining: 0 })
+    expect(fake.delivered).toHaveLength(3)
+  })
+
+  it('a fresh batch whose key the provider holds for other emails (someone else used it) is failed, never counted sent', async () => {
+    const event = await newEvent()
+    audience.list = people(2)
+    const fake = provider()
+    answerWith(fake.sendBatch)
+    await startAnnouncement(event, 'announcement')
+    // another sender on the same account (a preview site, say) used this key for other emails
+    await fake.sendBatch([{ to: 'someone-else@test.local', subject: 's', react: null as never }], batchKey('announcement', event, 1, 1))
+    expect(await continueAnnouncement(event, 'announcement', { failedOnly: false })).toStrictEqual({ sent: 0, failed: 2, remaining: 0 })
+    expect((await rowsOf(event)).map((r) => r.status)).toStrictEqual(['failed', 'failed'])
+    expect(report.reportError.mock.calls.map(([e]) => (e as Error).message)).toStrictEqual(['notice batch not sent: invalid_idempotent_request'])
+  })
+
+  it('a key still in flight elsewhere (409) leaves its rows claimed for later, never failed', async () => {
+    const event = await newEvent()
+    audience.list = people(2)
+    answerWith(async () => {
+      throw new SendError('Resend: in flight', 'concurrent_idempotent_requests')
+    })
+    await startAnnouncement(event, 'announcement')
+    expect(await continueAnnouncement(event, 'announcement', { failedOnly: false })).toStrictEqual({ sent: 0, failed: 0, remaining: 2 })
+    expect(calls()).toHaveLength(1)
+    expect((await rowsOf(event)).map((r) => [r.status, r.batch_key])).toStrictEqual([
+      ['queued', batchKey('announcement', event, 1, 1)],
+      ['queued', batchKey('announcement', event, 1, 1)],
+    ])
+  })
+
+  it('a batch another call claimed a moment ago is left to that call', async () => {
+    const event = await newEvent()
+    audience.list = people(2)
+    await startAnnouncement(event, 'announcement')
+    await query('update email_deliveries set batch_key = $2, attempted_at = now() where event_id = $1', [event, batchKey('announcement', event, 1, 1)])
+    expect(await continueAnnouncement(event, 'announcement', { failedOnly: false })).toStrictEqual({ sent: 0, failed: 0, remaining: 2 })
+    expect(send.sendBatch).not.toHaveBeenCalled()
+  })
+
+  it('an announcement waits while its event is unpublished, and goes on once it is published again', async () => {
+    const event = await newEvent()
+    audience.list = people(150)
+    answerWith(async (ms) => {
+      await query("update events set status = 'draft' where id = $1", [event])
+      return accept(ms)
+    })
+    await startAnnouncement(event, 'announcement')
+    expect(await continueAnnouncement(event, 'announcement', { failedOnly: false })).toStrictEqual({ sent: 100, failed: 0, remaining: 50 })
+    expect(await continueAnnouncement(event, 'announcement', { failedOnly: false })).toStrictEqual({ sent: 0, failed: 0, remaining: 50 })
+    await query("update events set status = 'published' where id = $1", [event])
+    answerWith(null)
+    expect(await continueAnnouncement(event, 'announcement', { failedOnly: false })).toStrictEqual({ sent: 50, failed: 0, remaining: 0 })
+  })
+
+  it('an announcement stops when its event is cancelled mid-send: the rest is skipped', async () => {
+    const event = await newEvent()
+    audience.list = people(150)
+    answerWith(async (ms) => {
+      await query("update events set status = 'cancelled' where id = $1", [event])
+      return accept(ms)
+    })
+    await startAnnouncement(event, 'announcement')
+    expect(await continueAnnouncement(event, 'announcement', { failedOnly: false })).toStrictEqual({ sent: 100, failed: 0, remaining: 0 })
+    expect(await announcementProgress(event, 'announcement')).toStrictEqual({ total: 150, sent: 100, failed: 0, queued: 0 })
+  })
+
+  it('a change notice goes one email at a time, each under its own key with its own result', async () => {
+    const event = await newEvent()
+    const people3 = [await registrant(event, 'registered'), await registrant(event, 'registered'), await registrant(event, 'registered')]
+    const refused = people3[1].email
+    answerWith(async (ms) => {
+      if (ms.some((m) => m.to === refused)) throw new SendError('Resend: refused', 'validation_error')
+      return accept(ms)
+    })
+    await startAnnouncement(event, 'event_changed')
+    expect(await continueAnnouncement(event, 'event_changed', { failedOnly: false })).toStrictEqual({ sent: 2, failed: 1, remaining: 0 })
+    const rows = await rowsOf(event, 'event_changed')
+    const key = batchKey('event_changed', event, 1, 1)
+    expect(rows.map((r) => r.status)).toStrictEqual(['sent', 'failed', 'sent'])
+    expect(calls().every((c) => c.emails.length === 1 && c.emails[0].attachments?.length === 1)).toBe(true)
+    expect(new Set(calls().map((c) => c.key))).toStrictEqual(new Set(rows.map((r) => `${key}-${r.id}`)))
+  })
+
+  it('a change notice is claimed ten emails at a time', async () => {
+    const event = await newEvent()
+    for (let i = 0; i < 12; i++) await registrant(event, 'registered')
+    await startAnnouncement(event, 'event_changed')
+    expect(await continueAnnouncement(event, 'event_changed', { failedOnly: false })).toStrictEqual({ sent: 12, failed: 0, remaining: 0 })
+    const keys = (await rowsOf(event, 'event_changed')).map((r) => r.batch_key)
+    expect(keys.filter((k) => k === batchKey('event_changed', event, 1, 1))).toHaveLength(10)
+    expect(keys.filter((k) => k === batchKey('event_changed', event, 1, 2))).toHaveLength(2)
+  })
+
+  it('through Resend, change-notice emails go a second apart (its rate limit)', async () => {
+    env.transport = 'resend'
+    const event = await newEvent()
+    for (let i = 0; i < 3; i++) await registrant(event, 'registered')
+    await startAnnouncement(event, 'event_changed')
+    await continueAnnouncement(event, 'event_changed', { failedOnly: false })
+    const at = calls().map((c) => c.at)
+    expect(at).toHaveLength(3)
+    expect(at.slice(1).map((t, i) => t - at[i]).every((gap) => gap >= 900)).toBe(true)
+  })
+
+  it('an unsubscribe from the announcements never holds back a notice about one’s own registration', async () => {
+    const event = await newEvent({ status: 'cancelled' })
+    const person = await registrant(event, 'registered')
+    await unsubscribe(person.email)
+    await startAnnouncement(event, 'event_cancelled')
+    expect(await continueAnnouncement(event, 'event_cancelled', { failedOnly: false })).toStrictEqual({ sent: 1, failed: 0, remaining: 0 })
+    expect(sentTo()).toStrictEqual([person.email])
+  })
+
+  it('records each email’s message id; an email the allowlist holds back is skipped', async () => {
+    const event = await newEvent()
+    audience.list = people(2)
+    answerWith(async () => ({ ids: ['msg-kept', ''] }))
+    await startAnnouncement(event, 'announcement')
+    expect(await continueAnnouncement(event, 'announcement', { failedOnly: false })).toStrictEqual({ sent: 1, failed: 0, remaining: 0 })
+    expect((await rowsOf(event)).map((r) => [r.status, r.provider_message_id])).toStrictEqual([
+      ['sent', 'msg-kept'],
+      ['skipped', null],
+    ])
+  })
+
+  it('an email that cannot be rendered is failed on its own; the rest of its batch goes', async () => {
+    const event = await newEvent({ status: 'cancelled' })
+    await registrant(event, 'registered')
+    const gone = await registrant(event, 'registered')
+    await startAnnouncement(event, 'event_cancelled')
+    // the registration is deleted after the start (its delivery keeps no registration)
+    await query('delete from registrations where user_id = $1', [gone.id])
+    let atSend: string[] = []
+    answerWith(async (ms) => {
+      atSend = (await rowsOf(event, 'event_cancelled')).map((r) => r.status)
+      return accept(ms)
+    })
+    expect(await continueAnnouncement(event, 'event_cancelled', { failedOnly: false })).toStrictEqual({ sent: 1, failed: 1, remaining: 0 })
+    // recorded before anything went: a batch taken again never holds a row that was left out of what was sent
+    expect(atSend).toStrictEqual(['queued', 'failed'])
+    expect(calls().flatMap((c) => c.emails)).toHaveLength(1)
+    expect((await rowsOf(event, 'event_cancelled')).find((r) => r.status === 'failed')?.batch_key).toBe(batchKey('event_cancelled', event, 1, 1))
+  })
+
+  it('progress counts only the notice’s own kind', async () => {
+    const event = await newEvent()
+    audience.list = people(2)
+    await startAnnouncement(event, 'announcement')
+    await query("insert into email_deliveries (event_id, kind, email, locale) values ($1, 'confirmation', 'other-kind@test.local', 'ar')", [event])
+    expect(await announcementProgress(event, 'announcement')).toStrictEqual({ total: 2, sent: 0, failed: 0, queued: 2 })
+  })
+})
+
+describe('batchKey', () => {
+  it('is the spec’s format', () => {
+    expect(batchKey('event_changed', 7, 2, 3)).toBe('event_changed-event-7-run-2-batch-3')
+  })
+})
