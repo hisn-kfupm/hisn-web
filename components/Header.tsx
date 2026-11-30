@@ -1,13 +1,11 @@
+import { Suspense } from 'react'
 import Link from 'next/link'
-import { LogIn } from 'lucide-react'
+import { AuthEntry, SessionEntry, SignInLink } from '@/components/AuthEntry'
 import { Logo } from '@/components/brand/Logo'
 import { HeaderNav } from '@/components/HeaderNav'
 import { HeaderShell } from '@/components/HeaderShell'
 import { MobileMenu } from '@/components/MobileMenu'
-import { AccountMenu } from '@/components/AccountMenu'
 import { LanguageSwitcher } from '@/components/LanguageSwitcher'
-import { Icon } from '@/components/ui/Icon'
-import { buttonClass } from '@/components/ui/button'
 import { departmentNav, primaryNav } from '@/components/nav-items'
 import type { Locale } from '@/lib/i18n/locale'
 import { localePath } from '@/lib/i18n/paths'
@@ -23,7 +21,7 @@ import { t } from '@/lib/i18n/t'
  * buttons stay 44 px, so the bar fits whatever the text size. Every link stays in the page's language (localePath), and
  * the language switcher sits in the bar (from 640 px) and in the mobile menu.
  */
-export function Header(props: { locale: Locale; session: { email: string } | null }) {
+export function Header(props: { locale: Locale; session?: { email: string } | null }) {
   const { locale } = props
   const items = primaryNav(locale)
   const departments = departmentNav(locale)
@@ -37,13 +35,13 @@ export function Header(props: { locale: Locale; session: { email: string } | nul
         <div className="relative z-10 ms-auto flex items-center gap-2">
           <LanguageSwitcher locale={locale} />
           <div data-testid="auth-entry">
-            {props.session ? (
-              <AccountMenu locale={locale} email={props.session.email} labels={{ account: t(locale, 'auth.account'), menu: t(locale, 'auth.accountMenu'), signOut: t(locale, 'auth.signOut') }} />
+            {/* no session given: the visitor's own, read at request time (D2-4) */}
+            {props.session === undefined ? (
+              <Suspense fallback={<SignInLink locale={locale} />}>
+                <AuthEntry locale={locale} />
+              </Suspense>
             ) : (
-              <Link href={localePath(locale, '/sign-in')} className={buttonClass({ variant: 'secondary', tone: 'dark', size: 'sm', className: 'whitespace-nowrap max-[22.5rem]:size-[44px] max-[22.5rem]:min-h-0 max-[22.5rem]:p-0' })}>
-                <Icon icon={LogIn} size={18} mirror className="hidden max-[22.5rem]:block" />
-                <span className="max-[22.5rem]:sr-only">{t(locale, 'auth.signIn')}</span>
-              </Link>
+              <SessionEntry locale={locale} session={props.session} />
             )}
           </div>
           <MobileMenu

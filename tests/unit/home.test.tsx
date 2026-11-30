@@ -7,6 +7,10 @@ import { seatsTaken } from '@/lib/events/seats'
 import { departments } from '@/lib/data/labels'
 import { t } from '@/lib/i18n/t'
 
+// no database in unit tests: the stand-in events (tests/fixtures), as the queries' own db test reads the seed
+vi.mock('@/lib/events/queries', () => import('@/tests/fixtures/event-queries'))
+vi.mock('@/lib/events/seats', () => import('@/tests/fixtures/event-seats'))
+
 /** a page's props for one language */
 const inLocale = (locale: 'ar' | 'en') => ({ params: Promise.resolve({ locale }) })
 

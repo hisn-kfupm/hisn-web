@@ -8,9 +8,11 @@ vi.mock('@supabase/ssr', () => ({
   createServerClient: () => ({ auth: { getClaims: async () => ({ data: null, error: null }) } }),
 }))
 
+// no database in unit tests: eventExists answers from the stand-in events (tests/fixtures)
+vi.mock('@/lib/events/queries', () => import('@/tests/fixtures/event-queries'))
 import { config, proxy } from '@/proxy'
 import { departments } from '@/lib/data/labels'
-import { STAND_IN_IDS } from '@/lib/events/stand-in'
+import { STAND_IN_IDS } from '@/tests/fixtures/stand-in'
 import { isMissingPage, NOT_FOUND_PATH } from '@/lib/routing/missing'
 
 /*
