@@ -37,7 +37,7 @@ const FIXED_ARABIC = new Set(['event.badge.almostFull'])
  */
 const PLACES: [string, string[]][] = [
   ['Every page · browser tab and search results', ['meta.description']],
-  ['Every page · header and menu', ['a11y.skip', 'header.', 'nav.', 'auth.']],
+  ['Every page · header and menu', ['a11y.skip', 'header.', 'nav.', 'auth.', 'lang.']],
   ['Every page · footer', ['footer.', 'brand.closing', 'brand.university']],
   ['Every page · breadcrumbs', ['crumbs.']],
   ['Home · hero', ['brand.slogan', 'brand.about', 'hero.', 'home.hero.', 'home.next.']],
@@ -53,6 +53,7 @@ const PLACES: [string, string[]][] = [
   ['Library', ['library.']],
   ['Talent pool page', ['talent.']],
   ['Sign-in', ['signin.']],
+  ['Profile step and account page', ['profile.']],
   ['Privacy page', ['privacy.']],
   ['Photo credits page', ['credits.']],
   ['Page not found', ['notFound.']],
