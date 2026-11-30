@@ -39,14 +39,24 @@ describe('sendCode', () => {
     expect(auth.signInWithOtp).toHaveBeenCalledWith(expect.objectContaining({ options: { shouldCreateUser: true, data: { locale: 'en' } } }))
   })
 
-  // a 429 is expected under load: logged as a warning, not reported as an error
-  it('answers too many requests with rate_limited, and only logs a warning', async () => {
-    const error = { status: 429, message: 'rate limit' }
+  // Supabase's per-person wait between codes: one person asking again too soon, expected, so only a warning
+  it('answers a person asking again within the minute with rate_limited, and only logs a warning', async () => {
+    const error = { status: 429, code: 'over_email_send_rate_limit', message: 'For security purposes, you can only request this after 47 seconds.' }
     auth.signInWithOtp.mockResolvedValue({ data: {}, error })
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     expect(await sendCode('a@gmail.com', 'ar')).toStrictEqual({ ok: false, reason: 'rate_limited' })
     expect(reportError).not.toHaveBeenCalled()
     expect(warn).toHaveBeenCalledWith('[sign-in] rate limited', error)
+  })
+
+  // any other 429, such as the project's hourly email cap, stops everyone from signing in: an alert
+  it('answers any other 429 with rate_limited, reported as an error with the sign-in alert', async () => {
+    const error = { status: 429, code: 'over_email_send_rate_limit', message: 'email rate limit exceeded' }
+    auth.signInWithOtp.mockResolvedValue({ data: {}, error })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    expect(await sendCode('a@gmail.com', 'ar')).toStrictEqual({ ok: false, reason: 'rate_limited' })
+    expect(reportError).toHaveBeenCalledWith(error, { level: 'error', tags: { alert: 'sign-in' } })
+    expect(warn).not.toHaveBeenCalled()
   })
 
   it('treats a crash on the server as send_failed, with a fatal sign-in alert', async () => {
@@ -114,14 +124,25 @@ describe('verifyCode', () => {
     expect(redirect).not.toHaveBeenCalled()
   })
 
-  // rate limited: still not a wrong code, so it throws; expected under load, so only a warning is logged
-  it('throws without reporting when Supabase rate limits the check (status 429)', async () => {
-    const error = { status: 429, message: 'unavailable' }
+  // rate limited: still not a wrong code, so it throws; a per-person wait only logs a warning
+  it('throws without reporting when the check meets a per-person wait (429 "after N seconds")', async () => {
+    const error = { status: 429, message: 'For security purposes, you can only request this after 12 seconds.' }
     auth.verifyOtp.mockResolvedValue({ data: {}, error })
     const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
     await expect(verifyCode('a@gmail.com', '123456')).rejects.toThrow('sign-in code could not be checked')
     expect(reportError).not.toHaveBeenCalled()
     expect(warn).toHaveBeenCalledWith('[sign-in] rate limited', error)
+    expect(redirect).not.toHaveBeenCalled()
+  })
+
+  // any other 429 can stop everyone signing in: reported as an error with the sign-in alert
+  it('throws and reports any other 429 as an error', async () => {
+    const error = { status: 429, code: 'over_request_rate_limit', message: 'Request rate limit reached' }
+    auth.verifyOtp.mockResolvedValue({ data: {}, error })
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await expect(verifyCode('a@gmail.com', '123456')).rejects.toThrow('sign-in code could not be checked')
+    expect(reportError).toHaveBeenCalledWith(error, { level: 'error', tags: { alert: 'sign-in' } })
+    expect(warn).not.toHaveBeenCalled()
     expect(redirect).not.toHaveBeenCalled()
   })
 

@@ -12,12 +12,22 @@ import { reportError } from '@/lib/monitoring/report'
   Sign-in with an email code (dev-2 D2-5, spec §7.1). Outside app/[locale]: only pages move there.
   A server action's arguments come from the browser, so each one is checked like any input.
   Failures that can lock everyone out are reported (spec §11): sign-in is the one email that can't
-  wait for the outbox. A 429 is the exception: it is only logged as a warning, even when it is the
-  project's hourly email cap.
+  wait for the outbox. Of the 429s, only Supabase's per-person wait between codes ("…after N seconds")
+  is expected, so it is only logged as a warning; any other, such as the project's hourly email cap,
+  means nobody can sign in and is reported.
 */
 
 const emailSchema = z.string().trim().email()
 const ALERT = { alert: 'sign-in' }
+
+/** Supabase's per-person wait: "For security purposes, you can only request this after N seconds." */
+const PER_PERSON_WAIT = /after \d+ seconds?/i
+
+/** A 429: a per-person wait is only a warning in the logs; any other is reported as an error. */
+function rateLimited(error: { message: string }): void {
+  if (PER_PERSON_WAIT.test(error.message)) console.warn('[sign-in] rate limited', error)
+  else reportError(error, { level: 'error', tags: ALERT })
+}
 
 /** Step 1: emails a 6-digit code to the address, creating the account on a first sign-in. */
 export async function sendCode(email: string, locale: Locale): Promise<{ ok: true } | { ok: false; reason: 'invalid' | 'rate_limited' | 'send_failed' }> {
@@ -32,9 +42,8 @@ export async function sendCode(email: string, locale: Locale): Promise<{ ok: tru
     })
     if (!error) return { ok: true }
     if (error.status === 429) {
-      // one person asking too often, or the project's hourly email cap: expected under load, so a warning in
-      // the logs rather than a reported error; the form asks the person to wait
-      console.warn('[sign-in] rate limited', error)
+      // either way the form asks the person to wait
+      rateLimited(error)
       return { ok: false, reason: 'rate_limited' }
     }
     reportError(error, { level: 'fatal', tags: ALERT })
@@ -51,7 +60,7 @@ const unavailable = (status: number | undefined) => status === 0 || status === 4
 /**
  * Step 2: checks the code; when it is right, signs in and goes back to returnTo (same-site only).
  * An outage is not the person's mistake, so it is thrown rather than answered 'wrong', and reported
- * (a 429 is only logged as a warning); the form then says the code could not be checked.
+ * (a per-person wait is only logged as a warning); the form then says the code could not be checked.
  */
 export async function verifyCode(email: string, code: string, returnTo?: string): Promise<{ ok: false; reason: 'wrong' | 'expired' } | never> {
   if (typeof email !== 'string' || typeof code !== 'string') return { ok: false, reason: 'wrong' }
@@ -65,7 +74,7 @@ export async function verifyCode(email: string, code: string, returnTo?: string)
     throw thrown
   }
   if (error && unavailable(error.status)) {
-    if (error.status === 429) console.warn('[sign-in] rate limited', error)
+    if (error.status === 429) rateLimited(error)
     else reportError(error, { level: 'fatal', tags: ALERT })
     throw new Error('sign-in code could not be checked')
   }
