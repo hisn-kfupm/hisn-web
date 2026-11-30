@@ -55,6 +55,8 @@ function fakeDb() {
   }
 }
 
+// app/admin/actions.ts also holds the notice actions (D2-15), whose email code imports 'server-only'
+vi.mock('server-only', () => ({}))
 vi.mock('@/lib/admin/require-admin', () => ({ requireAdmin: vi.fn(async () => ({ userId: 'admin-1' })) }))
 vi.mock('@/lib/db/prod', () => ({ supabaseProdServer: vi.fn(async () => fakeDb()) }))
 vi.mock('next/cache', () => ({ revalidatePath: vi.fn() }))
