@@ -1,9 +1,11 @@
 import 'server-only'
 import { createElement, type ReactElement } from 'react'
+import { render } from '@react-email/render'
 import { supabaseProdService } from '@/lib/db/prod'
 import { unsubscribeHeaders } from '@/lib/email/headers'
 import { buildIcs } from '@/lib/email/ics'
 import { normalizeEmail } from '@/lib/email/normalize'
+import type { NoticeKind } from '@/lib/email/announce'
 import type { DeliveryRow } from '@/lib/email/outbox'
 import type { OutgoingEmail } from '@/lib/email/send'
 import { subject } from '@/lib/email/subject'
@@ -176,4 +178,21 @@ export async function renderDelivery(d: DeliveryRow): Promise<OutgoingEmail> {
       ? { attachments: [{ filename: `hisn-event-${event.id}.ics`, content: buildIcs({ id: event.id, title: event.title, startsAt: event.startsAt, endsAt: event.endsAt, location: event.location, url: event.url }) }] }
       : {}),
   }
+}
+
+/**
+ * A notice as the admin previews it before sending (D2-15): the kind's template for this event in one language,
+ * a change notice with its meeting link, and the admin's own name where a notice names its reader. The links go to
+ * the right pages but carry no token, so following one from the preview changes nothing.
+ */
+export async function renderNoticePreview(kind: NoticeKind, eventId: number, locale: Locale, name: string): Promise<{ subject: string; html: string }> {
+  const T = TEMPLATES[locale]
+  const event = await loadEvent(eventId, locale, kind === 'event_changed')
+  const react =
+    kind === 'announcement'
+      ? createElement(T.Announcement, { event, unsubscribeUrl: `${site()}/${locale}/unsubscribe` })
+      : kind === 'event_cancelled'
+        ? createElement(T.EventCancelled, { name, event })
+        : createElement(T.EventChanged, { name, event, cancelUrl: `${site()}/${locale}/registrations/cancel` })
+  return { subject: subject(kind, locale, { title: event.title }), html: await render(react) }
 }

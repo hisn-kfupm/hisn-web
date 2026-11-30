@@ -117,10 +117,10 @@ describe('WarningBanners', () => {
     expect(screen.getByText(t('ar', 'admin.capacityWarning', { registered: fmtNum(30, 'ar'), capacity: fmtNum(20, 'ar') }))).toBeInTheDocument()
   })
 
-  it('a change people registered haven’t heard about: how many, and the notify button (disabled until D2-15)', () => {
+  it('a change people registered haven’t heard about: how many, and a link to the notices, where the change notice is sent (D2-15)', () => {
     render(<WarningBanners changed={['time']} registered={3} />)
     expect(screen.getByText(t('ar', 'admin.notNotified', { n: fmtNum(3, 'ar') }))).toBeInTheDocument()
-    expect(screen.getByRole('button', { name: t('ar', 'admin.notifySoon') })).toBeDisabled()
+    expect(screen.getByRole('link', { name: t('ar', 'admin.notify') })).toHaveAttribute('href', '#admin-notices')
   })
 
   it('nothing to warn about: nothing rendered', () => {

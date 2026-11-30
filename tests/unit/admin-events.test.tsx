@@ -9,6 +9,9 @@ import { render, screen, within } from '@testing-library/react'
 const db = vi.hoisted(() => ({ tables: {} as Record<string, Record<string, unknown>[]>, pages: [] as string[] }))
 
 vi.mock('next/server', () => ({ connection: vi.fn(async () => {}) }))
+// D2-15: the announcement column's progress (D2-14 reads it with the service key, so here it is set per test)
+const announce = vi.hoisted(() => ({ progress: { total: 15, sent: 0, failed: 0, queued: 15 }, announcementProgress: vi.fn() }))
+vi.mock('@/lib/email/announce', () => ({ announcementProgress: announce.announcementProgress }))
 vi.mock('@/lib/admin/require-admin', () => ({ requireAdmin: vi.fn(async () => ({ userId: 'u1' })) }))
 vi.mock('@/lib/db/prod-stub', async (importOriginal) => {
   const actual = await importOriginal<typeof import('@/lib/db/prod-stub')>()
@@ -59,6 +62,9 @@ function fill(events: Record<string, unknown>[], registrations: Record<string, u
 }
 
 beforeEach(() => {
+  announce.progress = { total: 15, sent: 0, failed: 0, queued: 15 }
+  announce.announcementProgress.mockReset()
+  announce.announcementProgress.mockImplementation(async () => announce.progress)
   vi.mocked(requireAdmin).mockClear()
   vi.mocked(supabaseProdServer).mockClear()
   db.pages = []
@@ -145,6 +151,26 @@ describe('/admin', () => {
     expect(cells.getByText(fmtNum(3, 'ar'))).toBeInTheDocument()
     expect(first.textContent).toContain(t('ar', 'admin.announce.started'))
     expect(cells.getByRole('link', { name: t('ar', 'admin.events.edit', { title: 'فعالية 1' }) }).getAttribute('href')).toBe('/admin/events/1')
+  })
+
+  it('the announcement column follows the sending: started, «أُرسل N من M», complete; only a started one is read (D2-15)', async () => {
+    const shown = async () => {
+      const page = await renderPage()
+      const text = row('فعالية 1').textContent
+      page.unmount()
+      return text
+    }
+    expect(await shown()).toContain(t('ar', 'admin.announce.started'))
+    expect(announce.announcementProgress.mock.calls).toStrictEqual([[1, 'announcement']])
+    announce.progress = { total: 15, sent: 9, failed: 1, queued: 5 }
+    expect(await shown()).toContain(t('ar', 'admin.progress', { sent: fmtNum(9, 'ar'), total: fmtNum(15, 'ar') }))
+    announce.progress = { total: 15, sent: 14, failed: 0, queued: 0 }
+    expect(await shown()).toContain(t('ar', 'admin.announce.complete'))
+    // nothing left but some failed: not complete
+    announce.progress = { total: 15, sent: 13, failed: 2, queued: 0 }
+    const failed = await shown()
+    expect(failed).toContain(t('ar', 'admin.progress', { sent: fmtNum(13, 'ar'), total: fmtNum(15, 'ar') }))
+    expect(failed).not.toContain(t('ar', 'admin.announce.complete'))
   })
 
   it('shows ∞ for an event without a seat limit, and «not sent» before an announcement', async () => {
