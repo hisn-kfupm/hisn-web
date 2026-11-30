@@ -115,4 +115,14 @@ describe('buildIcs', () => {
     expect(uid(page)).toBe('UID:event-7@hisn-sa.org')
     expect(uid(buildIcs(event))).toBe(uid(page))
   })
+
+  // One entry, so a calendar keeps the file with the later DTSTAMP. Stamped with the event's own start, the page's
+  // file would look newer than every email sent before the event, and Apple Calendar would ignore their updates.
+  it("stamps the event page's calendar file with the time it is made, like the emails' file", () => {
+    vi.useFakeTimers({ now: new Date('2026-11-01T09:30:00Z') })
+    const page = eventIcs({ id: 7, title: event.title, description: 'وصف تجريبي', startsAt: event.startsAt, endsAt: event.endsAt }, 'قاعة 1')
+    const dtstamp = (ics: string) => ics.split('\r\n').find((line) => line.startsWith('DTSTAMP:'))
+    expect(dtstamp(page)).toBe('DTSTAMP:20261101T093000Z')
+    expect(dtstamp(page)).toBe(dtstamp(buildIcs(event)))
+  })
 })

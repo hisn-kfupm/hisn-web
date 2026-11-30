@@ -19,7 +19,9 @@ export function eventIcs(e: Pick<PublicEvent, 'id' | 'title' | 'description' | '
     'BEGIN:VEVENT',
     // the UID of the registration emails' file too (lib/email/ics.ts), so both are one calendar entry
     `UID:event-${e.id}@hisn-sa.org`,
-    `DTSTAMP:${stamp(e.startsAt)}`,
+    // when the file is made, as in the emails' file: a calendar keeps the entry with the later stamp, so the event's
+    // own start here would make Apple Calendar ignore every later update the emails bring
+    `DTSTAMP:${stamp(new Date().toISOString())}`,
     `DTSTART:${stamp(e.startsAt)}`,
     `DTEND:${stamp(e.endsAt)}`,
     `SUMMARY:${escape(e.title)}`,

@@ -228,7 +228,8 @@ describe('what the page shows', () => {
     const email = fresh('shown')
     const token = tokenFor(email)
     const out = await page('ar', { t: token })
-    expect(out).toContain(`<bdi lang="en">${email}</bdi>`)
+    // Bdi gives an English value its direction too (D1-5), so a Latin address lays out left to right in Arabic text
+    expect(out).toContain(`<bdi lang="en" dir="ltr">${email}</bdi>`)
     expect(out.match(/<form/g)).toHaveLength(1)
     expect(out.match(/type="submit"/g)).toHaveLength(1)
     expect(out).toContain(`<input type="hidden" name="t" value="${token}"/>`)
