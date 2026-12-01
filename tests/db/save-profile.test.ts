@@ -182,6 +182,25 @@ describe('saveProfile', () => {
     expect(await unsubscribe(user.email)).toStrictEqual({ source: 'bounce' })
   })
 
+  // a save that keeps yes never touches email_unsubscribes (review of #22): deleting a row there would sign the
+  // address up again after a bounce, a complaint or an unsubscribe link (P-1), and adding one would unsubscribe it
+  it('a later save that keeps yes leaves its date and email_unsubscribes alone', async () => {
+    const stored = async () => (await query<object>('select * from email_unsubscribes where email = $1', [user.email]))[0] ?? null
+    await saveProfile({ ...input, announcements_opt_in: true })
+    const before = (await profile(user.id)).announcements_updated_at
+
+    // the same form again
+    await saveProfile({ ...input, announcements_opt_in: true })
+    expect(await stored()).toBeNull()
+
+    // a complaint recorded while the box stays ticked: the same row, not deleted and written again
+    await query("insert into email_unsubscribes (email, source) values ($1, 'complaint')", [user.email])
+    const complaint = await stored()
+    await saveProfile({ ...input, announcements_opt_in: true, locale: 'en' })
+    expect(await stored()).toStrictEqual(complaint)
+    expect((await profile(user.id)).announcements_updated_at).toStrictEqual(before)
+  })
+
   /* A write that fails part-way: the person never gets more than they asked for, and a retry finishes the job */
   it('first save with yes: a failed unsubscribe write stores nothing, and the retry completes', async () => {
     await query("insert into email_unsubscribes (email, source) values ($1, 'link')", [user.email])
