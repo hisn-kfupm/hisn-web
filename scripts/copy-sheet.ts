@@ -51,6 +51,7 @@ const PLACES: [string, string[]][] = [
   ['Event cards and event page', ['event.', 'seats.']],
   ['Event page · registration', ['register.', 'waitlist.']],
   ['Cancel page (the cancel link in emails)', ['cancel.']],
+  ['Unsubscribe page (the link in announcement emails)', ['unsub.']],
   ['Library', ['library.']],
   ['Talent pool page', ['talent.']],
   ['Sign-in', ['signin.']],
