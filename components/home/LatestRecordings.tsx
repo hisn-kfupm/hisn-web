@@ -8,6 +8,7 @@ import { formatRiyadh } from '@/lib/time/riyadh'
 import { t, type StringKey } from '@/lib/i18n/t'
 import type { Locale } from '@/lib/i18n/locale'
 import { localePath } from '@/lib/i18n/paths'
+import { EventTitle } from '@/components/EventTitle'
 
 /**
  * «أحدث التسجيلات» (revision 04 §4.5): the four latest recordings as video thumbnails (a photo and
@@ -45,7 +46,7 @@ export function LatestRecordings({ locale, number, recordings, title, headId = '
                   {event.departmentCode && <p className="mt-3 text-label text-accent-strong">{t(locale, `dept.${event.departmentCode}.title` as StringKey)}</p>}
                   <h3 className="mt-1 line-clamp-2 text-[1rem] leading-[1.55] font-bold lg:text-[1.0625rem]">
                     <Link href={localePath(locale, `/library#recording-${event.id}`)} className="text-deep no-underline after:absolute after:inset-0 after:z-20">
-                      <span className="draw-line pb-0.5">{event.title}</span>
+                      <span className="draw-line pb-0.5"><EventTitle event={event} locale={locale} /></span>
                     </Link>
                   </h3>
                   <p className="mt-1 text-small text-muted">{formatRiyadh(event.startsAt, 'date', locale)}</p>

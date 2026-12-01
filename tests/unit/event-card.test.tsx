@@ -69,6 +69,22 @@ describe('EventCard', () => {
     expect(container.textContent).not.toContain(t('ar', 'event.card.details'))
   })
 
+  it('on /en without an English title: the Arabic title, marked lang="ar" dir="rtl", linking to /en', () => {
+    render(<EventCard locale="en" event={event} variant="upcoming" />)
+    const link = screen.getByRole('link', { name: /مدخل إلى هندسة الأنظمة/ })
+    expect(link.getAttribute('href')).toBe('/en/events/42')
+    const holder = link.querySelector('bdi')
+    expect(holder?.textContent).toContain('مدخل إلى هندسة الأنظمة')
+    expect(holder?.getAttribute('lang')).toBe('ar')
+    expect(holder?.getAttribute('dir')).toBe('rtl')
+  })
+
+  it('on /en with an English title: shows it, without the Arabic marking', () => {
+    render(<EventCard locale="en" event={{ ...event, titleEn: 'Systems engineering in defense' }} variant="upcoming" />)
+    const link = screen.getByRole('link', { name: /Systems engineering in defense/ })
+    expect(link.querySelector('bdi[lang="ar"]')).toBeNull()
+  })
+
   it('in English: the date block, the full date and the time range are English, in Riyadh time', () => {
     const { container } = render(<EventCard locale="en" event={event} variant="upcoming" />)
     const block = container.querySelector('[data-testid="date-block"]')?.textContent ?? ''

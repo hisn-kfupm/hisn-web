@@ -3,6 +3,10 @@ import { stripDraft, t } from '@/lib/i18n/t'
 import { latestRecordings, upcomingEvents } from '@/lib/events/queries'
 import ar from '@/lib/i18n/ar.json'
 
+// no database in unit tests: the stand-in events (tests/fixtures), as the queries' own db test reads the seed
+vi.mock('@/lib/events/queries', () => import('@/tests/fixtures/event-queries'))
+vi.mock('@/lib/events/seats', () => import('@/tests/fixtures/event-seats'))
+
 afterEach(() => vi.unstubAllEnvs())
 
 describe('draft markers', () => {
