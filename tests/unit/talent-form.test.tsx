@@ -1,11 +1,13 @@
+import { Activity } from 'react'
 import { beforeEach, describe, expect, it, vi } from 'vitest'
-import { render, screen, waitFor, within } from '@testing-library/react'
+import { fireEvent, render, screen, waitFor, within } from '@testing-library/react'
 import userEvent from '@testing-library/user-event'
 import { TalentForm } from '@/app/[locale]/talent/TalentForm'
 import { TalentJoin } from '@/app/[locale]/talent/TalentJoin'
 import { talentFields, type TalentField } from '@/lib/talent/__fixtures__/fields'
 import { label } from '@/lib/data/labels'
 import type { Locale } from '@/lib/i18n/locale'
+import { fmtNum } from '@/lib/i18n/number'
 import { t } from '@/lib/i18n/t'
 import { formatRiyadh } from '@/lib/time/riyadh'
 
@@ -260,6 +262,7 @@ describe('TalentForm', () => {
 
   it('a send that fails on the way shows the failure, and the answers stay', async () => {
     state.submit.mockRejectedValue(new Error('offline'))
+    state.session = { userId: 'u1', email: 'someone@gmail.com' }
     const user = userEvent.setup()
     renderForm()
     await fill(user)
@@ -294,6 +297,107 @@ describe('TalentForm', () => {
     expect(state.submit).toHaveBeenCalledTimes(1)
     finish({ ok: true })
     expect(await screen.findByRole('heading', { name: t('ar', 'talent.success.title') })).toBeInTheDocument()
+  })
+
+  it('a session that has ended says so, with a sign-in link that comes back here', async () => {
+    state.submit.mockRejectedValue(new Error('unauthenticated'))
+    state.session = null
+    const user = userEvent.setup()
+    renderForm({ locale: 'en' })
+    await fill(user)
+    await user.click(agree('en'))
+    await user.click(send('en'))
+    const alert = await screen.findByRole('alert')
+    expect(alert).toHaveTextContent(t('en', 'talent.error.signedOut'))
+    expect(within(alert).getByRole('link', { name: t('en', 'auth.signIn') })).toHaveAttribute('href', '/en/sign-in?returnTo=/en/talent')
+    expect(document.querySelector('[name="full_name_en"]')).toHaveValue('Ali Ahmed')
+  })
+
+  it('sends once even when the form is submitted twice before it re-renders', async () => {
+    state.submit.mockResolvedValue({ ok: true })
+    const user = userEvent.setup()
+    const { container } = renderForm()
+    await fill(user)
+    await user.click(agree())
+    const form = container.querySelector('form')!
+    fireEvent.submit(form)
+    fireEvent.submit(form)
+    await waitFor(() => expect(state.submit).toHaveBeenCalledTimes(1))
+  })
+
+  it('never has a control for a profile field, even if the field list names one (HR-2)', () => {
+    const email: TalentField = { key: 'email', labelKey: 'talent.field.cv_url', exportHeader: 'Email', kind: 'text', required: true }
+    const gender: TalentField = { key: 'gender', labelKey: 'talent.field.cv_url', exportHeader: 'Gender', kind: 'text', required: false }
+    const { container } = renderForm({ fields: [...talentFields, email, gender] })
+    expect(container.querySelector('[name="email"]')).toBeNull()
+    expect(container.querySelector('[name="gender"]')).toBeNull()
+    expect(fieldControls(container)).toHaveLength(7)
+  })
+
+  it('the consent text scrolls by keyboard: a focusable region named by its heading', () => {
+    renderForm({ locale: 'en' })
+    const region = screen.getByRole('region', { name: t('en', 'talent.consent.title') })
+    expect(region).toHaveAttribute('tabindex', '0')
+    expect(region).toHaveTextContent('EN-CONSENT')
+    expect(region).toHaveTextContent('AR-CONSENT')
+  })
+
+  it('the consent box is required, and described only by its error when it has one', async () => {
+    const user = userEvent.setup()
+    renderForm()
+    expect(agree()).toBeRequired()
+    expect(agree()).not.toHaveAttribute('aria-describedby')
+    await user.click(send())
+    await waitFor(() => expect(agree()).toHaveAccessibleDescription(t('ar', 'talent.error.consent')))
+  })
+
+  it('on the Arabic page the success screen gives the year in Eastern Arabic digits', async () => {
+    state.submit.mockResolvedValue({ ok: true })
+    const user = userEvent.setup()
+    renderForm()
+    await fill(user)
+    await user.click(agree())
+    await user.click(send())
+    expect(await screen.findByText(fmtNum(2027, 'ar', { useGrouping: false }))).toBeInTheDocument()
+  })
+
+  it('after a send, leaving the page and coming back shows an empty form, not the answers (Next keeps the page alive)', async () => {
+    state.submit.mockResolvedValue({ ok: true })
+    const user = userEvent.setup()
+    const page = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <TalentForm locale="ar" fields={talentFields} consent={CONSENT_AR} profile={PROFILE} />
+      </Activity>
+    )
+    const { rerender } = render(page('visible'))
+    await fill(user)
+    await user.click(agree())
+    await user.click(send())
+    expect(await screen.findByRole('heading', { name: t('ar', 'talent.success.title') })).toBeInTheDocument()
+    rerender(page('hidden'))
+    rerender(page('visible'))
+    await waitFor(() => expect(screen.queryByRole('heading', { name: t('ar', 'talent.success.title') })).toBeNull())
+    expect(document.querySelector('[name="full_name_en"]')).toHaveValue('')
+    expect(agree()).not.toBeChecked()
+  })
+
+  it('a draft not yet sent is still there after leaving and coming back', async () => {
+    const user = userEvent.setup()
+    const page = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <TalentForm locale="ar" fields={talentFields} consent={CONSENT_AR} profile={PROFILE} />
+      </Activity>
+    )
+    const { rerender } = render(page('visible'))
+    await user.type(document.querySelector<HTMLInputElement>('[name="full_name_en"]')!, 'Ali')
+    rerender(page('hidden'))
+    rerender(page('visible'))
+    expect(document.querySelector('[name="full_name_en"]')).toHaveValue('Ali')
+  })
+
+  it('on the Arabic page the email is isolated in <bdi> too', () => {
+    renderForm({ locale: 'ar' })
+    expect(screen.getByText('someone@gmail.com').tagName).toBe('BDI')
   })
 
   it('shows the profile read-only above the form, with a link to edit it in the account', () => {
@@ -350,6 +454,68 @@ describe('TalentJoin (a returning person)', () => {
     expect(screen.queryByRole('button', { name: t('ar', 'talent.withdraw') })).toBeNull()
   })
 
+  it('“send a new form” puts focus in the new form', async () => {
+    const user = userEvent.setup()
+    join({ submitted_at: '2026-11-20T10:00:00Z', withdrawn_at: null })
+    await user.click(screen.getByRole('button', { name: t('ar', 'talent.resubmit') }))
+    await waitFor(() => expect(document.querySelector('[name="full_name_en"]')).toHaveFocus())
+  })
+
+  it('after withdrawing, focus is in the form, and the notice goes once they send again', async () => {
+    state.withdraw.mockResolvedValue({ ok: true })
+    state.submit.mockResolvedValue({ ok: true })
+    const user = userEvent.setup()
+    join({ submitted_at: '2026-11-20T10:00:00Z', withdrawn_at: null })
+    await user.click(screen.getByRole('button', { name: t('ar', 'talent.withdraw') }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: t('ar', 'talent.withdraw.yes') }))
+    await waitFor(() => expect(document.querySelector('[name="full_name_en"]')).toHaveFocus())
+    expect(screen.getByText(t('ar', 'talent.withdraw.done'))).toBeInTheDocument()
+    await fill(user)
+    await user.click(agree())
+    await user.click(send())
+    expect(await screen.findByRole('heading', { name: t('ar', 'talent.success.title') })).toBeInTheDocument()
+    expect(screen.queryByText(t('ar', 'talent.withdraw.done'))).toBeNull()
+  })
+
+  it('a withdrawal whose session has ended says so, with a sign-in link back here', async () => {
+    state.withdraw.mockRejectedValue(new Error('unauthenticated'))
+    state.session = null
+    const user = userEvent.setup()
+    join({ submitted_at: '2026-11-20T10:00:00Z', withdrawn_at: null })
+    await user.click(screen.getByRole('button', { name: t('ar', 'talent.withdraw') }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: t('ar', 'talent.withdraw.yes') }))
+    expect(await screen.findByText(t('ar', 'talent.error.signedOut'))).toBeInTheDocument()
+    expect(screen.getByRole('link', { name: t('ar', 'auth.signIn') })).toHaveAttribute('href', '/ar/sign-in?returnTo=/ar/talent')
+  })
+
+  it('withdrawn elsewhere: once the page has the new log row, the form, not a withdraw that does nothing', () => {
+    const { rerender } = join({ submitted_at: '2026-11-20T10:00:00Z', withdrawn_at: null })
+    expect(screen.getByRole('button', { name: t('ar', 'talent.withdraw') })).toBeInTheDocument()
+    rerender(<TalentJoin locale="ar" fields={talentFields} consent={CONSENT_AR} profile={PROFILE} log={{ submitted_at: '2026-11-20T10:00:00Z', withdrawn_at: '2026-11-21T10:00:00Z' }} />)
+    expect(screen.queryByRole('button', { name: t('ar', 'talent.withdraw') })).toBeNull()
+    expect(document.querySelector('form')).not.toBeNull()
+  })
+
+  it('leaving the page and coming back: the status again, and no old notice', async () => {
+    state.withdraw.mockResolvedValue({ ok: false })
+    const user = userEvent.setup()
+    const log = { submitted_at: '2026-11-20T10:00:00Z', withdrawn_at: null }
+    const page = (mode: 'visible' | 'hidden') => (
+      <Activity mode={mode}>
+        <TalentJoin locale="ar" fields={talentFields} consent={CONSENT_AR} profile={PROFILE} log={log} />
+      </Activity>
+    )
+    const { rerender } = render(page('visible'))
+    await user.click(screen.getByRole('button', { name: t('ar', 'talent.withdraw') }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: t('ar', 'talent.withdraw.yes') }))
+    expect(await screen.findByText(t('ar', 'talent.withdraw.failed'))).toBeInTheDocument()
+    await user.click(screen.getByRole('button', { name: t('ar', 'talent.resubmit') }))
+    rerender(page('hidden'))
+    rerender(page('visible'))
+    await waitFor(() => expect(screen.getByRole('button', { name: t('ar', 'talent.resubmit') })).toBeInTheDocument())
+    expect(screen.queryByText(t('ar', 'talent.withdraw.failed'))).toBeNull()
+  })
+
   it('never sent: the form', () => {
     const { container } = join(null)
     expect(container.querySelector('form')).not.toBeNull()
@@ -391,6 +557,36 @@ describe('talent page', () => {
     state.data = { profile: PROFILE, talent: { submitted_at: '2026-11-20T10:00:00Z', withdrawn_at: null } }
     render(await TalentArea({ locale: 'en' }))
     expect(screen.getByText(t('en', 'talent.status.submitted', { date: formatRiyadh('2026-11-20T10:00:00Z', 'date', 'en') }))).toBeInTheDocument()
+  })
+
+  it('open on /en: the English consent text, then the binding Arabic text marked as Arabic', async () => {
+    state.session = { userId: 'u1', email: 'someone@gmail.com' }
+    state.data = { profile: PROFILE, talent: null }
+    const { container } = render(await TalentArea({ locale: 'en' }))
+    const text = container.textContent ?? ''
+    expect(text.indexOf('EN-CONSENT')).toBeGreaterThanOrEqual(0)
+    expect(text.indexOf('EN-CONSENT')).toBeLessThan(text.indexOf('AR-CONSENT'))
+    expect(screen.getByText('AR-CONSENT').closest('[lang="ar"]')).toHaveAttribute('dir', 'rtl')
+  })
+
+  it('open on /ar: only the Arabic consent text', async () => {
+    state.session = { userId: 'u1', email: 'someone@gmail.com' }
+    state.data = { profile: PROFILE, talent: null }
+    const { container } = render(await TalentArea({ locale: 'ar' }))
+    expect(container.textContent).toContain('AR-CONSENT')
+    expect(container.textContent).not.toContain('EN-CONSENT')
+  })
+
+  it('the next person on the same tab starts with an empty form (P-1)', async () => {
+    const user = userEvent.setup()
+    state.session = { userId: 'u1', email: 'someone@gmail.com' }
+    state.data = { profile: PROFILE, talent: null }
+    const { rerender } = render(await TalentArea({ locale: 'ar' }))
+    await user.type(document.querySelector<HTMLInputElement>('[name="full_name_en"]')!, 'Ali Ahmed')
+    state.session = { userId: 'u2', email: 'other@gmail.com' }
+    state.data = { profile: { ...PROFILE, email: 'other@gmail.com', full_name_ar: 'سارة' }, talent: null }
+    rerender(await TalentArea({ locale: 'ar' }))
+    expect(document.querySelector('[name="full_name_en"]')).toHaveValue('')
   })
 
   it.each(['ar', 'en'] as const)('open and signed out on /%s: a sign-in link that comes back here, and no form', async (locale) => {

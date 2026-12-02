@@ -1,14 +1,16 @@
 'use client'
-import { useEffect, useId, useRef, useState, useTransition, type FormEvent, type ReactNode } from 'react'
+import { useEffect, useId, useLayoutEffect, useRef, useState, useTransition, type FormEvent, type ReactNode } from 'react'
+import Link from 'next/link'
 import { CircleAlert } from 'lucide-react'
 import { Bdi } from '@/components/Bdi'
 import { ArrowLink } from '@/components/ui/ArrowLink'
 import { Button } from '@/components/ui/Buttons'
 import { Icon } from '@/components/ui/Icon'
+import { getSession } from '@/lib/auth/session'
 import { label } from '@/lib/data/labels'
 import type { FieldErrors } from '@/lib/forms/types'
 import type { Locale } from '@/lib/i18n/locale'
-import { latinDigits } from '@/lib/i18n/number'
+import { fmtNum, latinDigits } from '@/lib/i18n/number'
 import { localePath } from '@/lib/i18n/paths'
 import { t, type StringKey } from '@/lib/i18n/t'
 import { useProfileGate } from '@/lib/profile/gate'
@@ -29,7 +31,12 @@ type Props = {
   consent: Consent
   /** null until the person completes the profile step, which sending then asks for */
   profile: TalentProfile | null
+  /** the form was sent */
+  onSent?: () => void
 }
+
+/** HR-2: never a control for these, whatever the field list says; the server copies them from the profile */
+const PROFILE_KEYS = new Set(['email', 'full_name_ar', 'major_code', 'major_other', 'academic_level_code', 'gender'])
 
 const labelClass = 'mb-2 block text-small font-semibold text-deep'
 const fieldClass =
@@ -77,15 +84,17 @@ function FieldError({ id, children }: { id: string; children: ReactNode }) {
  * above it with a link to the account. Then the consent: the page's language, and on /en the binding
  * Arabic text after it. The answers are checked here first (talentAnswersSchema) and again by
  * submitTalent; a missing profile opens the profile step and sends the same answers again. After a
- * successful send, the success screen shows the answers once, from what was typed.
+ * successful send, the success screen shows the answers once, from what was typed: once the page is
+ * hidden (Next keeps it alive in the tab), they are gone and the form is empty again.
  */
-export function TalentForm({ locale, fields, consent, profile }: Props) {
+export function TalentForm({ locale, fields: listed, consent, profile, onSent }: Props) {
+  const fields = listed.filter((field) => !PROFILE_KEYS.has(field.key))
   const id = useId()
   const gate = useProfileGate()
   const [values, setValues] = useState<Record<string, string>>({})
   const [agreed, setAgreed] = useState(false)
   const [errors, setErrors] = useState<FieldErrors>({})
-  const [failure, setFailure] = useState<'closed' | 'failed' | null>(null)
+  const [failure, setFailure] = useState<'closed' | 'failed' | 'signedOut' | null>(null)
   const [sent, setSent] = useState<Answer[] | null>(null)
   /** one more on every send, so a repeated notice is a new alert and is read out again */
   const [attempt, setAttempt] = useState(0)
@@ -93,10 +102,12 @@ export function TalentForm({ locale, fields, consent, profile }: Props) {
   /** set the moment a send starts, so a second tap before the re-render can't send again */
   const sending = useRef(false)
   const focusError = useRef(false)
+  /** the answers were sent: the success screen is showing */
+  const wasSent = useRef(false)
 
   const controlId = (key: string) => `${id}-${key}`
   const errorId = (key: string) => `${id}-${key}-error`
-  const consentTextId = `${id}-consent-text`
+  const consentTitleId = `${id}-consent`
   const order = [...fields.map((field) => field.key), 'consent']
 
   useEffect(() => {
@@ -105,6 +116,21 @@ export function TalentForm({ locale, fields, consent, profile }: Props) {
     const first = order.find((key) => errors[key])
     if (first) document.getElementById(controlId(first))?.focus()
   })
+
+  // Hidden (another page in the tab) after a send: the answers were shown once, so start over. A draft
+  // not yet sent stays for when the person comes back.
+  useLayoutEffect(
+    () => () => {
+      if (!wasSent.current) return
+      wasSent.current = false
+      setSent(null)
+      setValues({})
+      setAgreed(false)
+      setErrors({})
+      setFailure(null)
+    },
+    [],
+  )
 
   const update = (key: string, value: string) => {
     setValues((now) => ({ ...now, [key]: value }))
@@ -130,7 +156,8 @@ export function TalentForm({ locale, fields, consent, profile }: Props) {
     fields.flatMap((field) => {
       const value = answers[field.key]
       if (value === undefined || value === '' || (Array.isArray(value) && value.length === 0)) return []
-      return [{ label: t(locale, field.labelKey), value: Array.isArray(value) ? value.join(locale === 'ar' ? '، ' : ', ') : String(value) }]
+      const shown = Array.isArray(value) ? value.join(locale === 'ar' ? '، ' : ', ') : typeof value === 'number' ? fmtNum(value, locale, { useGrouping: false }) : String(value)
+      return [{ label: t(locale, field.labelKey), value: shown }]
     })
 
   const send = (answers: Record<string, unknown>) => {
@@ -143,7 +170,9 @@ export function TalentForm({ locale, fields, consent, profile }: Props) {
         const result = await submitTalent(answers, true, locale)
         if (result.ok) {
           setErrors({})
+          wasSent.current = true
           setSent(summary(answers))
+          onSent?.()
         } else if (result.reason === 'needs_profile') {
           // the profile step, then the same answers again (spec §7.2)
           gate(async () => send(answers))
@@ -152,7 +181,13 @@ export function TalentForm({ locale, fields, consent, profile }: Props) {
           setErrors(result.errors && Object.keys(result.errors).length > 0 ? { ...result.errors } : { form: 'talent.error.invalid' })
         } else setFailure(result.reason)
       } catch {
-        setFailure('failed')
+        // Offline, the server failed, or the session ended (submitTalent throws 'unauthenticated', and
+        // production hides the message): ask which. A check that fails too is taken as offline.
+        const signedIn = await getSession().then(
+          (session) => session !== null,
+          () => true,
+        )
+        setFailure(signedIn ? 'failed' : 'signedOut')
       } finally {
         sending.current = false
       }
@@ -162,7 +197,8 @@ export function TalentForm({ locale, fields, consent, profile }: Props) {
   const submit = (event: FormEvent) => {
     event.preventDefault()
     if (sending.current) return
-    const parsed = talentAnswersSchema.safeParse(answersFrom(fields, values))
+    const answers = answersFrom(fields, values)
+    const parsed = talentAnswersSchema.safeParse(answers)
     const problems: FieldErrors = parsed.success ? {} : errorsFrom(parsed.error.issues)
     if (!agreed) problems.consent = 'talent.error.consent'
     if (!parsed.success || !agreed) {
@@ -172,8 +208,8 @@ export function TalentForm({ locale, fields, consent, profile }: Props) {
       setErrors(problems)
       return
     }
-    // what the check returns: trimmed, the year a number; nothing left undefined
-    send(Object.fromEntries(Object.entries(parsed.data).filter(([, value]) => value !== undefined)))
+    // the answers as typed; submitTalent checks them again with the same schema
+    send(answers)
   }
 
   if (sent) return <SuccessScreen locale={locale} answers={sent} />
@@ -187,6 +223,8 @@ export function TalentForm({ locale, fields, consent, profile }: Props) {
   // errors with no control here: the form as a whole, or a field this form doesn't have
   const general = Object.entries(errors).flatMap(([key, error]) => (error && !order.includes(key) ? [error] : []))
   const hasFieldErrors = order.some((key) => errors[key])
+  // consentHtml escapes the text and wraps each paragraph in <p> (A-11); space the paragraphs
+  const consentClass = '[&_p+p]:mt-3'
 
   return (
     <form onSubmit={submit} noValidate aria-busy={pending || undefined} className="max-w-3xl">
@@ -254,17 +292,22 @@ export function TalentForm({ locale, fields, consent, profile }: Props) {
           })}
         </div>
 
-        <section aria-labelledby={`${id}-consent`}>
-          <h3 id={`${id}-consent`} className="text-h3 text-deep">
+        <div>
+          <h3 id={consentTitleId} className="text-h3 text-deep">
             {t(locale, 'talent.consent.title')}
           </h3>
-          <div id={consentTextId} className="mt-3 max-h-80 space-y-3 overflow-y-auto border border-line bg-page p-4 text-small leading-[1.9]">
-            {/* consentHtml escapes the text and wraps each paragraph (A-11) */}
-            <div dangerouslySetInnerHTML={{ __html: consent.text }} />
+          {/* a region that takes focus, so a keyboard alone can scroll the whole text (Safari doesn't focus scroll boxes) */}
+          <div
+            role="region"
+            aria-labelledby={consentTitleId}
+            tabIndex={0}
+            className="mt-3 max-h-80 overflow-y-auto border border-line bg-page p-4 text-small leading-[1.9] focus-visible:outline-2 focus-visible:outline-offset-2 focus-visible:outline-teal"
+          >
+            <div className={consentClass} dangerouslySetInnerHTML={{ __html: consent.text }} />
             {consent.binding !== null && (
-              <div className="border-t border-line pt-3">
+              <div className="mt-4 border-t border-line pt-3">
                 <p className="mb-2 font-semibold text-deep">{t(locale, 'talent.consent.binding')}</p>
-                <div lang="ar" dir="rtl" dangerouslySetInnerHTML={{ __html: consent.binding }} />
+                <div lang="ar" dir="rtl" className={consentClass} dangerouslySetInnerHTML={{ __html: consent.binding }} />
               </div>
             )}
           </div>
@@ -273,19 +316,21 @@ export function TalentForm({ locale, fields, consent, profile }: Props) {
               id={controlId('consent')}
               type="checkbox"
               name="consent"
+              required
               checked={agreed}
               onChange={(event) => {
                 setAgreed(event.target.checked)
                 update('consent', '')
               }}
               aria-invalid={invalid('consent')}
-              aria-describedby={described('consent', consentTextId)}
+              // the error only: the text is right above, and read in its own language there
+              aria-describedby={described('consent')}
               className="mt-1 size-5 shrink-0 accent-teal"
             />
             <span>{t(locale, 'talent.consent.agree')}</span>
           </label>
           {problem('consent')}
-        </section>
+        </div>
       </div>
 
       <div className="mt-6 flex flex-wrap items-center gap-x-6 gap-y-3">
@@ -301,7 +346,15 @@ export function TalentForm({ locale, fields, consent, profile }: Props) {
         <div key={attempt} role="alert" className="mt-4 flex items-start gap-2 border border-danger/25 bg-danger-bg px-3 py-2.5 text-small font-semibold text-danger">
           <Icon icon={CircleAlert} size={18} className="mt-0.5 shrink-0" />
           <div>
-            {failure && <p>{t(locale, failure === 'closed' ? 'talent.error.closed' : 'talent.error.failed')}</p>}
+            {(failure === 'closed' || failure === 'failed') && <p>{t(locale, failure === 'closed' ? 'talent.error.closed' : 'talent.error.failed')}</p>}
+            {failure === 'signedOut' && (
+              <p>
+                {t(locale, 'talent.error.signedOut')}{' '}
+                <Link href={`${localePath(locale, '/sign-in')}?returnTo=${localePath(locale, '/talent')}`} className="underline underline-offset-4">
+                  {t(locale, 'auth.signIn')}
+                </Link>
+              </p>
+            )}
             {hasFieldErrors && <p>{t(locale, 'talent.error.fix')}</p>}
             {general.map((key) => (
               <p key={key}>{message(key)}</p>
