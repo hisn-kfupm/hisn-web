@@ -2,7 +2,7 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { eventExists } from '@/lib/events/queries'
 import { DEFAULT_LOCALE, isLocale } from '@/lib/i18n/locale'
-import { isMissingPage, NOT_FOUND_PATH } from '@/lib/routing/missing'
+import { isMissingPage, notFoundPath } from '@/lib/routing/missing'
 
 /*
   Every request, in this order (dev-2 D2-4):
@@ -10,8 +10,8 @@ import { isMissingPage, NOT_FOUND_PATH } from '@/lib/routing/missing'
      /admin, /api, /_next and public files (the last segment has a '.') keep their address.
   2. Real 404s for department and event pages that don't exist (dev-1 D1-9 and D1-11). A page under
      Cache Components starts its 200 response before notFound() can run, so this answers first: a
-     missing page is rewritten to a path with no route, which Next serves as the 404 page with a 404
-     status, while the address bar keeps the requested URL.
+     missing page is rewritten to a path with no page, which is served as the 404 page in the
+     address's language with a 404 status, while the address bar keeps the requested URL.
   3. The @supabase/ssr session refresh, on everything that passes through.
 */
 
@@ -55,7 +55,7 @@ export async function proxy(request: NextRequest) {
   const arabic = localeRedirect(request)
   if (arabic) return NextResponse.redirect(arabic)
   if (await isMissingPage(request.nextUrl.pathname, eventExists)) {
-    return NextResponse.rewrite(new URL(NOT_FOUND_PATH, request.url))
+    return NextResponse.rewrite(new URL(notFoundPath(request.nextUrl.pathname), request.url))
   }
   return refreshSession(request)
 }
