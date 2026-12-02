@@ -1,6 +1,8 @@
 import { describe, expect, it, vi } from 'vitest'
 // the header's account menu and auth entry use the real session (D2-4); signed out here
 vi.mock('@/lib/auth/session', () => ({ getSession: vi.fn(async () => null), signOut: vi.fn() }))
+// the talent page's open-form part reaches server-only code (the database client), as other page tests do
+vi.mock('server-only', () => ({}))
 import { readFileSync } from 'node:fs'
 import { render } from '@testing-library/react'
 import TalentPage from '@/app/[locale]/talent/page'

@@ -44,6 +44,18 @@ export function ConfirmDialog({ open, title, body, confirmLabel, cancelLabel, on
     }
   }, [open])
 
+  // Next keeps recent pages alive in a hidden <Activity> (Cache Components), which runs this cleanup
+  // but keeps the element. A modal left open there would still make the page on show inert, so close
+  // it; if the page comes back with `open` still true, the effect above opens it again.
+  useEffect(() => {
+    const dialog = ref.current
+    return () => {
+      if (!dialog?.open) return
+      if (typeof dialog.close === 'function') dialog.close()
+      else dialog.removeAttribute('open')
+    }
+  }, [])
+
   // Escape fires 'cancel' on a modal dialog: keep the dialog under React's control
   const onNativeCancel = (e: SyntheticEvent) => {
     e.preventDefault()
