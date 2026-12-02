@@ -1,7 +1,7 @@
 import { redirect } from 'next/navigation'
-// STAND-IN imports: '@/lib/auth/session' when D2-4 is on main, '@/lib/db/prod' when A-2 is
-import { getSession } from '@/lib/auth/session-stub'
-import { supabaseProdServer } from '@/lib/db/prod-stub'
+import { connection } from 'next/server'
+import { getSession } from '@/lib/auth/session'
+import { supabaseProdServer } from '@/lib/db/prod'
 
 export const ADMIN_SIGN_IN = '/ar/sign-in?returnTo=/admin'
 
@@ -16,9 +16,12 @@ export const ADMIN_SIGN_IN = '/ar/sign-in?returnTo=/admin'
  *
  * It reads the caller's own profile with their own session (supabaseProdServer, never the service
  * key). That client reads the request's cookies, so the check runs on every request; never call
- * it inside 'use cache'.
+ * it inside 'use cache'. It waits for the request first (connection()): a prerender never runs the
+ * check (CI's build has no server settings), and the admin layout's `instant = false` keeps the
+ * redirect a real one.
  */
 export async function requireAdmin(): Promise<{ userId: string }> {
+  await connection()
   const session = await getSession()
   if (!session) redirect(ADMIN_SIGN_IN)
   const db = await supabaseProdServer()

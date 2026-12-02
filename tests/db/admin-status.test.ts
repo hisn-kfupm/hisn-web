@@ -1,6 +1,5 @@
 // dev-1 D1-15: setStatus and deleteEvent against local Supabase (`supabase start`, then `npm run db:reset`).
-// The database client and the session are the user under test, so requireAdmin runs for real: both its stand-in
-// imports on main and D2-4/A-2's modules are mocked (a mock of a module that doesn't exist is ignored).
+// The database client and the session are the user under test, so requireAdmin runs for real.
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type pg from 'pg'
@@ -12,9 +11,7 @@ type User = { id: string; email: string }
 const as = vi.hoisted(() => ({ user: null as User | null, client: null as unknown as SupabaseClient }))
 
 vi.mock('@/lib/db/prod', () => ({ supabaseProdServer: async () => as.client }))
-vi.mock('@/lib/db/prod-stub', () => ({ supabaseProdServer: async () => as.client }))
 vi.mock('@/lib/auth/session', () => ({ getSession: async () => (as.user ? { userId: as.user.id, email: as.user.email } : null) }))
-vi.mock('@/lib/auth/session-stub', () => ({ getSession: async () => (as.user ? { userId: as.user.id, email: as.user.email } : null) }))
 vi.mock('next/navigation', async (original) => ({
   ...(await original<typeof import('next/navigation')>()),
   redirect: (url: string) => {

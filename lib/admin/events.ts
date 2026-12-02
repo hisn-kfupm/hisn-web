@@ -1,5 +1,5 @@
 // STAND-IN import: '@/lib/db/prod' when A-2 is on main
-import { supabaseProdServer } from '@/lib/db/prod-stub'
+import { supabaseProdServer } from '@/lib/db/prod'
 import { summarizeCounts, type RegistrationStatus } from './counts'
 
 /*
