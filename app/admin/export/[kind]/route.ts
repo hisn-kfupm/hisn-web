@@ -88,14 +88,24 @@ function person(p: Person): Record<string, Cell> {
   }
 }
 
-/** every row, a page at a time, in a stable order (`page` must order by a unique column) */
-async function readAll<T>(page: (from: number, to: number) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>): Promise<T[]> {
+/**
+ * Every row, a page at a time, by id: each page asks for the rows after the last id already read
+ * (keyset paging). Paging by position (range) would skip a row whenever one before it is deleted
+ * between two pages, and repeat one when a row is added before it; by id, a row that exists for the
+ * whole export appears exactly once. `page(after)` must filter id > after (when not null), order by
+ * id and limit to PAGE.
+ */
+async function readAll<T extends { id: string | number }>(
+  page: (after: T['id'] | null) => PromiseLike<{ data: T[] | null; error: { message: string } | null }>,
+): Promise<T[]> {
   const rows: T[] = []
-  for (let from = 0; ; from += PAGE) {
-    const { data, error } = await page(from, from + PAGE - 1)
+  let after: T['id'] | null = null
+  for (;;) {
+    const { data, error } = await page(after)
     if (error) throw new Error(`admin export: could not read (${error.message})`)
     rows.push(...(data ?? []))
     if (!data || data.length < PAGE) return rows
+    after = data[data.length - 1].id
   }
 }
 
@@ -115,15 +125,16 @@ async function eventRegistrations(db: Db, eventId: number): Promise<Response> {
   if (error) throw new Error(`admin export: could not read the event (${error.message})`)
   if (!event) return status(404)
 
-  const rows = await readAll<RegistrationRow>((from, to) =>
-    db
+  const rows = await readAll<RegistrationRow>((after) => {
+    const query = db
       .from('registrations')
       .select('id, status, created_at, waitlisted_at, cancelled_at, profiles(full_name_ar, email, major_code, major_other, academic_level_code, gender)')
       .eq('event_id', eventId)
+    return (after === null ? query : query.gt('id', after))
       .order('id')
-      .range(from, to)
-      .overrideTypes<RegistrationRow[], { merge: false }>(),
-  )
+      .limit(PAGE)
+      .overrideTypes<RegistrationRow[], { merge: false }>()
+  })
 
   // registered by created_at, then the waitlist by position, then cancelled by cancelled_at
   const registered = rows.filter((r) => r.status === 'registered').sort(byTime('created_at'))
@@ -148,17 +159,23 @@ async function eventRegistrations(db: Db, eventId: number): Promise<Response> {
 }
 
 async function allAccounts(db: Db): Promise<Response> {
-  const rows = await readAll<AccountRow>((from, to) =>
-    db
+  const rows = await readAll<AccountRow>((after) => {
+    const query = db
       .from('profiles')
       .select('id, full_name_ar, email, major_code, major_other, academic_level_code, gender, announcements_opt_in, created_at')
-      .order('created_at')
+    return (after === null ? query : query.gt('id', after))
       .order('id')
-      .range(from, to)
-      .overrideTypes<AccountRow[], { merge: false }>(),
-  )
+      .limit(PAGE)
+      .overrideTypes<AccountRow[], { merge: false }>()
+  })
+  // read by id; the file lists accounts oldest first, then by id
+  const ordered = rows.sort((a, b) => {
+    const x = Date.parse(a.created_at)
+    const y = Date.parse(b.created_at)
+    return x === y ? (a.id < b.id ? -1 : a.id > b.id ? 1 : 0) : x - y
+  })
   const csv = toCsv(
-    rows.map((p) => ({
+    ordered.map((p) => ({
       ...person(p),
       announcements: t('ar', p.announcements_opt_in ? 'admin.export.yes' : 'admin.export.no'),
       createdAt: formatRiyadh(p.created_at, 'datetime', 'ar'),

@@ -15,7 +15,7 @@ import { Icon } from '@/components/ui/Icon'
 import { getSession } from '@/lib/auth/session'
 import { deptIcon } from '@/lib/data/dept-icons'
 import { eventCover } from '@/lib/data/images'
-import { registerAction, joinWaitlistAction, cancelAction } from '@/lib/events/actions-stub'
+import { registerAction, joinWaitlistAction, cancelAction } from '@/app/events/[id]/actions'
 import { calendarStatus } from '@/lib/events/calendar-status'
 import { eventIcs, icsHref } from '@/lib/events/ics'
 import { isAlmostFull } from '@/lib/events/almost-full'
@@ -38,8 +38,8 @@ import { t, type StringKey } from '@/lib/i18n/t'
   /events/[id], the event page (dev-1 D1-11). Seats and the visitor's own status are live, so the
   page renders per request: dev-1 asks for `dynamic = 'force-dynamic'`, which Cache Components
   replaces with reading the request (params) inside a Suspense boundary, after connection(). The
-  meeting link is never read here (PublicEvent has none). The register actions are the stub until
-  D2-11 switches this import to ./actions.ts.
+  meeting link is never read here (PublicEvent has none). The register actions are D2-11's
+  (app/events/[id]/actions.ts).
 */
 
 type Params = Promise<{ locale: string; id: string }>
