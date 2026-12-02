@@ -1,5 +1,8 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { render, screen } from '@testing-library/react'
+
+// the page's open-form part (TalentArea) reaches server-only code (the session and the database client), as other page tests do
+vi.mock('server-only', () => ({}))
 import TalentPage from '@/app/[locale]/talent/page'
 import { t } from '@/lib/i18n/t'
 

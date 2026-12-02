@@ -43,7 +43,7 @@ vi.mock('@/lib/events/mine', () => ({
   },
 }))
 
-const { loadAccount, withWaitlistPositions } = await import('@/lib/account/queries')
+const { loadAccount, loadProfileAndTalent, withWaitlistPositions } = await import('@/lib/account/queries')
 
 const USER = '00000000-0000-4000-8000-000000000001'
 
@@ -143,6 +143,23 @@ describe('loadAccount', () => {
   it.each(['profiles', 'registrations', 'talent_submission_log'])('a failed read of %s throws rather than showing an empty account', async (table) => {
     db.errors[table] = { code: '500', message: 'boom' }
     await expect(loadAccount(USER)).rejects.toThrow(/boom/)
+  })
+})
+
+describe('loadProfileAndTalent (the talent page, dev-1 D1-17)', () => {
+  it('reads only the person’s own profile and talent log row, and nothing else', async () => {
+    db.data.talent_submission_log = { submitted_at: '2026-11-20T10:00:00+00:00', withdrawn_at: null }
+    expect(await loadProfileAndTalent(USER)).toEqual({ profile: PROFILE_ROW, talent: { submitted_at: '2026-11-20T10:00:00+00:00', withdrawn_at: null } })
+    expect(db.calls.map((call) => call.table).sort()).toEqual(['profiles', 'talent_submission_log'])
+    expect(callFor('profiles')).toMatchObject({ filters: [['eq', 'id', USER]], single: true })
+    expect(callFor('talent_submission_log')).toMatchObject({ select: 'submitted_at,withdrawn_at', filters: [['eq', 'user_id', USER]], single: true })
+  })
+
+  it('no profile yet: null; a failed read throws', async () => {
+    db.data.profiles = null
+    expect((await loadProfileAndTalent(USER)).profile).toBeNull()
+    db.errors.talent_submission_log = { code: '500', message: 'boom' }
+    await expect(loadProfileAndTalent(USER)).rejects.toThrow(/boom/)
   })
 })
 

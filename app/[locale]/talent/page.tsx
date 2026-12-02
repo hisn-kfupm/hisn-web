@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { PageHead } from '@/components/brand/PageHead'
 import { SectionHead } from '@/components/brand/SectionHead'
@@ -9,12 +10,16 @@ import { alternatesFor } from '@/lib/i18n/alternates'
 import { localeOf } from '@/lib/i18n/page-locale'
 import { t, type StringKey } from '@/lib/i18n/t'
 import { localePath } from '@/lib/i18n/paths'
+// A-11's lib/config/flags.ts (TALENT_FORM_OPEN) and lib/talent/consent.ts (consentIsFinal) once it is on main
+import { consentIsFinal, TALENT_FORM_OPEN } from '@/lib/talent/stand-ins'
+import { TalentArea } from './TalentArea'
 
 /*
-  /talent, the public half of dev-1 D1-17: what the talent base is, how to join, where the data
-  rules live, and the «يفتح قريبًا» state. The form (TalentForm, SuccessScreen, resubmit and
-  withdraw) waits for A-11 (fields, consent, TALENT_FORM_OPEN) and D2-7 (profile gate); this page
-  renders no form element until then, which is dev-1's "flag off" case.
+  /talent (dev-1 D1-17, spec §7.7): what the talent base is, how to join and where the data rules
+  live, then either the «يفتح قريبًا» state or, once the form is open, the visitor's own part
+  (TalentArea: sign in, the form, or their status). The form opens only when TALENT_FORM_OPEN is on
+  and the consent text is final in both languages (HR-8); until then no form element is rendered.
+  While A-11 is not on main its stand-ins keep it closed.
 */
 
 type Params = Promise<{ locale: string }>
@@ -70,22 +75,34 @@ export default async function TalentPage({ params }: { params: Params }) {
         </div>
       </section>
 
-      {/* D1-17: when A-11's TALENT_FORM_OPEN is true (and the consent text is final), TalentForm renders here instead */}
-      <section aria-labelledby="talent-soon-title" data-band="dark" className="on-dark bg-deep py-14 text-white lg:py-20">
-        <div className="wrap @container grid items-center gap-10 md:grid-cols-[minmax(0,1fr)_auto]">
-          <div>
-            <p className="text-label text-mint">{t(locale, 'nav.talent')}</p>
-            <h2 id="talent-soon-title" className="mt-3 text-h1">
-              {t(locale, 'talent.opensSoon')}
-            </h2>
-            <p className="mt-4 max-w-[36em] text-on-dark">{t(locale, 'talent.opensSoon.body')}</p>
-            <LinkButton href={localePath(locale, '/events')} tone="dark" arrow className="mt-8">
-              {t(locale, 'talent.opensSoon.cta')}
-            </LinkButton>
+      {/* HR-8: the form opens only with the flag on and the final consent text in both languages */}
+      {TALENT_FORM_OPEN && consentIsFinal ? (
+        <section aria-labelledby="talent-join-title" className="bg-page py-14 lg:py-20">
+          <div className="wrap">
+            <SectionHead locale={locale} number={3} id="talent-join-title" title={t(locale, 'talent.form.title')} intro={t(locale, 'talent.form.intro')} />
+            {/* the visitor's own part reads the request; the explanation above stays prerendered */}
+            <Suspense>
+              <TalentArea locale={locale} />
+            </Suspense>
           </div>
-          <SocketWall />
-        </div>
-      </section>
+        </section>
+      ) : (
+        <section aria-labelledby="talent-soon-title" data-band="dark" className="on-dark bg-deep py-14 text-white lg:py-20">
+          <div className="wrap @container grid items-center gap-10 md:grid-cols-[minmax(0,1fr)_auto]">
+            <div>
+              <p className="text-label text-mint">{t(locale, 'nav.talent')}</p>
+              <h2 id="talent-soon-title" className="mt-3 text-h1">
+                {t(locale, 'talent.opensSoon')}
+              </h2>
+              <p className="mt-4 max-w-[36em] text-on-dark">{t(locale, 'talent.opensSoon.body')}</p>
+              <LinkButton href={localePath(locale, '/events')} tone="dark" arrow className="mt-8">
+                {t(locale, 'talent.opensSoon.cta')}
+              </LinkButton>
+            </div>
+            <SocketWall />
+          </div>
+        </section>
+      )}
     </>
   )
 }
