@@ -50,15 +50,19 @@ const PLACES: [string, string[]][] = [
   ['Events calendar', ['calendar.']],
   ['Event cards and event page', ['event.', 'seats.']],
   ['Event page · registration', ['register.', 'waitlist.']],
+  ['Cancel page (the cancel link in emails)', ['cancel.']],
+  ['Unsubscribe page (the link in announcement emails)', ['unsub.']],
   ['Library', ['library.']],
   ['Talent pool page', ['talent.']],
   ['Account page', ['account.']],
   ['Sign-in', ['signin.']],
+  ['Profile step and account page', ['profile.']],
   ['Privacy page', ['privacy.']],
   ['Photo credits page', ['credits.']],
   ['Page not found', ['notFound.']],
   ['Error page', ['error.']],
   ['Photo descriptions (read aloud by screen readers)', ['img.']],
+  ['Emails', ['email.']],
 ]
 
 function placeOf(key: string): { index: number; label: string } | undefined {

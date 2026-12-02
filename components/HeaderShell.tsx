@@ -1,6 +1,6 @@
 'use client'
-import { useEffect, useRef, type ReactNode } from 'react'
-import { usePathname } from 'next/navigation'
+import { useEffect, useRef, useState, type ReactNode } from 'react'
+import { PathnameWatcher } from '@/components/PathnameWatcher'
 
 /**
  * The fixed header's behaviour (redesign §4): transparent over dark bands (any element with
@@ -11,7 +11,9 @@ import { usePathname } from 'next/navigation'
  */
 export function HeaderShell({ children }: { children: ReactNode }) {
   const ref = useRef<HTMLElement>(null)
-  const pathname = usePathname()
+  // the address, from PathnameWatcher: after a navigation the new page's dark bands are observed
+  // again. Null until it is known (it isn't while a route with an unknown address is prerendered).
+  const [pathname, setPathname] = useState<string | null>(null)
 
   useEffect(() => {
     const header = ref.current
@@ -81,6 +83,7 @@ export function HeaderShell({ children }: { children: ReactNode }) {
 
   return (
     <header ref={ref} data-testid="site-header" className="site-header on-dark fixed inset-x-0 top-0 z-40 text-white">
+      <PathnameWatcher onChange={setPathname} />
       {children}
     </header>
   )
