@@ -1,7 +1,7 @@
 import type { PublicEvent } from '@/lib/events/types'
 import { monthRangeUtc } from '@/lib/events/month'
 import { PUBLIC_EVENT_COLUMNS, toPublicEvent } from '@/lib/events/rows'
-import { standInRows, type EventRow } from '@/lib/events/stand-in'
+import { standInRows, type EventRow } from '@/tests/fixtures/stand-in'
 
 /*
   lib/events/queries.ts for unit tests, which have no database: the same functions over the

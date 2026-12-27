@@ -16,9 +16,11 @@ vi.mock('next/navigation', () => ({
     throw new Error(`NEXT_REDIRECT ${to}`)
   }),
 }))
-// STAND-IN paths: D2-4 makes this '@/lib/auth/session', A-2 makes the next one '@/lib/db/prod'
-vi.mock('@/lib/auth/session-stub', () => ({ getSession: vi.fn(async () => state.session) }))
-vi.mock('@/lib/db/prod-stub', () => ({
+// the guard waits for the request first
+vi.mock('next/server', () => ({ connection: vi.fn(async () => {}) }))
+// the real session (D2-4) and client (A-2), mocked
+vi.mock('@/lib/auth/session', () => ({ getSession: vi.fn(async () => state.session) }))
+vi.mock('@/lib/db/prod', () => ({
   supabaseProdServer: vi.fn(async () => ({
     from: (table: string) => ({
       select: (columns: string) => ({

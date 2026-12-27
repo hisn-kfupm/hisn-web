@@ -12,7 +12,7 @@ vi.mock('@supabase/ssr', () => ({
 vi.mock('@/lib/events/queries', () => import('@/tests/fixtures/event-queries'))
 import { config, proxy } from '@/proxy'
 import { departments } from '@/lib/data/labels'
-import { STAND_IN_IDS } from '@/lib/events/stand-in'
+import { STAND_IN_IDS } from '@/tests/fixtures/stand-in'
 import { isMissingPage, NOT_FOUND_PATH } from '@/lib/routing/missing'
 
 /*
