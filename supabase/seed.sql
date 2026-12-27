@@ -141,12 +141,12 @@ select ('00000000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid, 'u
 from generate_series(1, 30) as n;
 
 -- Profiles. Majors follow data/majors.json order: u01–u30 (except u10, u20, u30, which are OTHER) take the first 27
--- non-OTHER codes and the admin takes the 28th (TRANS), so every code appears (owner decision). Levels cycle
--- BACHELOR, MASTER, PHD; gender alternates male/female; odd numbers opt in to announcements; users whose number is
--- divisible by 4 read English (A-19). The admin is Arabic and opted out.
+-- non-OTHER codes and the admin takes the 28th (MIL), so every code appears (owner decision). Levels cycle
+-- BACHELOR, MASTER, PHD, DIPLOMA; gender alternates male/female; odd numbers opt in to announcements; users whose
+-- number is divisible by 4 read English (A-19). The admin is Arabic and opted out.
 insert into public.profiles (id, email, full_name_ar, major_code, major_other, academic_level_code, gender,
                              announcements_opt_in, locale, is_admin)
-values ('00000000-0000-4000-8000-0000000000a1', 'admin@test.local', 'مدير تجريبي', 'TRANS', null, 'BACHELOR', 'male',
+values ('00000000-0000-4000-8000-0000000000a1', 'admin@test.local', 'مدير تجريبي', 'MIL', null, 'BACHELOR', 'male',
         false, 'ar', true);
 
 insert into public.profiles (id, email, full_name_ar, major_code, major_other, academic_level_code, gender,
@@ -155,11 +155,11 @@ select ('00000000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid,
        'u' || lpad(n::text, 2, '0') || '@test.local',
        'مستخدم ' || lpad(n::text, 2, '0'),
        case when n % 10 = 0 then 'OTHER'
-            else (array['EE', 'ME', 'AE', 'CE', 'IE', 'CIE', 'MATE', 'CHE', 'MARE', 'CIVE', 'PHYS', 'CHEM', 'MATH',
-                        'STAT', 'CS', 'SWE', 'SEC', 'AIDS', 'IS', 'BA', 'SCM', 'FIN', 'ACC', 'ECON', 'HR', 'LAW', 'IRPS',
-                        'TRANS'])[n - n / 10] end,
+            else (array['EE', 'TELE', 'ME', 'AE', 'CE', 'CIE', 'IE', 'CHE', 'MATE', 'CIVE', 'ARCH', 'ENG_OTHER',
+                        'CS', 'SWE', 'SEC', 'AIDS', 'IS', 'GIS', 'SCI', 'BA', 'PM', 'SCM', 'FIN', 'HR', 'MKT', 'LAW',
+                        'TRANS', 'MIL'])[n - n / 10] end,
        case n when 10 then 'Mechanical Engineering' when 20 then 'Physics' when 30 then 'Law' end,
-       (array['BACHELOR', 'MASTER', 'PHD'])[(n - 1) % 3 + 1],
+       (array['BACHELOR', 'MASTER', 'PHD', 'DIPLOMA'])[(n - 1) % 4 + 1],
        case when n % 2 = 1 then 'male' else 'female' end,
        n % 2 = 1,
        case when n % 4 = 0 then 'en' else 'ar' end

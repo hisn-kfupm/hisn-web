@@ -21,7 +21,7 @@ const [satellite, circuit, campus, jetFan, soldering] = images.hero
   Running bond, hand laid: halves at the course ends, photos as double and triple bricks, six
   major names on bricks (desktop only; they are too small to read on phones), and one empty
   socket, where the «لبنة» brick came from before it dropped into the slogan. The majors are codes
-  from data/majors.json with names short enough for a two-course brick (so not AIDS).
+  from data/majors.json with names short enough for a two-course brick (so not EE or AIDS).
 */
 const BRICKS: Brick[] = [
   { kind: 'tone', r: 1, c: 1, w: 2, tone: 0 },
@@ -40,7 +40,7 @@ const BRICKS: Brick[] = [
   { kind: 'tone', r: 5, c: 8, w: 1, tone: 0 },
   { kind: 'major', r: 6, c: 1, w: 2, code: 'AE', tone: 1 },
   { kind: 'photo', r: 6, c: 3, w: 2, h: 2, image: circuit, sizes: SMALL },
-  { kind: 'major', r: 6, c: 5, w: 2, code: 'EE', tone: 3 },
+  { kind: 'major', r: 6, c: 5, w: 2, code: 'ME', tone: 3 },
   { kind: 'photo', r: 6, c: 7, w: 2, h: 2, image: soldering, sizes: SMALL },
   { kind: 'major', r: 7, c: 1, w: 2, code: 'MATE', tone: 2 },
   { kind: 'socket', r: 7, c: 5, w: 2 },

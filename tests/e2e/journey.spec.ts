@@ -38,7 +38,8 @@ test('register through sign-in and the profile step, then cancel from the email 
   await expect(page.getByRole('main').getByText(t('ar', 'cancel.registration'))).toBeVisible()
   const eventPage = await context.newPage()
   await eventPage.goto(eventPath)
-  await expect(eventPage.getByText(t('ar', 'register.registered'), { exact: true })).toBeVisible()
+  // visible only: while a page streams in, React can hold hidden copies of a block for a moment
+  await expect(eventPage.getByText(t('ar', 'register.registered'), { exact: true }).filter({ visible: true })).toBeVisible()
 
   // the button cancels
   await page.getByRole('button', { name: t('ar', 'register.confirm.cancel.yes') }).click()

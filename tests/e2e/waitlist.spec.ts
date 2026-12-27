@@ -32,16 +32,22 @@ test('a waitlisted person gets the seat when the registered one cancels from the
 
   // the only seat is taken
   await b.goto(eventPath)
-  await expect(b.getByText('اكتملت المقاعد', { exact: true })).toBeVisible()
+  // visible only: while a page streams in, React can hold hidden copies of a block for a moment
+  await expect(b.getByText('اكتملت المقاعد', { exact: true }).filter({ visible: true })).toBeVisible()
   await actSignedOut(b, eventPath, t('ar', 'waitlist.join'), emailB)
   await expect(b.getByText(t('ar', 'waitlist.position', { n: fmtNum(1, 'ar') }))).toBeVisible()
 
   await a.goto('/ar/account')
-  await a.getByRole('button', { name: t('ar', 'register.cancel') }).click()
-  await a.getByRole('dialog').getByRole('button', { name: t('ar', 'register.confirm.cancel.yes') }).click()
+  const confirm = a.getByRole('dialog')
+  // a click before React has hydrated the freshly loaded page is lost, so click again until the dialog opens
+  await expect(async () => {
+    if (!(await confirm.isVisible())) await a.getByRole('button', { name: t('ar', 'register.cancel') }).click({ timeout: 1_000 })
+    await expect(confirm).toBeVisible({ timeout: 1_000 })
+  }).toPass({ timeout: 15_000 })
+  await confirm.getByRole('button', { name: t('ar', 'register.confirm.cancel.yes') }).click()
   await expect(a.getByText(t('ar', 'account.events.cancelled'))).toBeVisible()
 
   await waitForEmail(emailB, subjectStart('promoted', 'ar'))
   await b.reload()
-  await expect(b.getByText(t('ar', 'register.registered'), { exact: true })).toBeVisible()
+  await expect(b.getByText(t('ar', 'register.registered'), { exact: true }).filter({ visible: true })).toBeVisible()
 })
