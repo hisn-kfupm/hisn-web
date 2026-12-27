@@ -15,6 +15,12 @@ import { formatRiyadh } from '@/lib/time/riyadh'
 export const metadata: Metadata = { title: `${t('ar', 'admin.events.title')} · ${t('ar', 'admin.area')}` }
 
 /*
+  Like the layout, this page reads the visitor's session before anything renders (requireAdmin) and
+  so blocks on the server: Cache Components would otherwise report that read outside <Suspense>.
+*/
+export const instant = false
+
+/*
   /admin, the events list (dev-1 D1-13; spec §7.11): every event, drafts included, with its Riyadh
   date, status, registered / capacity, waitlist and announcement status, and a link to edit it
   (/admin/events/{id}, D1-14). Events that haven't ended come first, then past ones. The announcement

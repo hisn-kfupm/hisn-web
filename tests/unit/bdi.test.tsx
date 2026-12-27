@@ -21,7 +21,7 @@ describe('Bdi', () => {
   })
 
   it('marks an English value inside Arabic text as English, left to right', () => {
-    const { container } = render(<Bdi lang="en">Contact@Hisn-sa.org</Bdi>)
+    const { container } = render(<Bdi lang="en">hisn@kfupm.edu.sa</Bdi>)
     const bdi = container.querySelector('bdi')
     expect(bdi?.getAttribute('lang')).toBe('en')
     expect(bdi?.getAttribute('dir')).toBe('ltr')

@@ -13,12 +13,12 @@ vi.mock('next/server', () => ({ connection: vi.fn(async () => {}) }))
 const announce = vi.hoisted(() => ({ progress: { total: 15, sent: 0, failed: 0, queued: 15 }, announcementProgress: vi.fn() }))
 vi.mock('@/lib/email/announce', () => ({ announcementProgress: announce.announcementProgress }))
 vi.mock('@/lib/admin/require-admin', () => ({ requireAdmin: vi.fn(async () => ({ userId: 'u1' })) }))
-vi.mock('@/lib/db/prod-stub', async (importOriginal) => {
-  const actual = await importOriginal<typeof import('@/lib/db/prod-stub')>()
+// the real client (A-2), replaced by an in-memory one over db.tables
+vi.mock('@/lib/db/prod', async () => {
+  const { memoryClient } = await import('@/tests/fixtures/memory-client')
   return {
-    ...actual,
     supabaseProdServer: vi.fn(async () => {
-      const client = actual.memoryClient(db.tables)
+      const client = memoryClient(db.tables)
       return {
         from(table: string) {
           const query = client.from(table)
@@ -36,7 +36,7 @@ vi.mock('@/lib/db/prod-stub', async (importOriginal) => {
 
 import { requireAdmin } from '@/lib/admin/require-admin'
 import { adminEvents, PAGE } from '@/lib/admin/events'
-import { supabaseProdServer } from '@/lib/db/prod-stub'
+import { supabaseProdServer } from '@/lib/db/prod'
 import { fmtNum } from '@/lib/i18n/number'
 import { t } from '@/lib/i18n/t'
 import { formatRiyadh } from '@/lib/time/riyadh'

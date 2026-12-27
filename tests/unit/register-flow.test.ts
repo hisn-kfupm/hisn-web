@@ -1,4 +1,7 @@
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
+// mine.ts reads the real session (D2-4) and client (A-2); signed out here, so no query runs
+vi.mock('@/lib/auth/session', () => ({ getSession: vi.fn(async () => null) }))
+vi.mock('@/lib/db/prod', () => ({ supabaseProdServer: vi.fn() }))
 import { afterCancel, afterJoin, afterRegister } from '@/lib/events/register-flow'
 import { readMyStatus, readWaitlistPosition, myStatus, myWaitlistPosition } from '@/lib/events/mine'
 

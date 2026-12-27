@@ -15,6 +15,7 @@ import { formatRiyadh, formatRiyadhTimeRange } from '@/lib/time/riyadh'
 import { cn } from '@/lib/cn'
 import type { Locale } from '@/lib/i18n/locale'
 import { localePath } from '@/lib/i18n/paths'
+import { EventTitle } from '@/components/EventTitle'
 
 type Props = {
   locale: Locale
@@ -83,7 +84,7 @@ function ListRow({ locale, event, left, now }: { locale: Locale; event: PublicEv
           {event.departmentCode && <p className="tt-dept text-label text-accent-strong">{t(locale, `dept.${event.departmentCode}.title` as StringKey)}</p>}
           <h4 className={cn('text-[1.125rem] leading-[1.5] font-bold', status === 'cancelled' && 'line-through decoration-2')}>
             <Link href={localePath(locale, `/events/${event.id}`)} className={cn('tt-ink no-underline after:absolute after:inset-0 after:z-10', quiet ? 'text-muted' : 'text-deep')}>
-              {event.title}
+              <EventTitle event={event} locale={locale} />
               <span className="sr-only">{t(locale, 'a11y.when', { when: formatRiyadh(event.startsAt, 'datetime', locale) })}</span>
             </Link>
           </h4>

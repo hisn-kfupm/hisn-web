@@ -14,10 +14,12 @@ vi.mock('next/navigation', async (importOriginal) => ({
     throw new Error('NEXT_NOT_FOUND')
   }),
 }))
-vi.mock('@/lib/events/queries', async (importOriginal) => {
-  const real = await importOriginal<typeof import('@/lib/events/queries')>()
-  return { ...real, upcomingEvents: vi.fn(real.upcomingEvents) }
+// no database in unit tests: the stand-in events (tests/fixtures); upcomingEvents is spied on
+vi.mock('@/lib/events/queries', async () => {
+  const fixture = await import('@/tests/fixtures/event-queries')
+  return { ...fixture, upcomingEvents: vi.fn(fixture.upcomingEvents) }
 })
+vi.mock('@/lib/events/seats', () => import('@/tests/fixtures/event-seats'))
 
 const NOW = new Date('2026-11-15T09:00:00Z')
 beforeAll(() => {

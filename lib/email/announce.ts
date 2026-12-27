@@ -3,7 +3,7 @@ import { supabaseProdService } from '@/lib/db/prod'
 import { announcementAudience } from '@/lib/email/audience'
 import { errorText, type DeliveryRow } from '@/lib/email/outbox'
 import { renderDelivery } from '@/lib/email/render'
-import { SendError, sendBatch, type OutgoingEmail } from '@/lib/email/send'
+import { SendError, sendBatch, type OutgoingEmail, type Rejected } from '@/lib/email/send'
 import { serverEnv } from '@/lib/env'
 import { reportError } from '@/lib/monitoring/report'
 
@@ -68,8 +68,11 @@ function failure(where: string, error: { message: string }): Error {
  * written when a start is refused.
  * - announcement: once per event ('already_started'), for a published event ('not_published'), to the
  *   announcement audience (D2-13).
- * - event_cancelled: once per event ('already_started'), to the registered and the waitlisted of a cancelled
- *   event ('not_cancelled').
+ * - event_cancelled: to the registered and the waitlisted of a cancelled event ('not_cancelled') who have not yet
+ *   been told of a cancellation for their registration as it is now (cancellationRecipientCount). An event
+ *   published again and cancelled a second time is told again, to everyone registered since the first; a
+ *   person whose earlier email failed is in it too, and that failed email is superseded. Not while a cancellation
+ *   is still queued ('in_progress'); 'already_started' when a cancellation was sent and nobody is left to tell.
  * - event_changed: to the registered of a published event ('not_published'); not while one is still being sent
  *   ('in_progress'). It supersedes the failed emails of the earlier change notices.
  */
@@ -86,6 +89,18 @@ export async function startAnnouncement(eventId: number, kind: NoticeKind): Prom
   const { data, error } = await db.rpc('start_notice', { p_event_id: eventId, p_kind: kind, ...(recipients ? { p_recipients: recipients } : {}) })
   if (error) throw failure('start_notice', error)
   return { total: data as number }
+}
+
+/**
+ * How many a cancellation notice would reach if it started now: the event's registered and waitlisted not yet
+ * told of a cancellation for their registration as it is now (a sent or queued cancellation email newer than
+ * their last confirmation or waitlist email). The admin panel shows it and offers a second cancellation only
+ * while it is above 0 (D2-15).
+ */
+export async function cancellationRecipientCount(eventId: number): Promise<number> {
+  const { data, error } = await supabaseProdService().rpc('cancellation_recipient_count', { p_event_id: eventId })
+  if (error) throw failure('cancellation_recipient_count', error)
+  return data as number
 }
 
 /** fn over the items, at most `limit` at a time, results in the items' order */
@@ -106,19 +121,24 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
 
 /**
  * What sending under one key came to:
- * - sent: the provider's ids ('' for an email the allowlist held back);
+ * - sent: the provider's ids ('' for an email the allowlist held back), and the emails it refused on their own
+ *   (rejected, by place): those fail alone and the rest of the batch counts as sent (review fix, 1 Dec);
  * - reused: the provider already holds this key for other content (409 invalid_idempotent_request);
  * - unknown: a request with this key is still in flight elsewhere (409 concurrent_idempotent_requests); its rows
  *   are left claimed, to be sent again under the same key later;
  * - failed: refused on every try.
  */
-type Delivery = { sent: string[] } | { reused: SendError } | { unknown: true } | { failed: unknown }
+type Delivery = { sent: string[]; rejected: Rejected[] } | { reused: SendError } | { unknown: true } | { failed: unknown }
 
-/** sendBatch, tried up to 3 times under the same key */
+/**
+ * sendBatch, tried up to 3 times under the same key. A batch the provider answered is never tried again, even
+ * when it refused some of its emails: the others went, and only the refused ones fail.
+ */
 async function deliver(emails: OutgoingEmail[], key: string): Promise<Delivery> {
   for (let attempt = 1; ; attempt++) {
     try {
-      return { sent: (await sendBatch(emails, key)).ids }
+      const { ids, rejected } = await sendBatch(emails, key)
+      return { sent: ids, rejected: rejected ?? [] }
     } catch (thrown) {
       const code = thrown instanceof SendError ? thrown.code : undefined
       if (code === 'invalid_idempotent_request') return { reused: thrown as SendError }
@@ -137,7 +157,17 @@ type Claimed = DeliveryRow & { retaken: boolean }
 /** the rows' results for what one key came to; unknown leaves them out (they stay claimed) */
 function resultsFor(rows: Claimed[], delivery: Delivery, kind: NoticeKind, key: string): Result[] {
   if ('sent' in delivery) {
-    return rows.map((row, i) => (delivery.sent[i] ? { id: row.id, status: 'sent', provider_message_id: delivery.sent[i] } : { id: row.id, status: 'skipped' }))
+    const refused = new Map(delivery.rejected.map((r) => [r.index, r.message]))
+    if (refused.size > 0) {
+      // the count only: a provider's message may hold the address (the row keeps the message)
+      reportError(new Error(`notice emails refused by the provider: ${refused.size}`), { level: 'error', tags: { kind, key } })
+    }
+    return rows.map((row, i): Result => {
+      const message = refused.get(i)
+      if (message !== undefined) return { id: row.id, status: 'failed', error: errorText(new Error(message)) }
+      // '' is an email the allowlist held back, or one the provider took whose id it didn't answer: never sent again
+      return delivery.sent[i] ? { id: row.id, status: 'sent', provider_message_id: delivery.sent[i] } : { id: row.id, status: 'skipped' }
+    })
   }
   if ('unknown' in delivery) return []
   // A retaken batch whose key the provider holds for other content went out the first time (an address

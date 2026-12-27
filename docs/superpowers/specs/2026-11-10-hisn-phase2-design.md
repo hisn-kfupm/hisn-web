@@ -211,7 +211,7 @@ Every public path below exists in both languages, under `/ar` and `/en` (`[local
 - Mobile: links collapse into a menu; the sign-in button stays outside it.
 - Language switcher (العربية / English) in the top bar and in the mobile menu: opens the same page in the other language (§6.6).
 - On `/en` the same bar is LTR, with English labels, so every position above mirrors.
-- Footer: newsletter signup, `/privacy`, `Contact@Hisn-sa.org`, Deanship acknowledgement.
+- Footer: newsletter signup, `/privacy`, `hisn@kfupm.edu.sa`, Deanship acknowledgement.
 
 ### 6.4 Department pages are hubs
 
@@ -344,7 +344,7 @@ In Arabic and English. The Arabic text is binding: the English page is a transla
 - **Use for reporting:** counts by academic level, major and gender are reported to the Deanship and partner organizations as **aggregate figures only**; individual records are not shared.
 - قاعدة المواهب: sent by Hisn to partner companies; data already sent cannot be recalled. Withdrawal removes the person from future exports; the original submission is kept as a record.
 - Retention: talent entries are kept as a record and deleted periodically. While `TALENT_RETENTION_MONTHS` is unset, the page says the schedule is set by Hisn; once set, it states the period.
-- Deletion requests at any time: `Contact@Hisn-sa.org`.
+- Deletion requests at any time: `hisn@kfupm.edu.sa`.
 
 ### 7.11 Admin (`/admin`, owner only)
 
@@ -591,7 +591,7 @@ Access: `anon` (the site's write-only key) INSERT only. Nothing else for `anon`/
 
 ### 10.1 Senders and types
 
-From `حصن <noreply@hisn-sa.org>`; Reply-To `Contact@Hisn-sa.org`. One template per kind per language: RTL Arabic from `ar.json`, LTR English from `en.json`. Each email is sent in the recipient's language (§10.6).
+From `حصن <noreply@hisn-sa.org>`; Reply-To `hisn@kfupm.edu.sa`. One template per kind per language: RTL Arabic from `ar.json`, LTR English from `en.json`. Each email is sent in the recipient's language (§10.6).
 
 | Email | Trigger | Class |
 |---|---|---|
@@ -618,7 +618,7 @@ Transactional emails always send, regardless of unsubscribes.
 
 Deduplicated on normalized email. Unsubscribes are keyed on email. Each address comes with its email language: the profile's `locale` when an account exists for that email, otherwise `signups.locale`.
 
-**Only a verified session reverses an unsubscribe.** `newsletter_signup` is open to `anon` and accepts any address, so it cannot prove the caller owns the email; if it removed unsubscribes or set opt-in, anyone could re-subscribe someone else by typing their address into the footer. An unsubscribed person opts back in by ticking the box in their account (P-1). An unsubscribed address with no account stays unsubscribed even if it is entered in the newsletter form again; it is resubscribed on request through `Contact@Hisn-sa.org`, or by creating an account and ticking the box.
+**Only a verified session reverses an unsubscribe.** `newsletter_signup` is open to `anon` and accepts any address, so it cannot prove the caller owns the email; if it removed unsubscribes or set opt-in, anyone could re-subscribe someone else by typing their address into the footer. An unsubscribed person opts back in by ticking the box in their account (P-1). An unsubscribed address with no account stays unsubscribed even if it is entered in the newsletter form again; it is resubscribed on request through `hisn@kfupm.edu.sa`, or by creating an account and ticking the box.
 
 | Action | Effect |
 |---|---|
@@ -796,7 +796,7 @@ Launch checklist (§17).
 - [ ] Developer accounts have no access to Hisn Prod, Hisn Talent or production env vars
 - [ ] Sentry alerts reach the owner, including a high-priority sign-in alert
 - [ ] Flush cron running in production
-- [ ] `Contact@Hisn-sa.org` receiving mail
+- [ ] `hisn@kfupm.edu.sa` receiving mail
 - [ ] `SITE_URL` = `https://hisn-sa.org`
 
 ## 18. Risks

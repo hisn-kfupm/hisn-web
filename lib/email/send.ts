@@ -113,27 +113,52 @@ export async function sendEmail(m: OutgoingEmail): Promise<{ id: string } | { sk
   return { id: serverEnv().EMAIL_TRANSPORT === 'smtp' ? await viaSmtp(m) : await viaResend(m) }
 }
 
+/** an email of a batch the provider refused on its own: its place in sendBatch's input, and why */
+export type Rejected = { index: number; message: string }
+
 /**
  * Emails under one idempotency key (D2-14's batches); ids in the input's order, '' for an email the allowlist
- * holds back. SMTP sends them one by one. Resend's batch endpoint takes no attachments, so an email with one is
- * sent singly with the key `${idempotencyKey}-${n}` (n = its place in the batch, from 1), which a retry of the
- * same batch repeats; the rest go in one batch call with the key itself.
+ * holds back or one the provider refused. SMTP sends them one by one. Resend's batch endpoint takes no
+ * attachments, so an email with one is sent singly with the key `${idempotencyKey}-${n}` (n = its place in the
+ * batch, from 1), which a retry of the same batch repeats; the rest go in one batch call with the key itself.
+ *
+ * One bad email never refuses the others (review fix, 1 Dec): the batch call asks Resend to check each email on
+ * its own (batchValidation 'permissive'), so it takes the good ones and answers an error for each refused one.
+ * Those come back in `rejected`, by their place in the input; it is left out when nothing was refused. Through
+ * SMTP a message the server refuses is rejected on its own too; when every message fails, the server itself is
+ * the problem, so it throws and the caller tries the batch again.
  */
-export async function sendBatch(ms: OutgoingEmail[], idempotencyKey: string): Promise<{ ids: string[] }> {
+export async function sendBatch(ms: OutgoingEmail[], idempotencyKey: string): Promise<{ ids: string[]; rejected?: Rejected[] }> {
   const ids = ms.map(() => '')
+  const rejected: Rejected[] = []
+  const answer = () => (rejected.length ? { ids, rejected } : { ids })
   const sending = ms.flatMap((m, i) => (allowed(m.to) ? [i] : []))
   if (serverEnv().EMAIL_TRANSPORT === 'smtp') {
-    for (const i of sending) ids[i] = await viaSmtp(ms[i])
-    return { ids }
+    let lastError: unknown
+    for (const i of sending) {
+      try {
+        ids[i] = await viaSmtp(ms[i])
+      } catch (thrown) {
+        lastError = thrown
+        rejected.push({ index: i, message: thrown instanceof Error ? thrown.message : String(thrown) })
+      }
+    }
+    if (sending.length > 0 && rejected.length === sending.length) throw lastError
+    return answer()
   }
   const single = sending.filter((i) => ms[i].attachments?.length)
   const batched = sending.filter((i) => !ms[i].attachments?.length)
   for (const i of single) ids[i] = await viaResend(ms[i], `${idempotencyKey}-${i + 1}`)
   if (batched.length > 0) {
     const payload = await Promise.all(batched.map((i) => resendPayload(ms[i])))
-    const { data, error } = await resend().batch.send(payload, { idempotencyKey })
+    const { data, error } = await resend().batch.send(payload, { idempotencyKey, batchValidation: 'permissive' })
     if (error || !data) throw new SendError(`Resend: ${error?.message ?? 'no email ids'}`, error?.name)
-    data.data.forEach((sent, k) => (ids[batched[k]] = sent.id))
+    // errors[].index is the refused email's place in the payload; data holds the ids of the emails taken, in order
+    const refused = new Map((data.errors ?? []).map((e) => [e.index, e.message]))
+    const taken = batched.flatMap((i, k) => (refused.has(k) ? [] : [i]))
+    taken.forEach((i, n) => (ids[i] = data.data[n]?.id ?? ''))
+    for (const [k, message] of refused) if (batched[k] !== undefined) rejected.push({ index: batched[k], message })
+    rejected.sort((a, b) => a.index - b.index)
   }
-  return { ids }
+  return answer()
 }

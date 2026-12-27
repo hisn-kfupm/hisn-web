@@ -9,6 +9,7 @@ import { t, type StringKey } from '@/lib/i18n/t'
 import { formatRiyadh, riyadhMonth } from '@/lib/time/riyadh'
 import type { Locale } from '@/lib/i18n/locale'
 import { localePath } from '@/lib/i18n/paths'
+import { EventTitle } from '@/components/EventTitle'
 
 /**
  * The photo's rendered width in each CalendarView layout. The card goes side by side once it is
@@ -55,7 +56,7 @@ export function NextEventBanner({ locale, event, month, sizes = NEXT_EVENT_SIZES
               {/* the link's ::after covers the whole card, photo and arrow included; its own z-index
                   keeps it above the reordered photo whatever the engine's paint order */}
               <Link href={localePath(locale, `/events/${event.id}`)} className="text-white no-underline after:absolute after:inset-0 after:z-[1]">
-                {event.title}
+                <EventTitle event={event} locale={locale} />
               </Link>
             </h2>
             <p className="mt-2 text-small text-on-dark sm:text-body">
