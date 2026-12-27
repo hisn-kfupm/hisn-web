@@ -22,7 +22,6 @@
 | `requireAdmin` | Abdulrahman (D1-13) | Tue 24 Nov |
 | Content shape, one department, hero quote and image | Marketing | Thu 12 Nov |
 | Final copy for all six departments | Marketing | Thu 19 Nov |
-| Title of the talent form's section 2 (the field list itself arrived 27 Dec, in A-11) | You | before A-11 |
 | Talent consent text, covering the CV and attended events | Founder | no date yet; blocks A-30 and launch |
 
 **Waiting on you:**
@@ -49,7 +48,7 @@ Decisions of 27 Dec 2026 (spec revisions 2.4 and 2.5, §7.7, §7.12, §8.9, §10
 | 8 | A-24 · Door scanner | new | A-22, A-23 |
 | 9 | A-25 · Personal QR on the account page and in emails | new | A-22 |
 | 10 | A-26 · Online QR screen, short code and attendance page | new | A-22, A-25 |
-| 11 | A-11 · Talent fields, consent, flags and server actions | changed | A-10, A-22, the title of section 2 |
+| 11 | A-11 · Talent fields, consent, flags and server actions | changed | A-10, A-22 |
 | 12 | A-27 · "Your talent form is open" email | new | A-11, A-22 |
 | 13 | A-18 · Bounce and complaint webhook | changed | – |
 | 14 | A-28 · Final talent form (replaces D1-17; then close #56) | new | A-11, A-21 |
@@ -58,7 +57,7 @@ Decisions of 27 Dec 2026 (spec revisions 2.4 and 2.5, §7.7, §7.12, §8.9, §10
 | 17 | A-29 · Full journey test | new | 1, A-23, A-26, A-27, A-28 |
 | 18 | A-30 · Final consent and privacy text, then open the form | changed (was "Floating") | everything above, A-15, the founder's text |
 
-Then launch (A-17). Orders 3 to 10 don't need the title of section 2.
+Then launch (A-17).
 
 ### Rules for every task
 
@@ -588,6 +587,7 @@ Languages (columns from A-19): users whose number is divisible by 4 (`u04`, `u08
 - View `private.talent_export`: `select distinct on (user_id) * from talent_entries order by user_id, created_at desc, id desc` wrapped so that rows whose latest `kind = 'withdrawal'` are excluded. Columns: `user_id, email, full_name_ar, major_code, major_other, academic_level_code, gender, answers, cv_path, fields_version, consent_version, consent_locale, consented_at, created_at`.
 - `talent/seed.sql` (fake data, never applied to `hisn-talent`): `SEED.user(1)` two submissions (older and newer), `SEED.user(2)` submission then withdrawal, `SEED.user(3)` one submission; matching `talent_submission_log` rows. Submissions of `SEED.user(1)` and `SEED.user(2)` have `consent_locale = 'ar'`; `SEED.user(3)`'s has `'en'`.
 - After review: apply the three files to `hisn-talent` yourself, in order (`psql "<hisn-talent connection string>" -v ON_ERROR_STOP=1 -f talent/migrations/0001_talent.sql`, then `0002_cv_bucket.sql` and `0003_own_entry.sql`), then set its URL and anon key in Vercel production env.
+- **The production talent key** (`TALENT_SUPABASE_ANON_KEY`, production only) is stored in Vercel as **Sensitive**, so nobody can read it back there, and only you hold it. Never share it or use it anywhere else: with `own_talent_entry`, whoever has it and a person's account id can read that person's answers. Previews use `hisn-dev`'s own key. If it may have leaked, replace it in Supabase and Vercel the same day.
 
 **Needs first:** A-7 (`apply-talent.sh`), A-31 (codes).
 
@@ -619,7 +619,7 @@ Languages (columns from A-19): users whose number is divisible by 4 (`u04`, `u08
 **Field list:** at the end of this task: the form's exact content, then each question's key, kind, option codes and `exportHeader`. If a question needs a kind that isn't below, add the kind here first.
 
 Rules for the list:
-- Same wording, options, order and sections as the form. No question added, merged or reworded. The one change of wording, approved by the owner, is the first line of the intro.
+- Same wording, options, order and sections as the form. No question added, merged or reworded. Two changes, approved by the owner: the first line of the intro, and no section for programs (its remaining question, 7, ends section ١, and the later sections are numbered ٢ to ٧).
 - Left out: email, Arabic name, gender, major (question 18), degree (from the profile, HR-2); "which programs did you attend" and "event name" (recorded automatically); "can we contact you" (the announcements subscription); the CV question becomes the upload.
 
 **Files:**
@@ -706,7 +706,7 @@ The site can't check that the file arrived (HR-1): the form submits only after t
 
 `withdrawTalent` (allowed even when the form is closed or an attendance mark was undone): session required; `insertTalentEntry({ user_id, kind: 'withdrawal' })` **first** (no `consent_locale`), then upsert the log `withdrawn_at = now`; revalidate the same four paths; any error → `{ ok: false }`.
 
-**Needs first:** A-10, A-22, the title of the form's section 2.
+**Needs first:** A-10, A-22.
 
 **Blocks:** A-12, A-27, A-28.
 
@@ -753,27 +753,23 @@ Source: screenshots of the live Google Form, 27 Dec 2026. Copy every label, help
 5. رقم الجوال * — help: «مثال: 0551234567» — short text
 6. مدينة الإقامة الحالية * — dropdown:
    الرياض، جدة، مكة المكرمة، المدينة المنورة، الدمام، الخبر، الظهران، الأحساء، الجبيل، القطيف، حفر الباطن، الخرج، الطائف، ينبع، تبوك، أبها، خميس مشيط، القصيم، حائل، جازان، نجران، الباحة، الجوف، عرعر، مدينة أخرى داخل المملكة، خارج المملكة
+7. كيف عرفت عن قاعدة المواهب؟ * — radio: حسابات حصن / خلال فعالية من فعاليات حصن / صديق أو زميل / الجامعة أو جهة العمل / أخرى: (text) — **[moved here from the form's section ٢, 27 Dec 2026]**
 
-#### Section ٢. (programs)
-- وش البرامج اللي حضرتها مع حصن؟ * — **[A-20: removed, attended events recorded automatically]**
-- اسم الفعالية أو تاريخها التقريبي — **[A-20: removed]**
-7. كيف عرفت عن قاعدة المواهب؟ * — radio: حسابات حصن / خلال فعالية من فعاليات حصن / صديق أو زميل / الجامعة أو جهة العمل / أخرى: (text)
-
-#### Section ٣. وضعك الحالي
+#### Section ٢. وضعك الحالي
 8. وضعك الحالي * — radio: طالب دبلوم أو بكالوريوس / طالب دراسات عليا / خريج يبحث عن فرصة / موظف / صاحب عمل أو مستقل / متقاعد
    - The first two → branch «للطلاب». All others → branch «للخريجين والمهنيين».
 
-##### Branch: ٣. وضعك الحالي: للطلاب
+##### Branch: ٢. وضعك الحالي: للطلاب
 9. هل أنهيت التدريب الصيفي أو التعاوني؟ * — radio: لا، وأبحث عن تدريب / نعم، أنهيته / خطتي الدراسية ما فيها تدريب
 10. متى تقدر تبدأ التدريب؟ * — dropdown: ربيع 2027، صيف 2027، خريف 2027، ربيع 2028، صيف 2028، خريف 2028 أو بعده، ما أبحث عن تدريب
 
-##### Branch: ٣. وضعك الحالي: للخريجين والمهنيين
+##### Branch: ٢. وضعك الحالي: للخريجين والمهنيين
 11. المسمى الوظيفي الحالي أو الأخير * — help: «بالإنجليزي إذا أمكن، مثال: Systems Engineer. وإذا ما اشتغلت قبل، اكتب: لا يوجد» — short text
 12. جهة العمل الحالية أو الأخيرة * — help: «وإذا ما اشتغلت قبل، اكتب: لا يوجد» — short text
 13. قطاع جهة العمل * — radio: شركة في قطاع الصناعات الدفاعية / جهة عسكرية أو أمنية / جهة حكومية أخرى / شركة في قطاع آخر / جهة أكاديمية أو بحثية / لا يوجد
 14. المستوى المهني * — radio: حديث تخرج / مبتدئ (Junior) / متوسط (Mid-level) / أول أو خبير (Senior / Expert) / قيادي أو إداري (Manager فأعلى)
 
-#### Section ٤. التعليم
+#### Section ٣. التعليم
 Section help: «للطلاب: بيانات الدرجة اللي تدرسها حاليًا. ولغيرهم: بيانات أعلى درجة حصلت عليها.»
 15. أعلى درجة علمية * — radio: دبلوم / بكالوريوس / ماجستير / دكتوراه — **[from profile, never asked; A-31 adds دبلوم to the profile]**
 16. الجامعة * — dropdown:
@@ -786,7 +782,7 @@ Section help: «للطلاب: بيانات الدرجة اللي تدرسها ح
 21. المعدل التراكمي من * — help: «اختر «لا ينطبق» إذا ما تبي تذكر معدلك أو ما عندك معدل» — radio: 4 / 5 / 100 / لا ينطبق
 22. المعدل التراكمي — help: «رقم فقط، مثال: 3.45. واتركه فاضي إذا اخترت «لا ينطبق»» — number, optional (must fit the chosen scale)
 
-#### Section ٥. الخبرات والمهارات
+#### Section ٤. الخبرات والمهارات
 23. سنوات الخبرة العملية * — help: «بعد التخرج، وبدون احتساب التدريب الصيفي والتعاوني» — radio: لا يوجد / أقل من سنة / من 1 إلى 3 سنوات / من 3 إلى 5 سنوات / من 5 إلى 10 سنوات / أكثر من 10 سنوات
 24. خبرتك في القطاع الدفاعي أو العسكري * — radio: لا يوجد / تدريب فقط / عمل أقل من 3 سنوات / عمل 3 سنوات فأكثر
 25. أقوى مجالات مهاراتك * — help: «اختر أقوى ٥ مجالات عندك فقط، عشان نرشحك بدقة» — checkboxes, **max 5**:
@@ -800,7 +796,7 @@ Section help: «للطلاب: بيانات الدرجة اللي تدرسها ح
 32. أبرز خبراتك * — help: «الوظائف والتدريب والمشاريع والأنشطة. اذكر لكل خبرة: الجهة، ودورك، والمدة، في سطر واحد» — paragraph
 33. أبرز مشروع اشتغلت عليه — help: «اختياري: وش كانت المشكلة، ووش دورك، ووش النتيجة؟» — paragraph, optional
 
-#### Section ٦. اهتماماتك المهنية
+#### Section ٥. اهتماماتك المهنية
 34. نوع الفرص اللي تبحث عنها * — help: «اختر كل اللي يهمك» — checkboxes: دوام كامل (Full time) / دوام جزئي (Part time) / تدريب صيفي (Internship) / تدريب تعاوني (Co-op) / فرص بحثية (Research) / أخرى: (text)
 35. المجالات اللي تهمك في القطاع * — help: «اختر ٣ كحد أقصى» — checkboxes, **max 3**:
     الأنظمة غير المأهولة والذاتية، الإلكترونيات الدفاعية والرادار، الطيران والفضاء، الأنظمة البرية، الأنظمة البحرية، الأمن السيبراني، البرمجيات والذكاء الاصطناعي، الاتصالات، الصيانة والإصلاح والعمرة، الإمداد وسلاسل التوريد، التصنيع والمواد، الأعمال والإدارة، البحث والتطوير
@@ -810,12 +806,12 @@ Section help: «للطلاب: بيانات الدرجة اللي تدرسها ح
     أي مدينة في المملكة، الرياض، جدة، مكة المكرمة، المدينة المنورة، الدمام، الخبر، الظهران، الأحساء، الجبيل، القطيف، حفر الباطن، الخرج، الطائف، ينبع، تبوك، أبها، خميس مشيط، القصيم، حائل، جازان، نجران، الباحة، الجوف، عرعر
 39. وش هدفك المهني في القطاع؟ — help: «اختياري، في سطرين: وين تشوف نفسك، ووش الدور اللي تطمح له» — paragraph, optional
 
-#### Section ٧. السيرة الذاتية والروابط
+#### Section ٦. السيرة الذاتية والروابط
 40. رابط حسابك في LinkedIn * — help: «مثال: https://www.linkedin.com/in/your-name» — URL
 41. رابط أعمالك — help: «اختياري: GitHub أو Portfolio أو Behance» — URL, optional
 42. المرفقات * — help: «ارفع ملفاتك مباشرة هنا، ولا ترسل روابط Google Drive» — **[A-20: CV upload, PDF only, max 5 MB, private storage. REQUIRED on the website (optional in the Google Form)]**
 
-#### Section ٨. الموافقة
+#### Section ٧. الموافقة
 43. الموافقة على استخدام البيانات * — text:
     بياناتك محفوظة عند حصن، والفرز وتحليل البيانات يصير من طرفنا. ما نشارك القاعدة كاملة مع أي جهة، نشارك ملفك فقط إذا ترشّحت لفرصة تناسبك، لأغراض التدريب والتوظيف والفرص البحثية. وتقدر تطلب حذف بياناتك في أي وقت.
     ويشمل ملفك سيرتك الذاتية والفعاليات اللي حضرتها مع حصن.  ← **new line, approved**
@@ -827,8 +823,7 @@ Section help: «للطلاب: بيانات الدرجة اللي تدرسها ح
 Proposed 27 Dec 2026; approved when this PR is merged. The question numbers are those of the list above. Codes are append-only after launch.
 
 - Not in `talentSections`: 1, 3, 15 and 18 (from the profile), 42 (the CV upload, shown in section `links`), 43 (consent) and 44 (the announcements subscription).
-- **Section 2 has no title in the supplied list** (its programs questions are gone, only question 7 is left). The owner supplies the title before A-11 starts.
-- Lengths, the mobile format and the LinkedIn check are proposals; the form does not set them. They keep `answers` under the database's 20,000 bytes.
+- Lengths, the mobile format and the LinkedIn check are not in the form; the owner approved them on 27 Dec 2026. The lengths keep `answers` under the database's 20,000 bytes.
 - Arabic digits typed in the mobile and number fields are converted before checking.
 - "Dropdown" is `control: 'dropdown'`; every other `single` is radio buttons and every `multi` is checkboxes.
 
@@ -838,7 +833,7 @@ Proposed 27 Dec 2026; approved when this PR is merged. The question numbers are 
 | 4 | `personal` | `nationality` | single | yes | – | Nationality |
 | 5 | `personal` | `phone` | text | yes | `05` + 8 digits, or `+` and 8–15 digits | Mobile |
 | 6 | `personal` | `city` | single | yes | dropdown | City of residence |
-| 7 | `source` | `heard_from` | single | yes | `allowOther` | How they heard about the database |
+| 7 | `personal` | `heard_from` | single | yes | `allowOther` | How they heard about the database |
 | 8 | `status` | `status` | single | yes | `BRANCH_FIELD`: `STUDENT_UG`, `STUDENT_PG` → `student`; the rest → `graduate` | Current status |
 | 9 | `student` | `training_done` | single | yes | – | Training completed |
 | 10 | `student` | `training_start` | single | yes | dropdown | Training start |
@@ -877,14 +872,13 @@ Section titles, and the branch each belongs to:
 | Section | Title | `branch` |
 |---|---|---|
 | `personal` | ١. البيانات الشخصية | everyone |
-| `source` | missing (see above) | everyone |
-| `status` | ٣. وضعك الحالي | everyone |
-| `student` | ٣. وضعك الحالي: للطلاب | `student` |
-| `graduate` | ٣. وضعك الحالي: للخريجين والمهنيين | `graduate` |
-| `education` | ٤. التعليم | everyone |
-| `experience` | ٥. الخبرات والمهارات | everyone |
-| `interests` | ٦. اهتماماتك المهنية | everyone |
-| `links` | ٧. السيرة الذاتية والروابط | everyone |
+| `status` | ٢. وضعك الحالي | everyone |
+| `student` | ٢. وضعك الحالي: للطلاب | `student` |
+| `graduate` | ٢. وضعك الحالي: للخريجين والمهنيين | `graduate` |
+| `education` | ٣. التعليم | everyone |
+| `experience` | ٤. الخبرات والمهارات | everyone |
+| `interests` | ٥. اهتماماتك المهنية | everyone |
+| `links` | ٦. السيرة الذاتية والروابط | everyone |
 
 Options, in the form's order. `graduation_year` is not listed: its codes are the years, `2032` down to `2000`, then `BEFORE_2000` («قبل 2000», "Before 2000"); each year is its own label.
 
@@ -1641,6 +1635,7 @@ export async function confirmAttendance(eventId: number, code: string | null): P
 - [ ] The privacy page says the same: attendance marks, CVs, who sees them (companies only for people nominated to them), and deletion (spec §7.10).
 - [ ] Approve the talent, attendance and email strings in both languages; `npm run check:content` passes.
 - [ ] `hisn-talent` has all three migrations; its URL and anon key are in Vercel production env; the service key is only in `.env.owner.local`.
+- [ ] `TALENT_SUPABASE_ANON_KEY` in Vercel production env is marked **Sensitive**, and only you hold it (A-10).
 - [ ] A-10 to A-13, A-15, A-18, A-20 to A-29 and A-31 are merged; #56 is closed.
 - [ ] Set `TALENT_FORM_OPEN=true` in Vercel production env and redeploy.
 

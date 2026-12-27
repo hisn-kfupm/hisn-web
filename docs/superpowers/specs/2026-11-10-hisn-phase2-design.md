@@ -16,7 +16,7 @@ Decided by the owner (Abdulaziz Alessa) after the Google Form's content arrived.
 3. The profile's degrees gain **دبلوم** (`DIPLOMA`) (§7.2, §9.4).
 4. The profile's majors become **the form's list** (question 18). The form still asks for the **exact name of the major** in writing (question 19) (§7.7, §9.4).
 5. **Returning people see their own last answers, ready to edit**, and their CV stays unless they upload a new one. The site gets one narrow function for this; there is still no read policy, and CV files still can't be read (HR-1, §7.7, §8.6, §9.2). This replaces the empty form the founder had accepted under P-1.
-6. The form's first intro line says it is for people who attended a Hisn event (A-11).
+6. The form's first intro line says it is for people who attended a Hisn event. The form's section 2 (programs) is removed: "how did you hear about the database" ends section 1, and the later sections are renumbered (A-11).
 7. The CV is **required**. Long lists (city, university, training start, graduation year) are dropdowns. The highest GPA allowed follows the chosen scale: 4, 5 or 100.
 
 ### Changes in revision 2.4 (2026-12-27)
@@ -191,7 +191,7 @@ The build plan is identical under every branch. Only the switch date and the tal
 |---|---|---|
 | Prod Supabase public (anon) key, Sentry DSN | Browser | Everyone (public by design) |
 | Prod Supabase service key | Vercel production env | Owner |
-| Talent write key (`hisn-talent` anon key: inserts rows and uploads CVs, reads nothing) | Vercel production env | Owner |
+| Talent write key (`hisn-talent` anon key: inserts rows, uploads CVs, and reads one person's own answers through `own_talent_entry`, §9.2) | Vercel production env, stored as Sensitive | Owner only |
 | Token signing secret, Resend API key, `SITE_URL`, `CRON_SECRET`, `RESEND_WEBHOOK_SECRET` (prod) | Vercel production env | Owner |
 | `TALENT_FORM_OPEN` (prod) | Vercel production env | Owner |
 | Dev Supabase keys, dev token secret, preview Resend key, `EMAIL_ALLOWLIST` | Vercel preview env | All 3 |
@@ -913,7 +913,7 @@ Launch checklist (§17).
 | Academic levels list | Owner | Decided 2026-12-27: دبلوم is added (A-31); codes append-only after launch |
 | Final copy for all six departments | Marketing | Thu 19 Nov (trigger) |
 | English copy (`en.json`) | Developers draft; owner approves | Before launch (`check:content`) |
-| Talent field list: the Google Form's content | Owner | Received 2026-12-27, in A-11. Still owed: the title of section 2 |
+| Talent field list: the Google Form's content | Owner | Received 2026-12-27, in A-11 |
 | Talent consent text («الشروط والأحكام») | Founder | **No date yet.** Needed for A-30, and so for launch. Must cover the CV, the attended events, and sharing a person's file only when they are nominated (wording in A-11, question 43) |
 | English translation of the talent consent | Owner drafts; founder approves | After the founder's Arabic text; both are needed before the form can open (HR-8) |
 | Retention period | Founder + owner | No date; one constant |
