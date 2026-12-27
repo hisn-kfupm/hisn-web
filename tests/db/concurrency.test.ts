@@ -147,4 +147,42 @@ describe('registration functions under concurrency', () => {
       await closeAll(holder, mine, byLink)
     }
   })
+
+  // A-22: marking and undoing hold the event lock too, so a scan and a cancel can never interleave.
+  it('makes every attendance function wait for the event row lock, and two scans at once mark once', async () => {
+    const [door, online] = await Promise.all([
+      createEvent({ startsIn: '1 hour' }),
+      createEvent({ startsIn: '-1 hour', format: 'online' }),
+    ])
+    const [admin, scanned, marked, unmarked, joined] = await Promise.all([createUser({ isAdmin: true }), createUser(), createUser(), createUser(), createUser()])
+    const scannedId = await addRegistration(scanned.id, door)
+    const markedId = await addRegistration(marked.id, door)
+    const unmarkedId = await addRegistration(unmarked.id, door)
+    await addRegistration(joined.id, online)
+    await db.query("update registrations set attended_at = now(), attended_via = 'manual' where id = $1", [unmarkedId])
+
+    const holder = await openTransaction()
+    const calls: [sql: string, values: unknown[], userId?: string][] = [
+      ['select public.check_in($1, 1, $2) as result', [scannedId, door], admin.id],
+      ['select public.check_in($1, 1, $2) as result', [scannedId, door], admin.id],
+      ['select public.mark_attended($1) as result', [markedId], admin.id],
+      ['select public.unmark_attended($1) as result', [unmarkedId], admin.id],
+      ['select public.check_in_online($1, $2) as result', [online, joined.id]],
+    ]
+    const clients = await Promise.all(calls.map(([, , userId]) => openTransaction(userId)))
+
+    try {
+      await holder.query('select 1 from events where id = any($1) for no key update', [[door, online]])
+      const running = calls.map(([sql, values], i) => watch(runAndCommit<{ result: string }>(clients[i], sql, values)))
+      await pause(300)
+      expect(running.map((call) => call.answered())).toEqual([false, false, false, false, false])
+
+      await holder.query('commit')
+      const results = (await Promise.all(running.map((call) => call.result))).map((r) => r.rows[0].result)
+      expect(results.slice(0, 2).sort()).toEqual(['already', 'checked_in'])
+      expect(results.slice(2)).toEqual(['marked', 'unmarked', 'checked_in'])
+    } finally {
+      await closeAll(holder, ...clients)
+    }
+  })
 })

@@ -191,3 +191,52 @@ describe('payloads that do not match TokenPayload', () => {
     expect(verifyTokenDetailed(token, 'cancel')).toStrictEqual(INVALID)
   })
 })
+
+/* A-22, spec §8.5: the attendance tokens. */
+describe('attendance tokens', () => {
+  const KINDS = ['unsub', 'cancel', 'checkin', 'event_qr', 'attend_pass'] as const
+  const VALID = {
+    checkin: { payload: { kind: 'checkin', sub: '42', ver: 3 }, result: { sub: '42', ver: 3 } },
+    event_qr: { payload: { kind: 'event_qr', sub: '7' }, result: { sub: '7' } },
+    attend_pass: { payload: { kind: 'attend_pass', sub: '7', exp: nowSeconds() + 900 }, result: { sub: '7' } },
+  } as const
+  const NEW = ['checkin', 'event_qr', 'attend_pass'] as const
+
+  it.each(NEW)('a %s token verifies only as itself', async (kind) => {
+    const { signToken, verifyToken, verifyTokenDetailed } = await loadTokens()
+    const token = signToken(VALID[kind].payload)
+    expect(verifyToken(token, kind)).toStrictEqual(VALID[kind].result)
+    for (const other of KINDS.filter((k) => k !== kind)) expect(verifyTokenDetailed(token, other)).toStrictEqual(INVALID)
+  })
+
+  it.each(['checkin', 'event_qr', 'attend_pass'] as const)('unsub and cancel tokens never verify as %s', async (kind) => {
+    const { signToken, verifyTokenDetailed } = await loadTokens()
+    expect(verifyTokenDetailed(signToken({ kind: 'unsub', sub: 'a@b.com' }), kind)).toStrictEqual(INVALID)
+    expect(verifyTokenDetailed(signToken({ kind: 'cancel', sub: '42', ver: 3, exp: nowSeconds() + 900 }), kind)).toStrictEqual(INVALID)
+  })
+
+  it.each(NEW)('a tampered %s token is invalid', async (kind) => {
+    const { signToken, verifyTokenDetailed } = await loadTokens()
+    const token = signToken(VALID[kind].payload)
+    for (const tampered of [...oneCharEdits(token, 0), ...oneCharEdits(token, 1)]) {
+      expect(verifyTokenDetailed(tampered, kind)).toStrictEqual(INVALID)
+    }
+  })
+
+  it('an attend_pass past its exp is expired', async () => {
+    const { signToken, verifyToken, verifyTokenDetailed } = await loadTokens()
+    const token = signToken({ kind: 'attend_pass', sub: '7', exp: nowSeconds() - 1 })
+    expect(verifyTokenDetailed(token, 'attend_pass')).toStrictEqual(EXPIRED)
+    expect(verifyToken(token, 'attend_pass')).toBeNull()
+  })
+
+  it.each([
+    ['a checkin token without ver', 'checkin', { kind: 'checkin', sub: '42' }],
+    ['a checkin token with ver 0', 'checkin', { kind: 'checkin', sub: '42', ver: 0 }],
+    ['an attend_pass without exp', 'attend_pass', { kind: 'attend_pass', sub: '7' }],
+    ['an event_qr token without sub', 'event_qr', { kind: 'event_qr' }],
+  ] as const)('rejects %s as invalid', async (_, kind, payload) => {
+    const { verifyTokenDetailed } = await loadTokens()
+    expect(verifyTokenDetailed(signByHand(payload), kind)).toStrictEqual(INVALID)
+  })
+})
