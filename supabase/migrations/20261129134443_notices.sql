@@ -5,13 +5,57 @@
 -- those rows. The provider (Resend) treats a repeated key as the same request, so a key must never name two
 -- different sets of emails.
 
+-- cancellation_recipients: who a cancellation notice would reach now --------------------------------------------
+-- The event's registered and waitlisted not yet told of a cancellation for their registration as it is now: no
+-- sent or queued cancellation email newer than their last confirmation or waitlist email (a person who left and
+-- registered again keeps the same registration row, and gets a new one of those). So an event published again and
+-- cancelled a second time reaches everyone registered since the first, and anyone whose earlier email failed or
+-- was skipped (review fix, 1 Dec). In registration order. Internal: start_notice and the count below use it.
+
+create function public.cancellation_recipients(p_event_id bigint)
+returns table(registration_id bigint, email text, locale text)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select r.id, p.email, p.locale
+    from public.registrations r
+    join public.profiles p on p.id = r.user_id
+   where r.event_id = p_event_id
+     and r.status in ('registered', 'waitlisted')
+     and not exists (
+       select 1 from public.email_deliveries d
+        where d.registration_id = r.id and d.kind = 'event_cancelled' and d.status in ('sent', 'queued')
+          and not exists (
+            select 1 from public.email_deliveries a
+             where a.registration_id = r.id and a.kind in ('confirmation', 'waitlist_joined') and a.created_at > d.created_at))
+   order by r.id;
+$$;
+
+-- cancellation_recipient_count: how many that is (the admin panel offers a cancellation notice while it is above 0)
+
+create function public.cancellation_recipient_count(p_event_id bigint)
+returns integer
+language plpgsql
+stable
+security definer
+set search_path = public
+as $$
+begin
+  return (select count(*)::int from public.cancellation_recipients(p_event_id));
+end;
+$$;
+
 -- start_notice: queue a notice's emails --------------------------------------------------------------------------
 -- announcement: once per event, to the recipients given (lib/email/audience.ts: the audience with its languages),
--- and only for a published event. event_cancelled: once per event, to the registered and the waitlisted of a
--- cancelled event. event_changed: to the registered of a published event; not while a change notice is still
--- queued, and a new one supersedes the failed rows of the earlier ones (their details are out of date). The two
--- notices go in each person's profiles.locale. All rows of one start share created_at (the transaction's time),
--- which is how lib/email/announce.ts tells the latest notice apart. Answers how many rows were queued.
+-- and only for a published event. event_cancelled: for a cancelled event, to cancellation_recipients; not while a
+-- cancellation is still queued ('in_progress'), and 'already_started' when one was sent and nobody is left to tell.
+-- A new one supersedes the failed rows of the earlier ones (those people are in it), so "resend to failed only"
+-- never sends anyone two. event_changed: to the registered of a published event; not while a change notice is
+-- still queued, and a new one supersedes the failed rows of the earlier ones (their details are out of date). The
+-- two notices go in each person's profiles.locale. All rows of one start share created_at (the transaction's
+-- time), which is how lib/email/announce.ts tells the latest notice apart. Answers how many rows were queued.
 
 create function public.start_notice(p_event_id bigint, p_kind text, p_recipients jsonb default null)
 returns integer
@@ -56,26 +100,37 @@ begin
     if v_status <> 'cancelled' then
       raise exception 'not_cancelled' using errcode = 'P0001';
     end if;
-    if exists (select 1 from public.email_deliveries where event_id = p_event_id and kind = 'event_cancelled') then
-      raise exception 'already_started' using errcode = 'P0001';
-    end if;
-  else
-    if v_status <> 'published' then
-      raise exception 'not_published' using errcode = 'P0001';
-    end if;
-    if exists (select 1 from public.email_deliveries where event_id = p_event_id and kind = 'event_changed' and status = 'queued') then
+    if exists (select 1 from public.email_deliveries where event_id = p_event_id and kind = 'event_cancelled' and status = 'queued') then
       raise exception 'in_progress' using errcode = 'P0001';
     end if;
-    update public.email_deliveries set status = 'skipped', error = 'superseded by a later change notice'
-     where event_id = p_event_id and kind = 'event_changed' and status = 'failed';
+    if not exists (select 1 from public.cancellation_recipients(p_event_id))
+       and exists (select 1 from public.email_deliveries where event_id = p_event_id and kind = 'event_cancelled') then
+      raise exception 'already_started' using errcode = 'P0001';
+    end if;
+    update public.email_deliveries set status = 'skipped', error = 'superseded by a later cancellation notice'
+     where event_id = p_event_id and kind = 'event_cancelled' and status = 'failed';
+    insert into public.email_deliveries (event_id, registration_id, kind, email, locale)
+    select p_event_id, c.registration_id, 'event_cancelled', c.email, c.locale
+      from public.cancellation_recipients(p_event_id) as c
+     order by c.registration_id;
+    get diagnostics v_count = row_count;
+    return v_count;
   end if;
 
+  if v_status <> 'published' then
+    raise exception 'not_published' using errcode = 'P0001';
+  end if;
+  if exists (select 1 from public.email_deliveries where event_id = p_event_id and kind = 'event_changed' and status = 'queued') then
+    raise exception 'in_progress' using errcode = 'P0001';
+  end if;
+  update public.email_deliveries set status = 'skipped', error = 'superseded by a later change notice'
+   where event_id = p_event_id and kind = 'event_changed' and status = 'failed';
+
   insert into public.email_deliveries (event_id, registration_id, kind, email, locale)
-  select r.event_id, r.id, p_kind, p.email, p.locale
+  select r.event_id, r.id, 'event_changed', p.email, p.locale
     from public.registrations r
     join public.profiles p on p.id = r.user_id
-   where r.event_id = p_event_id
-     and (r.status = 'registered' or (p_kind = 'event_cancelled' and r.status = 'waitlisted'))
+   where r.event_id = p_event_id and r.status = 'registered'
    order by r.id;
   get diagnostics v_count = row_count;
   return v_count;
@@ -85,6 +140,8 @@ $$;
 -- claim_notice_batch: the next batch to send -------------------------------------------------------------------
 -- 1. An announcement or a change notice whose event is not published waits: nothing is handed out. Once the event
 --    is cancelled it stops for good: its queued rows not held by a call are skipped (a batch being sent finishes).
+--    A cancellation notice whose event is no longer cancelled (published again) stops the same way; the trigger
+--    below has already skipped its rows when the status changed, so this only guards against a row left behind.
 -- 2. A batch that already has its key and is not held by a call goes first, under that key: one a resend keyed
 --    (never tried), or one claimed over 5 minutes ago and still queued (its call stopped mid-send; the provider
 --    drops it if it was sent). The second is "retaken": it may have gone out already.
@@ -130,6 +187,12 @@ begin
        where event_id = p_event_id and kind = p_kind and status = 'queued'
          and (attempted_at is null or attempted_at < now() - interval '5 minutes');
     end if;
+    return;
+  end if;
+  if p_kind = 'event_cancelled' and v_status <> 'cancelled' then
+    update public.email_deliveries set status = 'skipped', error = 'the event was published again'
+     where event_id = p_event_id and kind = 'event_cancelled' and status = 'queued'
+       and (attempted_at is null or attempted_at < now() - interval '5 minutes');
     return;
   end if;
 
@@ -253,8 +316,42 @@ begin
 end;
 $$;
 
+-- A cancelled event published again: its cancellation emails stop at once -------------------------------------
+-- When an event's status leaves 'cancelled', its queued cancellation emails not held by a call are skipped (a
+-- batch being sent finishes), so «أُلغيت الفعالية» never goes out about an event that is on again (review fix,
+-- 1 Dec). Security definer: the admin publishes with their own session, which cannot write email_deliveries.
+
+create function public.skip_cancellation_on_republish()
+returns trigger
+language plpgsql
+security definer
+set search_path = public
+as $$
+begin
+  update public.email_deliveries set status = 'skipped', error = 'the event was published again'
+   where event_id = new.id and kind = 'event_cancelled' and status = 'queued'
+     and (attempted_at is null or attempted_at < now() - interval '5 minutes');
+  return null;
+end;
+$$;
+
+create trigger events_skip_cancellation_on_republish
+  after update of status on public.events
+  for each row
+  when (old.status = 'cancelled' and new.status <> 'cancelled')
+  execute function public.skip_cancellation_on_republish();
+
 -- Who may call what. Postgres grants execute on a new function to public, and Supabase's default privileges grant
 -- it to anon, authenticated and service_role, so every restriction is an explicit revoke.
+
+revoke execute on function public.cancellation_recipients(bigint) from public, anon, authenticated;
+grant execute on function public.cancellation_recipients(bigint) to service_role;
+
+revoke execute on function public.cancellation_recipient_count(bigint) from public, anon, authenticated;
+grant execute on function public.cancellation_recipient_count(bigint) to service_role;
+
+-- a trigger function is never called directly
+revoke execute on function public.skip_cancellation_on_republish() from public, anon, authenticated, service_role;
 
 revoke execute on function public.start_notice(bigint, text, jsonb) from public, anon, authenticated;
 grant execute on function public.start_notice(bigint, text, jsonb) to service_role;

@@ -31,7 +31,7 @@ vi.mock('@/lib/email/render', async (original) => {
   }
 })
 
-import { announcementProgress, BATCH_SIZE, batchKey, continueAnnouncement, startAnnouncement } from '@/lib/email/announce'
+import { announcementProgress, BATCH_SIZE, batchKey, cancellationRecipientCount, continueAnnouncement, startAnnouncement } from '@/lib/email/announce'
 import { SendError, type OutgoingEmail } from '@/lib/email/send'
 
 async function query<T>(sql: string, params: unknown[] = []): Promise<T[]> {
@@ -110,7 +110,7 @@ function provider() {
 }
 
 /** what the mocked sender answers in this test (null: accept) */
-let current: ((ms: OutgoingEmail[], key: string) => Promise<{ ids: string[] }>) | null = null
+let current: ((ms: OutgoingEmail[], key: string) => Promise<{ ids: string[]; rejected?: { index: number; message: string }[] }>) | null = null
 const answerWith = (fn: typeof current) => (current = fn)
 
 beforeEach(() => {
@@ -595,6 +595,184 @@ describe('sending, more', () => {
     await startAnnouncement(event, 'announcement')
     await query("insert into email_deliveries (event_id, kind, email, locale) values ($1, 'confirmation', 'other-kind@test.local', 'ar')", [event])
     expect(await announcementProgress(event, 'announcement')).toStrictEqual({ total: 2, sent: 0, failed: 0, queued: 2 })
+  })
+})
+
+/** n registrants of the event at once (in SQL), registered unless given; their users are cleaned up after */
+async function registrants(event: number, n: number, status: 'registered' | 'waitlisted' = 'registered') {
+  const run = randomUUID().slice(0, 8)
+  const rows = await query<{ id: string }>(
+    `select tests.create_user('bulk-' || $1 || '-' || g || '@test.local') as id from generate_series(1, $2::int) as g`,
+    [run, n],
+  )
+  for (const { id } of rows) {
+    users.push(id)
+    await query('select tests.add_registration($1::uuid, $2::bigint, $3::text)', [id, event, status])
+  }
+}
+
+/** runs SQL signed in as the user (their own session, as the site's server actions do) */
+async function asUser<T>(userId: string, sql: string, params: unknown[] = []): Promise<T[]> {
+  const db = await pgAdmin()
+  try {
+    await db.query('begin')
+    await db.query('select tests.login_as($1)', [userId])
+    const rows = (await db.query(sql, params)).rows as T[]
+    await db.query('commit')
+    return rows
+  } finally {
+    await db.end()
+  }
+}
+
+const setStatus = (event: number, status: 'published' | 'cancelled') => query('update events set status = $2 where id = $1', [event, status])
+
+/* Review fixes (1 Dec): a refused address, and a cancelled event published again */
+describe('an address the provider refuses', () => {
+  it('fails on its own: the rest of its batch is sent, and the batch is not tried again', async () => {
+    const event = await newEvent()
+    audience.list = people(3)
+    const bad = audience.list[1].email
+    answerWith(async (ms) => ({
+      ids: ms.map((m) => (m.to === bad ? '' : `msg-${++sentIds}`)),
+      rejected: ms.flatMap((m, index) => (m.to === bad ? [{ index, message: 'Invalid `to` field.' }] : [])),
+    }))
+    await startAnnouncement(event, 'announcement')
+    expect(await continueAnnouncement(event, 'announcement', { failedOnly: false })).toStrictEqual({ sent: 2, failed: 1, remaining: 0 })
+    expect(calls()).toHaveLength(1)
+    const rows = await rowsOf(event)
+    expect(rows.map((r) => r.status)).toStrictEqual(['sent', 'failed', 'sent'])
+    expect(rows[1].error).toContain('Invalid `to` field.')
+    expect(rows[0].provider_message_id).toMatch(/^msg-/)
+    expect(await announcementProgress(event, 'announcement')).toStrictEqual({ total: 3, sent: 2, failed: 1, queued: 0 })
+  })
+
+  it('"resend to failed only" sends just the refused address, never the good ones it was batched with', async () => {
+    const event = await newEvent()
+    audience.list = people(150)
+    const bad = audience.list[120].email
+    answerWith(async (ms) => ({
+      ids: ms.map((m) => (m.to === bad ? '' : `msg-${++sentIds}`)),
+      rejected: ms.flatMap((m, index) => (m.to === bad ? [{ index, message: 'Invalid `to` field.' }] : [])),
+    }))
+    await startAnnouncement(event, 'announcement')
+    expect(await continueAnnouncement(event, 'announcement', { failedOnly: false })).toStrictEqual({ sent: 149, failed: 1, remaining: 0 })
+    log = []
+    answerWith(null)
+    expect(await continueAnnouncement(event, 'announcement', { failedOnly: true })).toStrictEqual({ sent: 1, failed: 0, remaining: 0 })
+    expect(calls().map((c) => [c.key, c.emails.map((m) => m.to)])).toStrictEqual([[batchKey('announcement', event, 2, 1), [bad]]])
+    expect(await announcementProgress(event, 'announcement')).toStrictEqual({ total: 150, sent: 150, failed: 0, queued: 0 })
+  })
+
+  it('a refusal for a cancellation notice is the same: only that person fails', async () => {
+    const event = await newEvent({ status: 'cancelled' })
+    await registrants(event, 3)
+    await startAnnouncement(event, 'event_cancelled')
+    const target = (await rowsOf(event, 'event_cancelled'))[2].email
+    answerWith(async (ms) => ({
+      ids: ms.map((m) => (m.to === target ? '' : `msg-${++sentIds}`)),
+      rejected: ms.flatMap((m, index) => (m.to === target ? [{ index, message: 'Invalid `to` field.' }] : [])),
+    }))
+    expect(await continueAnnouncement(event, 'event_cancelled', { failedOnly: false })).toStrictEqual({ sent: 2, failed: 1, remaining: 0 })
+  })
+})
+
+describe('a cancelled event published again, and cancelled again', () => {
+  it('publishing it again stops its queued cancellation emails: none is sent, all are skipped', async () => {
+    const event = await newEvent({ status: 'cancelled' })
+    await registrants(event, 3)
+    await startAnnouncement(event, 'event_cancelled')
+    await setStatus(event, 'published')
+    expect(await continueAnnouncement(event, 'event_cancelled', { failedOnly: false })).toStrictEqual({ sent: 0, failed: 0, remaining: 0 })
+    expect(calls()).toHaveLength(0)
+    expect((await rowsOf(event, 'event_cancelled')).map((r) => [r.status, r.error])).toStrictEqual(
+      Array.from({ length: 3 }, () => ['skipped', 'the event was published again']),
+    )
+  })
+
+  it('published again mid-send: the batch being sent finishes, the rest is never sent', async () => {
+    const event = await newEvent({ status: 'cancelled' })
+    await registrants(event, 150)
+    answerWith(async (ms) => {
+      await setStatus(event, 'published')
+      return accept(ms)
+    })
+    await startAnnouncement(event, 'event_cancelled')
+    expect(await continueAnnouncement(event, 'event_cancelled', { failedOnly: false })).toStrictEqual({ sent: 100, failed: 0, remaining: 0 })
+    expect(calls()).toHaveLength(1)
+    expect(await announcementProgress(event, 'event_cancelled')).toStrictEqual({ total: 150, sent: 100, failed: 0, queued: 0 })
+  })
+
+  it('a second cancellation goes to everyone registered since the first (a new person, and one who left and came back), and only them', async () => {
+    const event = await newEvent({ status: 'cancelled' })
+    const a = await registrant(event, 'registered')
+    const b = await registrant(event, 'waitlisted')
+    await startAnnouncement(event, 'event_cancelled')
+    await continueAnnouncement(event, 'event_cancelled', { failedOnly: false })
+    const firstKeys = calls().map((c) => c.key)
+    expect(sentTo().sort()).toStrictEqual([a.email, b.email].sort())
+
+    await setStatus(event, 'published')
+    const c = await registrant(event, 'registered')
+    // a leaves and registers again with their own session: the same registration row, a new confirmation
+    await asUser(a.id, 'select public.cancel_my_registration($1)', [event])
+    expect((await asUser<{ r: string }>(a.id, 'select public.register_for_event($1) as r', [event]))[0].r).toBe('registered')
+    await setStatus(event, 'cancelled')
+
+    log = []
+    expect(await startAnnouncement(event, 'event_cancelled')).toStrictEqual({ total: 2 })
+    expect(await continueAnnouncement(event, 'event_cancelled', { failedOnly: false })).toStrictEqual({ sent: 2, failed: 0, remaining: 0 })
+    expect(sentTo().sort()).toStrictEqual([a.email, c.email].sort())
+    expect(calls().every((call) => !firstKeys.includes(call.key))).toBe(true)
+    expect(await announcementProgress(event, 'event_cancelled')).toStrictEqual({ total: 2, sent: 2, failed: 0, queued: 0 })
+  })
+
+  it('nobody new to tell: a second start is already_started; one still being sent is in_progress', async () => {
+    const event = await newEvent({ status: 'cancelled' })
+    await registrant(event, 'registered')
+    await startAnnouncement(event, 'event_cancelled')
+    await expect(startAnnouncement(event, 'event_cancelled')).rejects.toThrow(/^in_progress$/)
+    await continueAnnouncement(event, 'event_cancelled', { failedOnly: false })
+    await expect(startAnnouncement(event, 'event_cancelled')).rejects.toThrow(/^already_started$/)
+  })
+
+  it('someone whose first cancellation email failed is told by the second, and "resend to failed only" never sends them the old one too', async () => {
+    const event = await newEvent({ status: 'cancelled' })
+    const a = await registrant(event, 'registered')
+    const b = await registrant(event, 'registered')
+    answerWith(async (ms) => ({
+      ids: ms.map((m) => (m.to === b.email ? '' : `msg-${++sentIds}`)),
+      rejected: ms.flatMap((m, index) => (m.to === b.email ? [{ index, message: 'Mailbox unavailable.' }] : [])),
+    }))
+    await startAnnouncement(event, 'event_cancelled')
+    await continueAnnouncement(event, 'event_cancelled', { failedOnly: false })
+
+    await setStatus(event, 'published')
+    const c = await registrant(event, 'registered')
+    await setStatus(event, 'cancelled')
+    answerWith(null)
+    log = []
+    expect(await startAnnouncement(event, 'event_cancelled')).toStrictEqual({ total: 2 })
+    await continueAnnouncement(event, 'event_cancelled', { failedOnly: false })
+    expect(sentTo().sort()).toStrictEqual([b.email, c.email].sort())
+    log = []
+    expect(await continueAnnouncement(event, 'event_cancelled', { failedOnly: true })).toStrictEqual({ sent: 0, failed: 0, remaining: 0 })
+    expect(calls()).toHaveLength(0)
+    expect(sentTo()).not.toContain(a.email)
+  })
+
+  it('cancellationRecipientCount: how many a cancellation would reach now', async () => {
+    const event = await newEvent({ status: 'cancelled' })
+    await registrants(event, 2)
+    await registrants(event, 1, 'waitlisted')
+    expect(await cancellationRecipientCount(event)).toBe(3)
+    await startAnnouncement(event, 'event_cancelled')
+    expect(await cancellationRecipientCount(event)).toBe(0)
+    await continueAnnouncement(event, 'event_cancelled', { failedOnly: false })
+    expect(await cancellationRecipientCount(event)).toBe(0)
+    await setStatus(event, 'published')
+    await registrants(event, 1)
+    expect(await cancellationRecipientCount(event)).toBe(1)
   })
 })
 

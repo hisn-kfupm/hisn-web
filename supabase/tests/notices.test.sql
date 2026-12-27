@@ -3,7 +3,7 @@
 -- @notices.test, so the checks never count rows other database tests left behind. One transaction: now() is the
 -- same for every statement, so a claim's attempted_at is now() and "minutes ago" is set by hand.
 begin;
-select plan(58);
+select plan(71);
 
 -- Fixtures (as postgres) ----------------------------------------------------------------------------------------
 do $$
@@ -72,7 +72,7 @@ select results_eq(
   $$values ('r1@notices.test', 'ar', 'registered'), ('r2@notices.test', 'en', 'registered'), ('w1@notices.test', 'ar', 'waitlisted')$$,
   'each row carries its registration and the person''s email language');
 select throws_ok($$select public.start_notice(current_setting('t.canc')::bigint, 'event_cancelled')$$,
-  'P0001', 'already_started', 'an event is told it is cancelled once');
+  'P0001', 'in_progress', 'a cancellation cannot start again while one is still queued');
 select results_eq(
   $$select email collate "default" from public.claim_notice_batch(current_setting('t.canc')::bigint, 'event_cancelled', null, 100) order by email$$,
   $$values ('r1@notices.test'), ('r2@notices.test'), ('w1@notices.test')$$,
@@ -166,6 +166,85 @@ select results_eq(
   $$values ('x1@notices.test', 'queued', null), ('x2@notices.test', 'queued', null), ('x3@notices.test', 'skipped', 'the event was cancelled')$$,
   'the rows not held by a call are skipped; the batches being sent are left to finish');
 
+-- a cancelled event published again, and cancelled a second time -----------------------------------------------
+-- t.back: the cancellation is under way when the event is published again. t.again: everyone was told, then the
+-- event was published again, people registered, and it was cancelled a second time.
+do $$
+begin
+  perform set_config('t.back',  tests.create_event(10, 'cancelled')::text, true);
+  perform set_config('t.again', tests.create_event(10, 'cancelled')::text, true);
+  perform set_config('t.n1', tests.create_user('n1@notices.test')::text, true);
+  perform set_config('t.n2', tests.create_user('n2@notices.test')::text, true);
+  perform set_config('t.n3', tests.create_user('n3@notices.test')::text, true);
+  perform set_config('t.n4', tests.create_user('n4@notices.test')::text, true);
+  perform tests.add_registration(current_setting('t.n1')::uuid, current_setting('t.back')::bigint, 'registered');
+  perform tests.add_registration(current_setting('t.n2')::uuid, current_setting('t.back')::bigint, 'registered');
+  perform tests.add_registration(current_setting('t.n3')::uuid, current_setting('t.back')::bigint, 'waitlisted');
+  perform tests.add_registration(current_setting('t.n1')::uuid, current_setting('t.again')::bigint, 'registered');
+  perform tests.add_registration(current_setting('t.n2')::uuid, current_setting('t.again')::bigint, 'registered');
+  perform tests.add_registration(current_setting('t.n3')::uuid, current_setting('t.again')::bigint, 'registered');
+end;
+$$;
+
+select is(public.start_notice(current_setting('t.back')::bigint, 'event_cancelled'), 3, 'the cancellation of t.back is queued');
+select is((select count(*)::int from public.claim_notice_batch(current_setting('t.back')::bigint, 'event_cancelled', null, 1)), 1,
+  'one row is claimed and being sent');
+-- an admin publishes it again with their own session (the admin cannot write email_deliveries themselves)
+select tests.login_as('00000000-0000-4000-8000-0000000000a1'::uuid);
+update public.events set status = 'published' where id = current_setting('t.back')::bigint;
+select tests.logout();
+select results_eq(
+  $$select status collate "default", error collate "default", attempted_at is not null from public.email_deliveries
+     where event_id = current_setting('t.back')::bigint and kind = 'event_cancelled' order by id$$,
+  $$values ('queued', null, true), ('skipped', 'the event was published again', false), ('skipped', 'the event was published again', false)$$,
+  'published again: the cancellation emails not being sent are skipped at once; the batch being sent is left to finish');
+select is((select count(*)::int from public.claim_notice_batch(current_setting('t.back')::bigint, 'event_cancelled', null, 100)), 0,
+  'and nothing more of that cancellation is handed out while the event is published');
+
+-- t.again, first cancellation: n1 and n3 told, n2's email failed
+select is(public.start_notice(current_setting('t.again')::bigint, 'event_cancelled'), 3, 'the first cancellation of t.again is queued');
+update public.email_deliveries d set status = case when p.email = 'n2@notices.test' then 'failed' else 'sent' end,
+       batch_key = 'event_cancelled-event-' || d.event_id || '-run-1-batch-1', created_at = now() - interval '2 days'
+  from public.profiles p
+ where p.email = d.email and d.event_id = current_setting('t.again')::bigint and d.kind = 'event_cancelled';
+select is(public.cancellation_recipient_count(current_setting('t.again')::bigint), 1, 'only n2, whose email failed, is still to be told');
+
+-- n2 is told after all (resent), so nobody is left: a second start is refused
+update public.email_deliveries set status = 'sent'
+ where event_id = current_setting('t.again')::bigint and kind = 'event_cancelled' and email = 'n2@notices.test';
+select is(public.cancellation_recipient_count(current_setting('t.again')::bigint), 0, 'everyone registered has been told');
+select throws_ok($$select public.start_notice(current_setting('t.again')::bigint, 'event_cancelled')$$,
+  'P0001', 'already_started', 'with nobody new to tell, a second cancellation is already_started');
+
+-- published again: n4 registers; n1 leaves and registers again (the same row, a new confirmation); n2 fails again
+-- later. Then it is cancelled a second time.
+update public.events set status = 'published' where id = current_setting('t.again')::bigint;
+do $$ begin perform tests.add_registration(current_setting('t.n4')::uuid, current_setting('t.again')::bigint, 'registered'); end $$;
+insert into public.email_deliveries (event_id, registration_id, kind, email, status, created_at)
+select r.event_id, r.id, 'confirmation', 'n1@notices.test', 'sent', now() - interval '1 day'
+  from public.registrations r where r.event_id = current_setting('t.again')::bigint and r.user_id = current_setting('t.n1')::uuid;
+update public.events set status = 'cancelled' where id = current_setting('t.again')::bigint;
+select is(public.cancellation_recipient_count(current_setting('t.again')::bigint), 2,
+  'cancelled again: n4 (registered since) and n1 (registered again since) are still to be told; n2 and n3 were told');
+select is(public.start_notice(current_setting('t.again')::bigint, 'event_cancelled'), 2, 'a second cancellation can be sent');
+select results_eq(
+  $$select email collate "default" from public.email_deliveries
+     where event_id = current_setting('t.again')::bigint and kind = 'event_cancelled' and status = 'queued' order by email$$,
+  $$values ('n1@notices.test'), ('n4@notices.test')$$,
+  'to everyone registered since the first, and only them');
+
+-- an earlier failure is superseded by the next cancellation, which reaches that person instead
+update public.email_deliveries set status = 'failed'
+ where event_id = current_setting('t.again')::bigint and kind = 'event_cancelled' and status = 'queued';
+update public.email_deliveries set status = 'sent'
+ where event_id = current_setting('t.again')::bigint and kind = 'event_cancelled' and email = 'n4@notices.test';
+select is(public.start_notice(current_setting('t.again')::bigint, 'event_cancelled'), 1, 'a third start reaches n1, whose email failed');
+select results_eq(
+  $$select status collate "default", error collate "default" from public.email_deliveries
+     where event_id = current_setting('t.again')::bigint and kind = 'event_cancelled' and email = 'n1@notices.test' order by id$$,
+  $$values ('sent', null), ('skipped', 'superseded by a later cancellation notice'), ('queued', null)$$,
+  'and the failed email it replaces is skipped, so "resend to failed only" never sends it a second time');
+
 -- finish_notice_batch and requeue_failed_notice -----------------------------------------------------------------
 select lives_ok(
   format($$select public.finish_notice_batch('announcement-event-%s-run-1-batch-1', now(), '[{"id": %s, "status": "sent", "provider_message_id": "m-1"}, {"id": %s, "status": "failed", "error": "down"}]')$$,
@@ -243,12 +322,16 @@ select results_eq(
       from pg_proc p
       join pg_language l on l.oid = p.prolang
      where p.pronamespace = 'public'::regnamespace
-       and p.proname in ('start_notice', 'claim_notice_batch', 'requeue_failed_notice', 'finish_notice_batch')
+       and p.proname in ('start_notice', 'claim_notice_batch', 'requeue_failed_notice', 'finish_notice_batch',
+                         'cancellation_recipient_count', 'cancellation_recipients', 'skip_cancellation_on_republish')
      order by 1$$,
   $$values
+    ('cancellation_recipient_count', 'p_event_id bigint', 'integer', 'plpgsql', true, array['search_path=public'], false, false, true),
+    ('cancellation_recipients', 'p_event_id bigint', 'TABLE(registration_id bigint, email text, locale text)', 'sql', true, array['search_path=public'], false, false, true),
     ('claim_notice_batch', 'p_event_id bigint, p_kind text, p_run integer, p_size integer', 'TABLE(id bigint, event_id bigint, registration_id bigint, kind text, email text, locale text, status text, batch_key text, created_at timestamp with time zone, attempted_at timestamp with time zone, retaken boolean)', 'plpgsql', true, array['search_path=public'], false, false, true),
     ('finish_notice_batch', 'p_key text, p_claimed_at timestamp with time zone, p_results jsonb', 'void', 'plpgsql', true, array['search_path=public'], false, false, true),
     ('requeue_failed_notice', 'p_event_id bigint, p_kind text, p_size integer', 'integer', 'plpgsql', true, array['search_path=public'], false, false, true),
+    ('skip_cancellation_on_republish', '', 'trigger', 'plpgsql', true, array['search_path=public'], false, false, false),
     ('start_notice', 'p_event_id bigint, p_kind text, p_recipients jsonb', 'integer', 'plpgsql', true, array['search_path=public'], false, false, true)$$,
   'each function has its arguments and result, is security definer with search_path public, and only the service key may call it');
 
