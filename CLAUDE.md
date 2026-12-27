@@ -34,8 +34,11 @@ Write the task's listed tests → run them and see them fail → implement → r
   fallback Arabic event text inside English text.
 - **HR-1:** developers can never read talent data. Nothing but `app/talent/actions.ts` imports `lib/db/talent`
   (lint rule + test). Talent inserts request no returned row (no `.select()`). Never add a read policy. Never log talent data.
-  The same holds for CV files (bucket `talent-cvs`, PDF only, 5 MB): the site may upload, never read, list or delete.
+  The one read is `own_talent_entry`: the signed-in person's own latest answers, by the id in the verified session (spec §8.6).
+  CV files (bucket `talent-cvs`, PDF only, 5 MB): the site may upload, never read, list or delete.
+- **HR-3:** companies get only the cleaned files of the people the owner nominates, never the database or a raw export.
 - **HR-2:** the talent form never asks for email, Arabic name, major, academic level or gender; the server copies them from the profile.
+  It does ask for the English name and the exact name of the major.
 - **HR-4:** no code path writes `profiles.is_admin`.
 - **HR-9:** the talent form opens only for people marked as attended (`has_attended()`), checked on the server. No email-domain check.
 - **Attendance** (spec §7.12): door QR, online QR + 8-digit code, manual mark. `check_in_online` is `service_role` only. A wrong code changes nothing.
