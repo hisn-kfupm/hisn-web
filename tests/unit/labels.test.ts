@@ -4,9 +4,10 @@ import { academicLevels, departments, label, labelEn, majors } from '@/lib/data/
 import { t, type StringKey } from '@/lib/i18n/t'
 
 /*
-  The final departments and majors, exactly as Abdullah sent them on 22 Nov 2026. The database
-  checks these codes (A-3's check constraints copy them), so the data files must equal these lists;
-  change both together, and only by appending after launch.
+  The final departments, exactly as Abdullah sent them on 22 Nov 2026, and the final majors and
+  degrees: the talent form's lists (A-31, spec revision 2.5). The database checks these codes
+  (the check constraints copy them), so the data files must equal these lists; change both
+  together, and only by appending after launch.
 */
 const FINAL_DEPARTMENTS = [
   { code: 'SECTOR_AWARENESS', slug: 'sector-awareness', icon: 'Compass' },
@@ -27,41 +28,49 @@ const FINAL_DEPARTMENT_TITLES: Record<string, string> = {
 }
 
 const FINAL_MAJORS = [
-  { code: 'EE', ar: 'الهندسة الكهربائية', en: 'Electrical Engineering' },
+  { code: 'EE', ar: 'الهندسة الكهربائية والإلكترونية', en: 'Electrical and Electronics Engineering' },
+  { code: 'TELE', ar: 'هندسة الاتصالات', en: 'Telecommunications Engineering' },
   { code: 'ME', ar: 'الهندسة الميكانيكية', en: 'Mechanical Engineering' },
   { code: 'AE', ar: 'هندسة الطيران والفضاء', en: 'Aerospace Engineering' },
   { code: 'CE', ar: 'هندسة الحاسب', en: 'Computer Engineering' },
-  { code: 'IE', ar: 'الهندسة الصناعية', en: 'Industrial Engineering' },
   { code: 'CIE', ar: 'هندسة التحكم والأجهزة', en: 'Control and Instrumentation Engineering' },
-  { code: 'MATE', ar: 'هندسة المواد', en: 'Materials Engineering' },
+  { code: 'IE', ar: 'الهندسة الصناعية وهندسة النظم', en: 'Industrial and Systems Engineering' },
   { code: 'CHE', ar: 'الهندسة الكيميائية', en: 'Chemical Engineering' },
-  { code: 'MARE', ar: 'الهندسة البحرية', en: 'Marine Engineering' },
+  { code: 'MATE', ar: 'هندسة المواد', en: 'Materials Engineering' },
   { code: 'CIVE', ar: 'الهندسة المدنية', en: 'Civil Engineering' },
-  { code: 'PHYS', ar: 'الفيزياء', en: 'Physics' },
-  { code: 'CHEM', ar: 'الكيمياء', en: 'Chemistry' },
-  { code: 'MATH', ar: 'الرياضيات', en: 'Mathematics' },
-  { code: 'STAT', ar: 'الإحصاء', en: 'Statistics' },
+  { code: 'ARCH', ar: 'العمارة والتصميم الداخلي', en: 'Architecture and Interior Design' },
+  { code: 'ENG_OTHER', ar: 'هندسة أخرى', en: 'Other Engineering' },
   { code: 'CS', ar: 'علوم الحاسب', en: 'Computer Science' },
   { code: 'SWE', ar: 'هندسة البرمجيات', en: 'Software Engineering' },
   { code: 'SEC', ar: 'الأمن السيبراني', en: 'Cybersecurity' },
   { code: 'AIDS', ar: 'الذكاء الاصطناعي وعلوم البيانات', en: 'Artificial Intelligence and Data Science' },
-  { code: 'IS', ar: 'نظم المعلومات', en: 'Information Systems' },
+  { code: 'IS', ar: 'نظم وتقنية المعلومات', en: 'Information Systems and Technology' },
+  { code: 'GIS', ar: 'الجغرافيا ونظم المعلومات الجغرافية', en: 'Geography and Geographic Information Systems' },
+  { code: 'SCI', ar: 'العلوم (فيزياء، كيمياء، رياضيات، إحصاء)', en: 'Sciences (Physics, Chemistry, Mathematics, Statistics)' },
   { code: 'BA', ar: 'إدارة الأعمال', en: 'Business Administration' },
-  { code: 'SCM', ar: 'سلاسل الإمداد', en: 'Supply Chain Management' },
-  { code: 'FIN', ar: 'المالية', en: 'Finance' },
-  { code: 'ACC', ar: 'المحاسبة', en: 'Accounting' },
-  { code: 'ECON', ar: 'الاقتصاد', en: 'Economics' },
+  { code: 'PM', ar: 'إدارة المشاريع', en: 'Project Management' },
+  { code: 'SCM', ar: 'سلاسل الإمداد واللوجستيات', en: 'Supply Chain and Logistics' },
+  { code: 'FIN', ar: 'المالية والمحاسبة', en: 'Finance and Accounting' },
   { code: 'HR', ar: 'الموارد البشرية', en: 'Human Resources' },
+  { code: 'MKT', ar: 'التسويق والإعلام', en: 'Marketing and Media' },
   { code: 'LAW', ar: 'القانون', en: 'Law' },
-  { code: 'IRPS', ar: 'العلاقات الدولية والعلوم السياسية', en: 'International Relations and Political Science' },
-  { code: 'TRANS', ar: 'الترجمة', en: 'Translation' },
+  { code: 'TRANS', ar: 'اللغات والترجمة', en: 'Languages and Translation' },
+  { code: 'MIL', ar: 'العلوم العسكرية والأمنية', en: 'Military and Security Sciences' },
   { code: 'OTHER', ar: 'أخرى', en: 'Other' },
 ]
 
-describe('the final departments and majors', () => {
+const FINAL_LEVELS = [
+  { code: 'DIPLOMA', ar: 'دبلوم', en: 'Diploma' },
+  { code: 'BACHELOR', ar: 'بكالوريوس', en: "Bachelor's" },
+  { code: 'MASTER', ar: 'ماجستير', en: "Master's" },
+  { code: 'PHD', ar: 'دكتوراه', en: 'Doctorate' },
+]
+
+describe('the final departments, majors and degrees', () => {
   it('are the data files, exactly and in order', () => {
     expect(departments).toEqual(FINAL_DEPARTMENTS)
     expect(majors).toEqual(FINAL_MAJORS)
+    expect(academicLevels).toEqual(FINAL_LEVELS)
   })
   it('give each department its final Arabic title in ar.json, without the draft marker', () => {
     for (const d of departments) expect(t('ar', `dept.${d.code}.title` as StringKey)).toBe(FINAL_DEPARTMENT_TITLES[d.code])
@@ -93,7 +102,7 @@ describe('labels', () => {
   it('has unique uppercase major codes and Arabic names', () => {
     expect(new Set(majors.map((m) => m.code)).size).toBe(majors.length)
     for (const m of majors) {
-      expect(m.code).toMatch(/^[A-Z]+$/)
+      expect(m.code).toMatch(/^[A-Z]+(_[A-Z]+)*$/)
       expect(m.ar.trim()).not.toBe('')
     }
   })
