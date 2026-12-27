@@ -4,12 +4,8 @@ import { cleanUp, fillProfile, newEmail, signIn } from './helpers/people'
 
 /*
   Run 2 of the e2e job (dev-2 D2-16): TALENT_FORM_OPEN=true with the final consent fixtures copied in (A-7). On /ar,
-  a new person with a non-university address (so there is no email-domain gate) signs in, completes the profile,
-  fills every field in talentFields, ticks consent and submits → the success screen shows the English name typed →
-  /ar/account shows t('ar', 'talent.status.submitted', …).
-
-  The first part runs now. The form part is fixme until the form exists: it is dev-1's D1-17, on A-11 (talentFields,
-  the consent files and TALENT_FORM_OPEN). Whoever merges D1-17 replaces the fixme with the rest of the journey.
+  a new person with a non-university address (so there is no email-domain gate) signs in, completes the profile, and
+  /ar/talent answers 200. Filling and submitting the form is A-29's journey.
 */
 
 test.afterAll(cleanUp)
@@ -25,6 +21,4 @@ test.describe('the talent form is open', { tag: '@talent-open' }, () => {
     const talent = await page.goto('/ar/talent')
     expect(talent?.status()).toBe(200)
   })
-
-  test.fixme('fills every talent field, consents and submits; the account page shows it submitted', async () => {})
 })
