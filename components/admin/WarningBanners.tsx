@@ -1,7 +1,7 @@
 import type { ReactNode } from 'react'
 import { BellOff, Users, type LucideIcon } from 'lucide-react'
 import type { ChangedField } from '@/app/admin/actions'
-import { Button } from '@/components/ui/Buttons'
+import { buttonClass } from '@/components/ui/button'
 import { Icon } from '@/components/ui/Icon'
 import { fmtNum } from '@/lib/i18n/number'
 import { t } from '@/lib/i18n/t'
@@ -30,8 +30,8 @@ function Banner({ icon, action, children }: { icon: LucideIcon; action?: ReactNo
 /**
  * The edit page's two warnings after a save (dev-1 D1-15; spec §7.11): more people registered than
  * the new capacity (nobody is removed), and a change of time, place, format or meeting link that
- * people registered haven't been told about. STAND-IN until D2-15: its notify button sits in the
- * second banner, disabled; Abdullah's preview, confirm and send replace it.
+ * people registered haven't been told about. Its notify link goes to the edit page's notices (D2-15),
+ * where the change notice is previewed, confirmed and sent.
  */
 export function WarningBanners({ capacityWarning, changed, registered }: Props) {
   if (!capacityWarning && !changed?.length) return null
@@ -46,9 +46,9 @@ export function WarningBanners({ capacityWarning, changed, registered }: Props) 
         <Banner
           icon={BellOff}
           action={
-            <Button size="sm" variant="secondary" disabled>
-              {t('ar', 'admin.notifySoon')}
-            </Button>
+            <a href="#admin-notices" className={buttonClass({ size: 'sm', variant: 'secondary' })}>
+              {t('ar', 'admin.notify')}
+            </a>
           }
         >
           {t('ar', 'admin.notNotified', { n: fmtNum(registered, 'ar') })}

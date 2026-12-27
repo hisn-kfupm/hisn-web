@@ -4,6 +4,7 @@ import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowRight } from 'lucide-react'
 import { EventForm } from '@/components/admin/EventForm'
+import { NoticesSection } from '@/components/admin/NoticesSection'
 import { StatusControls } from '@/components/admin/StatusControls'
 import { Icon } from '@/components/ui/Icon'
 import { eventForEdit } from '@/lib/admin/event-input'
@@ -17,6 +18,12 @@ import { t } from '@/lib/i18n/t'
 */
 export const instant = false
 
+/*
+  The notices' server actions (D2-15) run on this page: one call sends for up to about 30 seconds (D2-14), so the
+  page allows 60 (the most on Vercel's Hobby plan), and a call is never cut off mid-batch.
+*/
+export const maxDuration = 60
+
 type Props = { params: Promise<{ id: string }>; searchParams: Promise<{ saved?: string | string[] }> }
 
 /** an event id as the list links to it; anything else is no event */
@@ -29,8 +36,8 @@ export async function generateMetadata({ params }: Props): Promise<Metadata> {
 
 /*
   /admin/events/new and /admin/events/{id} (dev-1 D1-14; spec §7.11): the create and edit form,
-  Arabic only. The edit page has the status controls above the form (D1-15); the form shows the
-  warnings a save reports.
+  Arabic only. The edit page has the status controls above the form (D1-15), then the announcement and the
+  notices (D2-15); the form shows the warnings a save reports.
 */
 export default async function AdminEventPage({ params, searchParams }: Props) {
   await requireAdmin()
@@ -46,7 +53,12 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
       initial={event.input}
       justSaved={saved === '1'}
       registered={event.registered}
-      controls={<StatusControls id={number} status={event.status} />}
+      controls={
+        <>
+          <StatusControls id={number} status={event.status} />
+          <NoticesSection id={number} status={event.status} registered={event.registered} />
+        </>
+      }
     />
   )
 }
