@@ -8,7 +8,7 @@ export type ServerEnv = {
   TOKEN_SECRET: string;                       // min 32 chars
   EMAIL_TRANSPORT: 'resend' | 'smtp'; RESEND_API_KEY?: string; SMTP_HOST?: string; SMTP_PORT?: number;
   SITE_URL: string; CRON_SECRET: string; EMAIL_ALLOWLIST?: string; NEXT_PUBLIC_SENTRY_DSN?: string;
-  RESEND_WEBHOOK_SECRET?: string              // required by A-18's route; absent locally until then
+  RESEND_WEBHOOK_SECRET?: string              // required by app/api/webhooks/resend (500 without it); absent locally
 }
 
 // A blank line in .env (`NAME=`) means "not set".
