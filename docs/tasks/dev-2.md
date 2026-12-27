@@ -2,6 +2,8 @@
 
 **Feature-complete:** Wed 25 Nov 2026 · **Launch:** Mon 30 Nov 2026 · **Deadline:** Tue 1 Dec 2026
 **Your dates:** Thu 12 Nov – Mon 30 Nov
+> **27 Dec 2026 (spec revision 2.4):** no open tasks here. Every remaining task is Abdulaziz's, in `docs/tasks/abdulaziz.md`, including finishing D2-16 (PR #54).
+
 **References:** Spec `docs/superpowers/specs/2026-11-10-hisn-phase2-design.md` (§ numbers below). Plan `docs/superpowers/plans/2026-11-12-hisn-phase2.md` (T numbers below).
 
 ## Summary
@@ -936,6 +938,8 @@ export async function notifyChangeAction(eventId: number): Promise<{ total: numb
 
 ## D2-16 · End-to-end tests (plan T22)
 
+> **Changed 27 Dec 2026; now Abdulaziz's.** PR #54 merges without its skipped (`fixme`) talent test: A-29's full journey replaces it. To finish: remove the `fixme` and the comment about it, resolve the conflict with `main` in `tests/unit/shell.test.tsx`, get both `e2e` runs green, merge.
+
 **Date:** Sat 28 Nov.
 
 **Build:** Three Playwright journeys from spec §15, plus one English journey and a language-switcher check, that run against a production build and local Supabase, reading sign-in codes and emails from the local mail catcher.
@@ -959,7 +963,7 @@ export async function waitForEmail(email: string, subjectIncludes: string, timeo
 - `journey.spec.ts`: visit `/ar/events/<SEED.events.open>` → click register → redirected to `/ar/sign-in?returnTo=…` → enter email → read code with `latestCodeFor` → enter code → back on the event page → click register → profile overlay → fill name, choose major `OTHER` + text, level, gender (checkbox left unticked) → save → **without a second click**, the button shows registered → `waitForEmail(email, <confirmation subject>)` → take the cancel link from its html → `page.goto(link)` → the registration is still active (the event page still shows registered in a second tab) → click confirm → result shows cancelled → the event page shows the register button again.
 - `waitlist.spec.ts`: user A registers for an event created with capacity 1; user B opens it (`/ar/events/<id>`) → sees «اكتملت المقاعد» and join waitlist → joins → sees position 1; A cancels from `/ar/account` → B receives the "you have a seat" email (`waitForEmail`) → B's event page shows registered.
 - `talent-closed.spec.ts`, tag `@talent-closed`, **run 1** (form closed: `TALENT_FORM_OPEN=false`, placeholder consent): `/ar/talent` and `/en/talent`, signed out and signed in, all show `t(locale, 'talent.opensSoon')` and no `<form>`.
-- `talent-open.spec.ts`, tag `@talent-open`, **run 2** (form open: `TALENT_FORM_OPEN=true` with the fixture consent files; see A-7): on `/ar`, sign in a new user with a **non-university** address (`e2e-<timestamp>@gmail.test`), complete the profile, fill every field in `talentFields`, tick consent, submit → success screen contains the English name typed → `/ar/account` shows `t('ar', 'talent.status.submitted', …)`. This also proves there is no email-domain gate.
+- `talent-open.spec.ts`, tag `@talent-open`, **run 2** (form open: `TALENT_FORM_OPEN=true` with the fixture consent files; see A-7): a new user with a **non-university** address (`…@gmail.test`) signs in, completes the profile, and `/ar/talent` answers 200. Filling and submitting the form is in A-29.
 - `english.spec.ts` (runs in run 1):
   - **English journey:** visit `/en/events/<SEED.events.open>` → `<html lang="en" dir="ltr">` → click register → redirected to `/en/sign-in?returnTo=/en/events/…` → enter a new email → the code email is the English version (subject from A-19: contains `your Hisn sign-in code`) → read the code with `latestCodeFor` → enter it → back on `/en/events/<id>` → click register → the profile overlay is in English → fill it (checkbox left unticked) → save → **without a second click**, the button shows registered → `waitForEmail(email, <English confirmation subject>)` → its html has `dir="ltr"` and its cancel link contains `/en/registrations/cancel?t=` → `/en/account` shows the email language as English.
   - **Switcher:** on `/ar/events?m=2026-12`, click the language switcher → URL is `/en/events?m=2026-12` and `<html lang="en" dir="ltr">`; click it again → back on `/ar/events?m=2026-12` with `lang="ar" dir="rtl"`.
