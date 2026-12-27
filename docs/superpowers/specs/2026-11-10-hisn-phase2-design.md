@@ -2,10 +2,23 @@
 
 | | |
 |---|---|
-| Revision | 2.3 (2026-11-22). Revision 2: 2026-11-12. Revision 1: 2026-11-10 |
+| Revision | 2.4 (2026-12-27). Revision 2.3: 2026-11-22. Revision 2: 2026-11-12. Revision 1: 2026-11-10 |
 | Owner | Abdulaziz Alessa, head of the technical committee (accountable for delivery) |
-| Status | Revision 2 applies the founder's decisions of 2026-11-12. Revision 2.3 closes D-1 (English at launch). Open decisions are listed in §20 |
+| Status | Revision 2 applies the founder's decisions of 2026-11-12. Revision 2.3 closes D-1 (English at launch). Revision 2.4 sets the final قاعدة المواهب decisions. Open decisions are listed in §20 |
 | Plan | `docs/superpowers/plans/2026-11-12-hisn-phase2.md` |
+
+### Changes in revision 2.4 (2026-12-27)
+
+Decided by the owner (Abdulaziz Alessa). Where an older revision note below disagrees, this one wins.
+
+1. The talent form opens only for people **marked as attended** at an event (HR-9, §7.12). Still no email-domain check.
+2. Attendance is recorded three ways: the admin scans the attendee's QR at the door; an online event shows a QR and a short code that change every minute; the admin marks someone by hand as a backup (§7.12).
+3. One "your talent form is open" email per person, after their first attended event ends (§10.7).
+4. The talent questions, options and sections are those of the Google Form (pages 2–11, with a student branch and a graduate/employee branch). Name, gender, major and degree come from the profile (HR-2), and the email from the account.
+5. "Which programs did you attend" and "event name" are not asked: attended events are recorded automatically. "Can we contact you" is not asked: it is the announcements subscription (§7.7).
+6. The CV is an uploaded file: PDF only, 5 MB at most, in private storage that only the owner can read (§8.9). It replaces the CV link.
+7. **Launch waits until every talent task is done.** The form stays behind `TALENT_FORM_OPEN` until the final step, A-30 (§4, §17). Launching with the form closed is no longer an option.
+8. The owner does every remaining task.
 
 ### Changes in revision 2.3 (2026-11-22)
 
@@ -49,7 +62,7 @@
 
 Hisn is a KFUPM initiative, under the Deanship of Students, that builds awareness of defense industries and connects people to them. Phase 1 is a one-page Arabic teaser at hisn-sa.org (plain HTML/CSS/JS on Vercel, one Supabase `signups` table).
 
-Phase 2 is the **final phase**. It turns the teaser into the initiative's full site: visitors discover the six defense-sector departments, register for workshops, watch recordings, and opt into قاعدة المواهب, a talent database the owner exports to partner companies.
+Phase 2 is the **final phase**. It turns the teaser into the initiative's full site: visitors discover the six defense-sector departments, register for workshops, watch recordings, and, once they have attended an event, opt into قاعدة المواهب, a talent database the owner exports to partner companies.
 
 Phase 2 serves students and graduates of any university, people from other organizations, and people with no affiliation.
 
@@ -66,12 +79,13 @@ Phase 2 serves students and graduates of any university, people from other organ
 7. "Event cancelled" and "event changed" notices to registrants and waitlisted people
 8. Library of recorded workshops (YouTube embeds, played in place)
 9. Sign-in with email code; profile with Arabic name, major, academic level, gender, announcements checkbox, email language
-10. قاعدة المواهب: opt-in form, resubmit, withdraw (fields provisional, §7.7)
+10. قاعدة المواهب: opt-in form for people who attended an event, with a CV upload; resubmit, withdraw (§7.7)
 11. Admin page (owner only), including per-event and all-accounts CSV exports
 12. Newsletter signup, unsubscribe, privacy page, 404 and error pages
 13. Owner-run scripts: `scripts/export-talent`, `scripts/purge-talent`
 14. Migration from the teaser: data, domain switch, rollback
 15. **Arabic and English interface** at launch: every public page, sign-in, profile, account, قاعدة المواهب, token pages, privacy, 404 and error pages, and every email (§8.7). Admin is Arabic only (D-1, revision 2.3)
+16. **Attendance:** door QR, online QR with a short code, and a manual mark (§7.12); the "your talent form is open" email (§10.7)
 
 ### Deferred (agreed, not refused)
 
@@ -84,7 +98,7 @@ Phase 2 serves students and graduates of any university, people from other organ
 
 - Company logins or any company-facing interface (confirmed not needed)
 - Reminder emails (the `.ics` attachment covers reminders)
-- File uploads (CV is a link; event image is a URL)
+- File uploads other than the talent CV (event image is a URL)
 - Changing a profile's email address
 - Self-service account deletion (handled on request by the owner, §9.5)
 - Per-department or targeted mailing lists
@@ -95,7 +109,7 @@ Phase 2 serves students and graduates of any university, people from other organ
 
 | ID | Requirement |
 |---|---|
-| HR-1 | The two developers must never be able to read قاعدة المواهب: not through the site, the dashboard, environment variables, logs, monitoring or CI. |
+| HR-1 | The two developers must never be able to read قاعدة المواهب: not through the site, the dashboard, environment variables, logs, monitoring or CI. This includes the uploaded CVs. |
 | HR-2 | قاعدة المواهب never asks for anything collected at sign-up (email, Arabic name, major, academic level, gender). These are copied from the profile on the server. |
 | HR-3 | The owner exports قاعدة المواهب and sends it to companies personally. Companies never log in. |
 | HR-4 | `is_admin` is set only by the owner, in SQL, on the production database, which only the owner can reach. No page, server action, API path or script sets it. |
@@ -103,8 +117,11 @@ Phase 2 serves students and graduates of any university, people from other organ
 | HR-6 | Nothing reaches production without the owner's review of a merge to `main`. |
 | HR-7 | All interface text lives in `ar.json` and `en.json`, with identical keys. All CSS uses logical properties. Enforced in CI from day 1. |
 | HR-8 | The talent form never opens without the final consent text in place (P-1). |
+| HR-9 | The talent form opens only for a person marked as attended at an event. The server checks it on every upload and submission, not only on the page. |
 
 ## 4. Schedule
+
+> **Revision 2.4:** the dates below have passed and are kept for reference. Launch waits until every talent task is done; the build order is in `docs/tasks/abdulaziz.md`, "Talent and attendance: build order". The owner sets the launch date. The fallback "launch with the talent form closed" no longer applies.
 
 | Date | Milestone |
 |---|---|
@@ -162,13 +179,13 @@ The build plan is identical under every branch. Only the switch date and the tal
 |---|---|---|
 | Prod Supabase public (anon) key, Sentry DSN | Browser | Everyone (public by design) |
 | Prod Supabase service key | Vercel production env | Owner |
-| Talent write key (`hisn-talent` anon key, insert-only) | Vercel production env | Owner |
+| Talent write key (`hisn-talent` anon key: inserts rows and uploads CVs, reads nothing) | Vercel production env | Owner |
 | Token signing secret, Resend API key, `SITE_URL`, `CRON_SECRET`, `RESEND_WEBHOOK_SECRET` (prod) | Vercel production env | Owner |
 | `TALENT_FORM_OPEN` (prod) | Vercel production env | Owner |
 | Dev Supabase keys, dev token secret, preview Resend key, `EMAIL_ALLOWLIST` | Vercel preview env | All 3 |
 | Prod migration credentials, Vercel deploy token | GitHub `production` environment | Owner (runs from `main` only) |
 | `hisn-dev` migration credentials | GitHub repository secret | Workflows (fake data only) |
-| Talent read credentials, prod connection string for scripts | Owner's machine only, git-ignored local env file | Owner |
+| Talent read credentials (connection string, and the `hisn-talent` service key for CV files), prod connection string for scripts | Owner's machine only, git-ignored local env file | Owner |
 
 Talent migration credentials never go into GitHub. The owner applies `hisn-talent` migrations by hand.
 
@@ -184,6 +201,8 @@ Every public path below exists in both languages, under `/ar` and `/en` (`[local
 /[locale]/departments/[slug]       One page per department (×6), Latin slugs (e.g. /ar/departments/cybersecurity)
 /[locale]/events                   Calendar (?m=YYYY-MM)
 /[locale]/events/[id]              Event details + register / waitlist (numeric id)
+/[locale]/events/[id]/attend      Confirm attendance at an online event (after the QR, or by typing the code)
+/[locale]/attend/screen            Private link: the changing QR and code of one online event
 /[locale]/library                  Recorded workshops
 /[locale]/talent                   What قاعدة المواهب is → form
 /[locale]/account                  Profile, registrations, waitlist, talent status
@@ -191,7 +210,7 @@ Every public path below exists in both languages, under `/ar` and `/en` (`[local
 /[locale]/unsubscribe              Signed link → confirm button
 /[locale]/registrations/cancel     Signed link → confirm button (registration or waitlist place)
 /[locale]/privacy                  Privacy notice
-/admin                             Owner only; Arabic only, no locale prefix
+/admin                             Owner only; Arabic only, no locale prefix (incl. registrations list and door check-in per event)
 /404, error page                   In the page's language, with full navigation
 ```
 
@@ -304,32 +323,23 @@ Seat counts and waitlist position are fetched per request.
 
 ### 7.7 قاعدة المواهب (`/talent`)
 
-- **Open to everyone** with a complete profile. No email-domain check anywhere.
-- Public explanation: what it is, what is collected, who receives it, retention, how to withdraw, link to `/privacy`.
+- **Open to anyone who attended an event** (HR-9), with a complete profile. No email-domain check anywhere.
+- Public explanation: what it is, who can join, what is collected, who receives it, retention, how to withdraw, link to `/privacy`.
 - `TALENT_FORM_OPEN=false` → explanation + «يفتح قريبًا». HR-8: never `true` without final consent text.
-- Not signed in → sign-in button. Signed in → the form, with the profile fields (name, email, major, level, gender) shown read-only above it and an "edit in account" link.
-- **Form fields are defined in one module, `lib/talent/fields.ts`**, which drives the form, the server validation and the export columns. Provisional set until the committee delivers:
-
-  | Key | Label | Rule |
-  |---|---|---|
-  | `full_name_en` | «اسمك بالإنجليزية كما يظهر في وثائقك الرسمية» | required, 2–100 chars |
-  | `graduation_year` | سنة التخرج (المتوقعة) | required, 1980–2035 |
-  | `project_title` | عنوان مشروع | required, 3–120 chars |
-  | `project_description` | وصف المشروع | required, 20–1,500 chars |
-  | `skills` | المهارات | required, 1–20 items, each 1–40 chars |
-  | `cv_url` | رابط السيرة الذاتية أو الأعمال | required, `https://` |
-  | `github_url` | GitHub | optional, GitHub URL |
-
-  Labels are string keys (`labelKey`) present in both `ar.json` and `en.json`; the table shows the Arabic.
-
+- Not signed in → sign-in button. Signed in but not marked as attended → a message that the form opens after they attend an event, with a link to the events. Signed in and attended → the form.
+- Profile fields (name, email, major, level, gender) are shown read-only above the form with an "edit in account" link. The announcements subscription is shown there too, read-only: it is the answer to "can we contact you".
+- **Questions:** those of the Google Form, pages 2–11: same wording, options, order and sections. One question picks the branch, student or graduate/employee; only the chosen branch's sections are shown, checked and saved. Not asked: email, name, gender, major and degree (HR-2), programs attended, event name, contact permission.
+- **Sections and fields are defined in one module, `lib/talent/fields.ts`**, which drives the form, the server validation and the export columns. The exact list goes into task A-11 when the owner supplies the form's content. Labels and options are string keys in both `ar.json` and `en.json`: the Arabic is the form's wording, the English a translation the owner approves. Option codes are append-only after launch.
+- **CV:** one PDF, 5 MB at most (§8.9).
+- **Attended events** are never asked or typed; the export reads them from the attendance marks in `hisn-prod`, so events attended after submitting are included.
 - **Consent:** a required checkbox with the founder's text, stored as versioned files in both languages: `content/talent-consent/v1.ar.md` (**binding**) and `content/talent-consent/v1.en.md` (a translation drafted by the owner and approved by the founder, which must state that the Arabic text prevails). `/ar/talent` shows the Arabic text; `/en/talent` shows the English translation followed by the binding Arabic text (`lang="ar" dir="rtl"`). The submission records `consent_version` (`v1` for both) and `consent_locale` (the page's language). The consent is final only when **both** files are (HR-8).
 - **Success screen:** shows the submitted answers once from browser form state, with copy and print. Nothing read back.
-- **Returning person** (from `talent_submission_log`): "submitted on [date]" + resubmit (empty form) + withdraw (confirm dialog).
+- **Returning person** (from `talent_submission_log`): "submitted on [date]" + resubmit (empty form, CV uploaded again) + withdraw (confirm dialog). Withdrawing never needs an attendance mark or an open form.
 
 ### 7.8 Account (`/account`)
 
 - Profile: Arabic name, major (+ free text), academic level, gender, announcements checkbox, email language (العربية / English, saved to `profiles.locale`) (all editable). Email shown, not editable.
-- Upcoming and past registrations; waitlist places with position; cancel / leave.
+- Upcoming and past registrations; waitlist places with position; cancel / leave. An in-person registration shows its check-in QR; an online event under way links to its attendance page (§7.12).
 - Talent status from `talent_submission_log`.
 
 ### 7.9 Token pages
@@ -340,9 +350,9 @@ Seat counts and waitlist position are fetched per request.
 
 In Arabic and English. The Arabic text is binding: the English page is a translation and says at the top that the Arabic text prevails. States what the system does:
 
-- Collected: profile (email, Arabic name, major, academic level, gender, announcements choice, email language), registrations and waitlist places, newsletter emails, قاعدة المواهب answers with consent time, version and language.
+- Collected: profile (email, Arabic name, major, academic level, gender, announcements choice, email language), registrations and waitlist places, newsletter emails, قاعدة المواهب answers and CV with consent time, version and language, and which events the person attended.
 - **Use for reporting:** counts by academic level, major and gender are reported to the Deanship and partner organizations as **aggregate figures only**; individual records are not shared.
-- قاعدة المواهب: sent by Hisn to partner companies; data already sent cannot be recalled. Withdrawal removes the person from future exports; the original submission is kept as a record.
+- قاعدة المواهب (answers, CV and attended events): sent by Hisn to partner companies; data already sent cannot be recalled. Withdrawal removes the person from future exports; the original submission is kept as a record.
 - Retention: talent entries are kept as a record and deleted periodically. While `TALENT_RETENTION_MONTHS` is unset, the page says the schedule is set by Hisn; once set, it states the period.
 - Deletion requests at any time: `hisn@kfupm.edu.sa`.
 
@@ -359,12 +369,30 @@ In Arabic and English. The Arabic text is binding: the English page is a transla
 - **Capacity:** lowering below registrations is allowed with a warning ("30 registered, exceeds new capacity of 20"); nobody is removed; no new registrations; waitlist kept. Raising promotes waitlisted people up to the new capacity.
 - **Delete:** only with no registrations or waitlist; otherwise cancel.
 - **Registrations:** list and CSV (name, email, major, academic level, gender, status, registered at, waitlist position).
+- **Registrations list:** on screen per event, with the attendance mark, "mark attended" and undo (§7.12).
+- **Door check-in:** camera scanner per in-person event (§7.12).
+- **Online attendance link:** copy the event's private QR-screen link (§7.12).
 - **All accounts CSV** («عموم المسجّلين»): every profile regardless of announcement consent: name, email, major (+ free text), academic level, gender, announcements opt-in, created at.
 - CSVs start with a UTF-8 BOM so Arabic opens correctly in Excel. Labels come from the data files, not codes.
 - **Recording:** add `recording_url` after the event.
 - Admins cannot see `talent_submission_log` or anything in `hisn-talent`.
 
 **Reporting rule (owner practice, P-1):** figures shared outside Hisn are aggregates. Categories with fewer than 5 people are reported as "<5" so nobody is identifiable.
+
+### 7.12 Attendance
+
+An attendance mark lives on the registration: when, and how (`door`, `online`, `manual`). Only a `registered` person can be marked, never a waitlisted or cancelled one, and only for a published event. Cancelling clears the mark. A person counts as attended as soon as one registration is marked.
+
+**Door (in-person events).** Each registration has its own QR, shown on `/account` and in the confirmation and "you have a seat" emails. It holds a signed code for that registration and its version, with no expiry inside, so moving the event doesn't break it; cancelling and registering again does. The admin scans it on the event's check-in page, from 3 hours before the start until the end. Each scan answers clearly: checked in (with the name), already checked in, another event's code, not registered, or not valid.
+
+**Online events.** The admin copies a **private link per event**. Any Hisn team member can open it, without an account, and show it on screen. It shows the event's title, a QR and an **8-digit code** that both change every minute, and nothing personal. It works only while the event is running; before and after, it shows no code.
+
+- Scanning opens the site on the attendee's phone; someone watching on a phone types the code on the event's attendance page instead. Both need a signed-in, registered person, who then presses "confirm attendance". Opening the link never records anything (HR-5).
+- A code is valid for its own minute and the next one. A valid scan is remembered on that device for 15 minutes, so signing in by email code doesn't lose it.
+- A wrong or old code changes nothing. Eight digits, changing every minute, make guessing impractical.
+- Accepted limit: a registered person can be sent the code by someone else within that time.
+
+**Manual (backup).** "Mark attended" in the registrations list, from 3 hours before the start and with no end limit, with undo. For a dead phone, a lost email or an online attendee who couldn't scan or type.
 
 ## 8. Technical architecture
 
@@ -408,6 +436,11 @@ Postgres functions in `hisn-prod`, `SECURITY DEFINER`, using `auth.uid()`. Each 
 | `promote_waitlist(event_id)` | internal | promoted registration ids |
 | `seats_left(event_id)` | anon, authenticated | int or null |
 | `waitlist_position(event_id)` | authenticated | int or null |
+| `check_in(registration_id, version, event_id)` | authenticated, admin checked inside | `checked_in` / `already` / `wrong_event` / `not_registered` / `not_open` / `not_found` |
+| `mark_attended(registration_id)` | authenticated, admin checked inside | `marked` / `already` / `not_registered` / `not_open` / `not_found` |
+| `unmark_attended(registration_id)` | authenticated, admin checked inside | `unmarked` / `not_marked` / `not_found` |
+| `check_in_online(event_id, user_id)` | server only: the app checks the code first | `checked_in` / `already` / `not_registered` / `not_open` |
+| `has_attended()` | authenticated | boolean, for the caller |
 
 - `cancel_*` and capacity changes call `promote_waitlist` inside the same transaction.
 - Every function that should produce an email inserts a `queued` row into `email_deliveries` **in the same transaction** (outbox), with the registrant's `profiles.locale` as the email's language. The calling server action sends queued rows right after; the cron sends any left behind.
@@ -417,6 +450,9 @@ Postgres functions in `hisn-prod`, `SECURITY DEFINER`, using `auth.uid()`. Each 
 - HMAC-SHA256 with the environment's secret.
 - Unsubscribe: `{kind: "unsub", sub: normalized email}`, no expiry.
 - Cancel: `{kind: "cancel", sub: registration id, ver: registration_version, exp: event start}` (registrations and waitlist places). A token whose `ver` no longer matches the row does nothing.
+- Check-in (door QR): `{kind: "checkin", sub: registration id, ver: registration_version}`, no expiry; the database checks the event's time.
+- Online QR screen: `{kind: "event_qr", sub: event id}`, no expiry; the page checks the event's time.
+- Remembered scan (httpOnly cookie, 15 minutes): `{kind: "attend_pass", sub: event id, exp}`.
 - Verification rejects tampered, expired or wrong-kind tokens.
 - Tokens carry no language; the link's path does (`/ar/…` or `/en/…`, §10.6).
 
@@ -425,8 +461,8 @@ Postgres functions in `hisn-prod`, `SECURITY DEFINER`, using `auth.uid()`. Each 
 Server action, in order:
 
 1. Refuse if `TALENT_FORM_OPEN` is not `true`.
-2. Verify the session with `hisn-prod`; read the profile server-side. The browser never supplies profile fields or `user_id`.
-3. Validate answers against `lib/talent/fields.ts` and require consent; the page's language is recorded as `consent_locale`.
+2. Verify the session with `hisn-prod`; read the profile server-side; refuse if `has_attended()` is false (HR-9). The browser never supplies profile fields or `user_id`.
+3. Validate answers against `lib/talent/fields.ts` and require consent; the page's language is recorded as `consent_locale`. The CV path must be in the person's own folder.
 4. Insert into `hisn-talent` through `supabaseTalent` (no return).
 5. **Then** upsert `talent_submission_log` (`submitted_at = now()`, `withdrawn_at = null`).
 
@@ -449,6 +485,15 @@ Withdrawal: insert a `withdrawal` row into `hisn-talent` first, then set `withdr
 - Alerts reach the owner; sign-in code failures are high priority.
 - No logging of talent data anywhere.
 - Developers have Sentry access so they can debug without production data.
+
+### 8.9 CV files
+
+- Private bucket `talent-cvs` in `hisn-talent`: `application/pdf` only, 5 MB (5,242,880 bytes) at most, both enforced by the storage server.
+- The site's key may only upload. It cannot read, list, replace or delete, and no read policy is ever added (HR-1).
+- A 5 MB file is too large for a Vercel function (about 4.5 MB per request), so the server action issues a one-time upload link after its checks (flag, session, profile, attendance) and the browser sends the file straight to storage.
+- Path: `<user id>/<random uuid>.pdf`, chosen by the server. Each submission has its own file.
+- Storage checks the declared type, not the content, and the site can't read the file back. The browser checks that the file starts with `%PDF-`, and the export checks again and flags anything else.
+- Only the owner's scripts, on the owner's machine, download (export) or delete (purge) files.
 
 ## 9. Data model
 
@@ -513,6 +558,8 @@ Access: `anon`/`authenticated` read `published` and `cancelled` rows. Admin full
 | `waitlisted_at` | timestamptz null | orders the waitlist |
 | `promoted_at` | timestamptz null | |
 | `registration_version` | int not null default 1 | +1 each time a cancelled row is reused; cancel links carry it (§8.5) |
+| `attended_at` | timestamptz null | the attendance mark (§7.12); only on a `registered` row, cleared by cancelling |
+| `attended_via` | text null | `door` / `online` / `manual`; set exactly when `attended_at` is |
 | `created_at`, `cancelled_at` | timestamptz | |
 
 Unique (`event_id`, `user_id`); re-joining reuses the row. Access: user reads own rows; writes only through §8.4 functions; admin reads all.
@@ -528,7 +575,7 @@ Unique (`event_id`, `user_id`); re-joining reuses the row. Access: user reads ow
 | `id` | bigint identity PK | |
 | `event_id` | bigint null | |
 | `registration_id` | bigint null | |
-| `kind` | text not null | `announcement` / `confirmation` / `promoted` / `waitlist_joined` / `cancel_confirmation` / `event_cancelled` / `event_changed` |
+| `kind` | text not null | `announcement` / `confirmation` / `promoted` / `waitlist_joined` / `cancel_confirmation` / `event_cancelled` / `event_changed` / `talent_open` (one per address, unique index) |
 | `email` | text not null | |
 | `locale` | text not null default `ar` | `ar` / `en`: the language the email is rendered in, snapshotted when the row is queued (§10.6) |
 | `status` | text not null | `queued` / `sent` / `failed` / `skipped` (unsubscribed between snapshot and send) |
@@ -549,7 +596,8 @@ Server only; admin sees it through admin pages.
 | `user_id` | uuid not null | from the verified session |
 | `kind` | text not null | `submission` / `withdrawal` |
 | `email`, `full_name_ar`, `major_code`, `major_other`, `academic_level_code`, `gender` | text | copied server-side from the profile |
-| `answers` | jsonb | committee fields, validated by `lib/talent/fields.ts`; DB check: JSON object, < 20 KB |
+| `answers` | jsonb | the Google Form answers of the chosen branch, validated by `lib/talent/fields.ts`; DB check: JSON object, < 20 KB |
+| `cv_path` | text null | the file in `talent-cvs`; must start with the row's `user_id` |
 | `fields_version` | text | version of `lib/talent/fields.ts` |
 | `consent` | boolean | |
 | `consent_version` | text | e.g. `v1` |
@@ -558,7 +606,7 @@ Server only; admin sees it through admin pages.
 
 Checks: a `submission` requires profile columns, `answers`, `fields_version`, `consent = true`, `consent_version` and `consent_locale`. A `withdrawal` carries only `user_id`, `kind`, `created_at` (`consent_locale` null).
 
-Access: `anon` (the site's write-only key) INSERT only. Nothing else for `anon`/`authenticated`.
+Access: `anon` (the site's write-only key) INSERT only. Nothing else for `anon`/`authenticated`. The CV bucket follows the same rule (§8.9).
 
 **`private.talent_export`** (view): latest row per `user_id`; people whose latest row is a withdrawal are excluded. Includes `consent_locale`, exported as the consent language. Schema `private` not exposed; privileges revoked from `anon`/`authenticated`. Read by `scripts/export-talent` through the owner's direct connection.
 
@@ -583,7 +631,9 @@ Access: `anon` (the site's write-only key) INSERT only. Nothing else for `anon`/
 - `TALENT_RETENTION_MONTHS` in `lib/config/retention.ts`, `null` until the founder and owner set it.
 - `scripts/purge-talent` (owner's machine):
   - `--expired`: refuses while the constant is `null`; otherwise deletes all rows of people whose latest row is older than the period, and their log rows.
-  - `--user <email>`: deletes one person's talent rows and log row.
+  - `--user <email>`: deletes one person's talent rows, CV files and log row.
+  - `--orphans`: deletes CV files older than 24 hours that no submission refers to.
+  - `--expired` deletes CV files too. Files are deleted through the storage API: deleting their database rows would leave the files behind.
   - Dry run by default; `--apply` deletes.
 - Full account deletion requests are handled by the owner in the Supabase dashboard.
 
@@ -602,9 +652,10 @@ From `حصن <noreply@hisn-sa.org>`; Reply-To `hisn@kfupm.edu.sa`. One template 
 | Cancellation / left waitlist confirmation | Cancel | Transactional |
 | Event cancelled | Admin | Transactional (registered + waitlisted) |
 | Event changed (+ updated `.ics`) | Admin | Transactional (registered) |
+| Your talent form is open | The person's first attended event has ended (§10.7) | Transactional, once per person |
 | Announcement | Admin | Announcement |
 
-Transactional emails always send, regardless of unsubscribes.
+Transactional emails always send, regardless of unsubscribes. One exception: the talent email skips addresses that hard-bounced or complained (§10.7).
 
 ### 10.2 Announcement audience
 
@@ -628,7 +679,7 @@ Deduplicated on normalized email. Unsubscribes are keyed on email. Each address 
 | Box unticked later in account | opt-in false; upsert into `email_unsubscribes` (source `profile`) |
 | Unsubscribe link or header | upsert into `email_unsubscribes`; opt-in false on a matching profile |
 | New newsletter signup | insert into `signups` only. No change to `email_unsubscribes`; no change to any profile |
-| Hard bounce or spam complaint (Resend webhook) | upsert into `email_unsubscribes` (source `bounce` / `complaint`) |
+| Hard bounce or spam complaint (Resend webhook) | upsert into `email_unsubscribes` (source `bounce` / `complaint`, replacing an earlier source); opt-in false on a matching profile |
 
 ### 10.3 Sending
 
@@ -655,11 +706,19 @@ Local/CI: mail catcher. Previews: separate Resend key, only `EMAIL_ALLOWLIST` ad
 
 - **Source:** `profiles.locale` for anyone with an account (set from the page's language at the first profile save, editable on `/account`); for newsletter-only addresses, `signups.locale`, the page's language at signup (the newsletter form sends it).
 - **Snapshot:** each `email_deliveries` row stores `locale` when queued. Registration and waitlist functions, and the cancelled and changed notices, use each registrant's `profiles.locale`; announcements use the language the audience returns (§10.2). The sender renders the template for that row's `locale`.
-- **Templates:** `lib/email/templates/ar/<Kind>.tsx` and `lib/email/templates/en/<Kind>.tsx` for each of the seven kinds, each language with its own layout (`dir="rtl"` / `dir="ltr"`); subjects per kind and language.
+- **Templates:** `lib/email/templates/ar/<Kind>.tsx` and `lib/email/templates/en/<Kind>.tsx` for each of the eight kinds, each language with its own layout (`dir="rtl"` / `dir="ltr"`); subjects per kind and language.
 - **Links** use the delivery's language: `{SITE_URL}/{locale}/registrations/cancel?t=…`, `{SITE_URL}/{locale}/unsubscribe?t=…`. The one-click `POST /api/unsubscribe` stays language-free (§10.4).
 - **`.ics`** uses the delivery's language, with the same English-to-Arabic event-text fallback as the pages (§8.7).
 - **Sign-in code:** one Supabase Auth template that switches on the user's metadata `locale` (Arabic or English body and subject). The sign-in page passes its language when requesting the code; saving the profile mirrors `profiles.locale` into the auth user's metadata whenever it changes.
 - Sender stays `حصن <noreply@hisn-sa.org>` in both languages.
+
+### 10.7 "Your talent form is open"
+
+- **Once per person, ever**, after the first event they attended has ended. The cron queues and sends it, so it arrives within about 10 minutes of the end, or of the mark if that comes later.
+- Never to anyone with a `talent_submission_log` row (submitted or withdrawn). Checked when queued and again just before sending.
+- Sent even to people who unsubscribed from announcements. Not sent to an address whose `email_unsubscribes` source is `bounce` or `complaint`.
+- Queued only while the form is open (`TALENT_FORM_OPEN`, HR-8). When it opens, people who attended earlier get theirs on the next cron runs.
+- Links to `/{locale}/talent`, in the person's language.
 
 ## 11. Edge cases and error handling
 
@@ -686,6 +745,13 @@ Local/CI: mail catcher. Previews: separate Resend key, only `EMAIL_ALLOWLIST` ad
 | Announcement fails mid-send | Progress; resend failed only; idempotent batches |
 | Server dies after commit, before send | Queued row sent by the cron |
 | Talent form closed (`TALENT_FORM_OPEN` false) | «يفتح قريبًا»; server action refuses |
+| Signed in but never marked as attended | Message and a link to the events; upload and submission refused by the server (HR-9) |
+| CV too large, or not a PDF | Error beside the field; nothing sent |
+| CV uploaded but the form never submitted | The file is unreachable from the site; `purge-talent --orphans` deletes it |
+| CV missing or not a real PDF at export | Flagged in the export; the row is still exported |
+| Same QR scanned twice | "Already checked in"; the first time is kept |
+| Attendance QR or code wrong, old, or outside the event | Message; nothing changes |
+| Person marked by mistake | Undo; if the talent email already went, the form is closed to them again |
 | Talent insert fails | Error; form keeps contents; nothing logged |
 | Talent log write fails after insert | Shows "not submitted"; resubmission harmless |
 | `returnTo` pointing off-site | Ignored; returns to `/` |
@@ -739,6 +805,9 @@ Saudi Arabia has no daylight saving time.
 - Waitlist: join only when full; positions ordered; cancel promotes the earliest; no promotion after close; capacity raise promotes in order; capacity lowered removes nobody.
 - Every promotion and registration inserts a queued delivery in the same transaction.
 - Admin cannot read `talent_submission_log`.
+- Attendance: only registered people can be marked; a non-admin can't mark anyone, themselves included; cancelling clears the mark; an old-version QR is refused; the time windows hold.
+- CV bucket: the site's key can upload a PDF, and cannot read, list, replace or delete.
+- Talent email: one per person; none after submitting or withdrawing; sent to an announcements unsubscriber; not to a bounced or complaining address.
 - `signups`: no direct insert; `newsletter_signup` rejects malformed emails; case-only duplicate rejected.
 - `email_unsubscribes`: an uppercase email is rejected (`23514`).
 - Re-registering bumps `registration_version`; an old-version cancel returns `not_found`.
@@ -752,7 +821,7 @@ Tokens; announcement rules table (§10.2); audience dedup and language; Riyadh f
 
 ### Scripts
 
-- `export-talent`: `.xlsx` opens; columns = profile columns + one per field in `lib/talent/fields.ts` + consent version, consent language (Arabic / English) and consented at; row count = latest-per-person minus withdrawals; Arabic and English round-trip; labels from data files.
+- `export-talent`: `.xlsx` opens; columns = profile columns + one per field in `lib/talent/fields.ts` + consent version, consent language (Arabic / English) and consented at, plus attended events, contact permission and CV file; row count = latest-per-person minus withdrawals; Arabic and English round-trip; labels from data files.
 - `purge-talent`: dry run changes nothing; `--expired` refuses while retention is null; `--apply` deletes only expired; `--user` only that person.
 
 ### Lint and build
@@ -761,7 +830,7 @@ No literal strings; no physical CSS; client import rule; `supabase` banned; data
 
 ### End-to-end (Playwright)
 
-Sign up → code from mail catcher → profile overlay (level, gender, «أخرى» major) → register (no second click) → confirmation received → cancel link GET changes nothing → confirm cancel. Second user: full event → join waitlist → first user cancels → second user promoted and emailed. Talent form (flag on) → success screen → account shows "submitted on". English journey on `/en`: sign in → English code email → profile → register → English confirmation email; language switcher opens the same page in the other language.
+Sign up → code from mail catcher → profile overlay (level, gender, «أخرى» major) → register (no second click) → confirmation received → cancel link GET changes nothing → confirm cancel. Second user: full event → join waitlist → first user cancels → second user promoted and emailed. Talent journey (flag on, A-29): register → marked as attended → event ends → "your talent form is open" email → form with a CV → success screen → account shows "submitted on". English journey on `/en`: sign in → English code email → profile → register → English confirmation email; language switcher opens the same page in the other language.
 
 ### Manual
 
@@ -782,17 +851,19 @@ Launch checklist (§17).
 - [ ] Every public page works on `/ar` and `/en`; `/` redirects to `/ar`; the language switcher keeps the page; `/admin` is Arabic only
 - [ ] An account created on `/en` receives the sign-in code and the registration confirmation in English; changing the email language on `/account` switches the next email
 - [ ] Token pages (cancel, unsubscribe) open in the email's language and still act only on the confirm button
-- [ ] Talent form open with final fields and final consent text in both languages (the English translation states that the Arabic text prevails) — or, if inputs were late, closed with «يفتح قريبًا» (HR-8)
+- [ ] Every talent task done (A-10 to A-13, A-18, A-20 to A-30) and the talent form open with the final fields and final consent text in both languages (the English translation states that the Arabic text prevails)
+- [ ] Attendance on production, on real phones (iPhone Safari and Android): a door scan, an online QR scan, a typed code, and a manual mark
+- [ ] The "your talent form is open" email arrives once after a test event ends
 - [ ] Domain switched; rollback rehearsed and timed
 - [ ] Emails from the verified domain (SPF, DKIM, DMARC)
 - [ ] Sign-in code arrives within seconds, not in junk, at a real Gmail **and** a real `@kfupm.edu.sa` inbox
-- [ ] Full end-to-end on production: account → registration → confirmation in a real inbox → cancel link → waitlist promotion → talent submission (if open)
+- [ ] Full end-to-end on production: account → registration → confirmation in a real inbox → cancel link → waitlist promotion → attendance → talent submission with a CV
 - [ ] Gmail's unsubscribe button works on a real announcement
 - [ ] A test hard bounce (`bounced@resend.dev`) lands in `email_unsubscribes` with source `bounce`
-- [ ] If the talent form is open: a submission from a non-university email (e.g. Gmail) succeeds
-- [ ] `export-talent` run; opened in Excel; Arabic and English display correctly
+- [ ] A talent submission by an attendee with a non-university email (e.g. Gmail) succeeds; someone who never attended is refused
+- [ ] `export-talent` run; opened in Excel; Arabic and English display correctly; the CVs open
 - [ ] Both admin CSVs opened in Excel; Arabic labels correct
-- [ ] Talent key denied reading `talent_entries` and `private.talent_export`
+- [ ] Talent key denied reading `talent_entries`, `private.talent_export` and the `talent-cvs` files
 - [ ] Developer accounts have no access to Hisn Prod, Hisn Talent or production env vars
 - [ ] Sentry alerts reach the owner, including a high-priority sign-in alert
 - [ ] Flush cron running in production
@@ -805,7 +876,7 @@ Launch checklist (§17).
 |---|---|
 | Scope grew (waitlist, fields) while the schedule lost two days | Checkpoint Wed 18 Nov with a pre-agreed order of what moves into the buffer (plan §Schedule) |
 | Owner is a single point of failure | Daily review window; developers never blocked; seed data; Sentry; expand-only migrations |
-| Talent inputs have no date | Fields in one module; JSON answers; flag; launch closed if late (HR-8) |
+| Talent inputs have no date | Fields in one module; JSON answers; flag. Since revision 2.4 launch waits for them |
 | Sign-in codes delayed or junked | Codes not links; DMARC; real inboxes tested in week 1; high-priority alert |
 | Resend verification delay blocks sign-in | Checked day 1; critical path |
 | Marketing copy late | Placeholders; 19 Nov trigger; plan B |
@@ -822,8 +893,8 @@ Launch checklist (§17).
 | Academic levels list: confirm whether دبلوم and a "graduate / professional" option are included | Founder | Before profile form merges (target 15 Nov); codes append-only after launch |
 | Final copy for all six departments | Marketing | Thu 19 Nov (trigger) |
 | English copy (`en.json`) | Developers draft; owner approves | Before launch (`check:content`) |
-| Talent field list | Specialized committee | **No date yet.** Trigger 19 Nov |
-| Talent consent text («الشروط والأحكام») | Founder | **No date yet.** Trigger 19 Nov |
+| Talent field list: the Google Form's content, pages 2–11 | Owner | Before A-11 |
+| Talent consent text («الشروط والأحكام») | Founder | **No date yet.** Needed for A-30, and so for launch. Must cover the CV, the attended events and sharing both with companies |
 | English translation of the talent consent | Owner drafts; founder approves | After the founder's Arabic text; both are needed before the form can open (HR-8) |
 | Retention period | Founder + owner | No date; one constant |
 | Library access (D-3) | Founder, after consulting programs head and Deanship | Before launch; one flag |

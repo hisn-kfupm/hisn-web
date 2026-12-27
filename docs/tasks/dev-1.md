@@ -2,6 +2,8 @@
 
 **Feature-complete:** Wed 25 Nov 2026 · **Launch:** Mon 30 Nov 2026 · **Deadline:** Tue 1 Dec 2026
 **Your dates:** Thu 12 Nov – Mon 30 Nov
+> **27 Dec 2026 (spec revision 2.4):** no open tasks here. Every remaining task is Abdulaziz's, in `docs/tasks/abdulaziz.md`. D1-17 is replaced by A-28.
+
 **References:** Spec `docs/superpowers/specs/2026-11-10-hisn-phase2-design.md` (§ numbers below). Plan `docs/superpowers/plans/2026-11-12-hisn-phase2.md` (T numbers below).
 
 ## Summary
@@ -906,6 +908,8 @@ export async function deleteEvent(id: number): Promise<{ ok: boolean; reason?: '
 ---
 
 ## D1-17 · Talent page and form (plan T20)
+
+> **Replaced by A-28 (27 Dec 2026).** PR #56 isn't merged: A-28 reuses its sign-in, consent, success, resubmit and withdraw parts, and closes it. The text below is kept for reference only; the "any signed-in person" rule and the flat field list no longer hold.
 
 **Date:** Sat 28 Nov.
 

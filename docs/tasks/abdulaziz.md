@@ -2,11 +2,13 @@
 
 **Feature-complete:** Wed 25 Nov 2026 · **Launch:** Mon 30 Nov 2026 · **Deadline:** Tue 1 Dec 2026
 **Your dates:** Thu 12 Nov – Mon 30 Nov
+> **27 Dec 2026 (spec revision 2.4):** the dates above and in the tasks have passed. Launch waits until every talent task is done; you set the date. Every remaining task is yours. Follow "Talent and attendance: build order" below.
+
 **References:** Spec `docs/superpowers/specs/2026-11-10-hisn-phase2-design.md` (§ numbers below). Plan `docs/superpowers/plans/2026-11-12-hisn-phase2.md` (T numbers below).
 
 ## Summary
 
-**You own:** accounts, access and production settings; the database clients and environment schema; the production schema, row-level security, seed data and test helpers; the CI database jobs and the deploy pipeline; the teaser data migration; everything in قاعدة المواهب on the server side (talent schema, submission action, export and purge scripts); the admin CSV exports; the Resend bounce and complaint webhook; Sentry; and the rehearsal and launch.
+**You own:** accounts, access and production settings; the database clients and environment schema; the production schema, row-level security, seed data and test helpers; the CI database jobs and the deploy pipeline; the teaser data migration; everything in قاعدة المواهب (schema, CV files, fields, actions, form, email, export and purge scripts) and event attendance (door, online, manual); the end-to-end tests (D2-16, from Abdullah); the admin CSV exports; the Resend bounce and complaint webhook; Sentry; and the rehearsal and launch.
 
 **You need from others before you can start:**
 
@@ -20,8 +22,8 @@
 | `requireAdmin` | Abdulrahman (D1-13) | Tue 24 Nov |
 | Content shape, one department, hero quote and image | Marketing | Thu 12 Nov |
 | Final copy for all six departments | Marketing | Thu 19 Nov |
-| Talent field list | Specialized committee | no date yet |
-| Talent consent text | Founder | no date yet |
+| Talent field list: the Google Form's content, pages 2–11 | You | before A-11 |
+| Talent consent text, covering the CV and attended events | Founder | no date yet; blocks A-30 and launch |
 
 **Waiting on you:**
 - **Both, Thu 12 morning, before anything else:** the GitHub repo (A-1).
@@ -30,6 +32,32 @@
 - **Both:** PR reviews every day.
 
 **Daily review window:** 21:00–22:30. Review every PR opened before 20:00 the same day. Merges to `main` deploy to the private production address (after A-8).
+
+### Talent and attendance: build order
+
+Decisions of 27 Dec 2026 (spec revision 2.4, §7.7, §7.12, §8.9, §10.7). All tasks are yours.
+
+| Order | Task | New or changed | Needs first |
+|---|---|---|---|
+| 1 | D2-16 · finish PR #54 without its skipped talent test (`docs/tasks/dev-2.md`) | changed | – |
+| 2 | A-20 · Spec 2.4 and task files | new | – |
+| 3 | A-21 · Dialog fix from #56 | new | – |
+| 4 | A-22 · Attendance database and codes | new | A-20 |
+| 5 | A-10 · Talent schema and CV bucket | changed | A-20 |
+| 6 | A-23 · Registrations list with "mark attended" | new | A-22 |
+| 7 | A-24 · Door scanner | new | A-22, A-23 |
+| 8 | A-25 · Personal QR on the account page and in emails | new | A-22 |
+| 9 | A-26 · Online QR screen, short code and attendance page | new | A-22, A-25 |
+| 10 | A-11 · Talent fields, consent, flags and server actions | changed | A-10, A-22, the Google Form's content |
+| 11 | A-27 · "Your talent form is open" email | new | A-11, A-22 |
+| 12 | A-18 · Bounce and complaint webhook | changed | – |
+| 13 | A-28 · Final talent form (replaces D1-17; then close #56) | new | A-11, A-21 |
+| 14 | A-12 · Talent export with CVs | changed | A-10, A-11, A-22 |
+| 15 | A-13 · Talent purge with CVs | changed | A-10, A-12 |
+| 16 | A-29 · Full journey test | new | 1, A-23, A-26, A-27, A-28 |
+| 17 | A-30 · Final consent and privacy text, then open the form | changed (was "Floating") | everything above, A-15, the founder's text |
+
+Then launch (A-17). Orders 3 to 9 don't need the Google Form's content.
 
 ### Rules for every task
 
@@ -531,33 +559,37 @@ Languages (columns from A-19): users whose number is divisible by 4 (`u04`, `u08
 
 ---
 
-## A-10 · Talent schema (plan T19)
+## A-10 · Talent schema and CV bucket (plan T19)
 
-**Date:** Sat 21 Nov (evening, after A-9 and A-16) – Sun 22 Nov.
+**Changed 27 Dec:** adds `cv_path` and the private CV bucket (spec §8.9).
 
-**Build:** The `hisn-talent` table with insert-only access for the site's key, checks for submissions and withdrawals, the private export view, and fake talent seed data for local, CI and `hisn-dev`.
+**Build:** The `hisn-talent` table with insert-only access for the site's key, checks for submissions and withdrawals, the private export view, the upload-only bucket for CV files, and fake talent seed data for local, CI and `hisn-dev`.
 
 **Files:**
-- `talent/migrations/0001_talent.sql`
+- `talent/migrations/0001_talent.sql`, `talent/migrations/0002_cv_bucket.sql`
 - `talent/seed.sql`
-- `supabase/tests/talent.test.sql`
+- `supabase/tests/talent.test.sql`, `tests/db/talent-cv.test.ts`
 
 **Interfaces — produces:**
-- `talent_entries(id bigint identity pk, user_id uuid not null, kind text not null check (kind in ('submission','withdrawal')), email text, full_name_ar text, major_code text check (major_code in (<majors codes>)), major_other text, academic_level_code text check (academic_level_code in ('BACHELOR','MASTER','PHD')), gender text check (gender in ('male','female')), answers jsonb, fields_version text, consent boolean, consent_version text, consent_locale text check (consent_locale in ('ar','en')), consented_at timestamptz not null default now(), created_at timestamptz not null default now())`.
+- `talent_entries(id bigint identity pk, user_id uuid not null, kind text not null check (kind in ('submission','withdrawal')), email text, full_name_ar text, major_code text check (major_code in (<majors codes>)), major_other text, academic_level_code text check (academic_level_code in ('BACHELOR','MASTER','PHD')), gender text check (gender in ('male','female')), answers jsonb, cv_path text, fields_version text, consent boolean, consent_version text, consent_locale text check (consent_locale in ('ar','en')), consented_at timestamptz not null default now(), created_at timestamptz not null default now())`.
 - Check `talent_kind_shape`:
   - `kind = 'submission'` → `email, full_name_ar, major_code, academic_level_code, gender, answers, fields_version, consent_version` not null, `consent = true`, `jsonb_typeof(answers) = 'object'`, `pg_column_size(answers) < 20000`, and the same `major_other` rule as `profiles_major_other_chk`: `(major_code = 'OTHER' and major_other is not null and char_length(trim(major_other)) between 2 and 80) or (major_code <> 'OTHER' and major_other is null)` (the `is not null` is required; without it a null `major_other` passes).
-  - `kind = 'withdrawal'` → `email, full_name_ar, major_code, major_other, academic_level_code, gender, answers, fields_version, consent, consent_version` all null.
+  - `kind = 'withdrawal'` → `email, full_name_ar, major_code, major_other, academic_level_code, gender, answers, cv_path, fields_version, consent, consent_version` all null.
+  - `cv_path` is null or matches `user_id::text || '/<uuid>.pdf'`: nobody's row can point at someone else's file. Whether a submission must have a CV is decided by the fields (A-11), not here.
   - Also in `talent_kind_shape`: `consent_locale` is not null for a submission and null for a withdrawal. It records which language's consent text the person agreed on (`ar` or `en`). The Arabic text is binding; the English text is a translation that says the Arabic prevails (spec revision 2.3).
+- **Bucket** `talent-cvs` (`0002_cv_bucket.sql`, an insert into `storage.buckets`): `public = false`, `file_size_limit = 5242880`, `allowed_mime_types = '{application/pdf}'`.
+- **One policy** on `storage.objects`: `talent_cv_insert`, `for insert to anon with check (bucket_id = 'talent-cvs' and name ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}\.pdf$')`. No select, update or delete policy, ever (HR-1).
+- First prove, locally, that `createSignedUploadUrl` and the upload to that link work for `anon` with the insert policy alone. If they need a read policy, stop and decide again; don't add one.
 - Index `(user_id, created_at desc)`.
 - Access: `enable row level security`; `revoke all on talent_entries from anon, authenticated, public`; `grant insert on talent_entries to anon`; `grant usage on sequence talent_entries_id_seq to anon`; policy `talent_insert` `for insert to anon with check (true)`. **No select, update or delete for anyone but the owner's direct connection.**
 - `create schema private; revoke all on schema private from public, anon, authenticated;`
-- View `private.talent_export`: `select distinct on (user_id) * from talent_entries order by user_id, created_at desc, id desc` wrapped so that rows whose latest `kind = 'withdrawal'` are excluded. Columns: `user_id, email, full_name_ar, major_code, major_other, academic_level_code, gender, answers, fields_version, consent_version, consent_locale, consented_at, created_at`.
+- View `private.talent_export`: `select distinct on (user_id) * from talent_entries order by user_id, created_at desc, id desc` wrapped so that rows whose latest `kind = 'withdrawal'` are excluded. Columns: `user_id, email, full_name_ar, major_code, major_other, academic_level_code, gender, answers, cv_path, fields_version, consent_version, consent_locale, consented_at, created_at`.
 - `talent/seed.sql` (fake data, never applied to `hisn-talent`): `SEED.user(1)` two submissions (older and newer), `SEED.user(2)` submission then withdrawal, `SEED.user(3)` one submission; matching `talent_submission_log` rows. Submissions of `SEED.user(1)` and `SEED.user(2)` have `consent_locale = 'ar'`; `SEED.user(3)`'s has `'en'`.
-- After review: apply `0001_talent.sql` to `hisn-talent` yourself (`psql "<hisn-talent connection string>" -f talent/migrations/0001_talent.sql`), then set its URL and anon key in Vercel production env.
+- After review: apply both files to `hisn-talent` yourself, in order (`psql "<hisn-talent connection string>" -v ON_ERROR_STOP=1 -f talent/migrations/0001_talent.sql`, then `0002_cv_bucket.sql`), then set its URL and anon key in Vercel production env.
 
 **Needs first:** A-7 (`apply-talent.sh`).
 
-**Blocks:** A-11, A-12, A-13.
+**Blocks:** A-11, A-12, A-13, A-28.
 
 **Tests to write** (`supabase/tests/talent.test.sql`):
 - As anon, inserting a valid submission → `lives_ok`.
@@ -568,148 +600,178 @@ Languages (columns from A-19): users whose number is divisible by 4 (`u04`, `u08
 - A submission with `answers = '[]'` → `23514`.
 - A submission with `consent_locale = null` → `23514`; with `consent_locale = 'fr'` → `23514`; with `'en'` → `lives_ok`. A withdrawal with `consent_locale = 'ar'` → `23514`.
 - As postgres, `private.talent_export` returns exactly one row for `SEED.user(1)` (the newer submission), none for `SEED.user(2)`, one for `SEED.user(3)`.
+- A submission whose `cv_path` is in another user's folder → `23514`; a withdrawal with a `cv_path` → `23514`.
+- `tests/db/talent-cv.test.ts`, with the anon key: a signed link for `<uuid>/<uuid>.pdf` accepts a small PDF; a file over 5 MB → refused; `image/png` → refused; a path outside the pattern → refused; then download, list, replace and delete of the uploaded file → all refused or empty, and the file is still there (checked with the service key).
 
-**Done when:** `npm run db:reset && supabase test db` passes.
+**Done when:** `npm run db:reset && supabase test db && npm run test:db -- tests/db/talent-cv.test.ts` passes.
 
 ---
 
-## A-11 · Talent fields, consent, flags and server action (plan T19)
+## A-11 · Talent fields, consent, flags and server actions (plan T19)
 
-**Date:** Mon 23 Nov.
+**Changed 27 Dec:** the provisional seven fields are replaced by the Google Form's questions; attendance and the CV upload are added.
 
-**Build:** The single module that defines the talent fields (provisional set), the versioned consent text in Arabic (binding) and English (a translation that says the Arabic prevails), the open/closed flag that can never open without final consent in both languages, and the submit and withdraw actions in the order spec §8.6 fixes.
+**Build:** The single module that defines the talent sections and fields, the versioned consent text in Arabic (binding) and English (a translation that says the Arabic prevails), the open/closed flag that can never open without final consent in both languages, the CV upload link, and the submit and withdraw actions in the order spec §8.6 fixes.
+
+**Field list: waiting for the Google Form's content (pages 2–11).** Before starting, add the table here: page, question (Arabic, exact wording), key, kind, required, options, branch, `exportHeader`. If a question needs a kind that isn't below, add the kind here first.
+
+Rules for the list:
+- Same wording, options, order and sections as the form. No question added, merged or reworded.
+- Left out: email, name, gender, major, degree (from the profile, HR-2); "which programs did you attend" and "event name" (recorded automatically); "can we contact you" (the announcements subscription); the CV question becomes the upload.
 
 **Files:**
-- `lib/talent/fields.ts`, `lib/talent/consent.ts`
+- `lib/talent/fields.ts`, `lib/talent/consent.ts`, `lib/talent/cv.ts`
 - `content/talent-consent/v1.ar.md` and `content/talent-consent/v1.en.md` (placeholders containing «مؤقت»; the English one includes the sentence that the Arabic text prevails)
-- Modify `lib/db/talent.ts`: add `consent_locale?: 'ar' | 'en'` to `TalentRow` (type only; the HR-1 rules and the insert stay exactly as they are)
-- Modify `lib/config/flags.ts` (Abdulrahman created it in D1-12)
+- Modify `lib/db/talent.ts`: add `consent_locale?: 'ar' | 'en'` and `cv_path?: string | null` to `TalentRow`, and `createCvUpload`. The insert and the HR-1 rules stay exactly as they are.
+- Modify `lib/config/flags.ts`
 - `app/talent/actions.ts`
 - `tests/unit/talent-fields.test.ts`, `tests/unit/talent-flags.test.ts`, `tests/db/talent-action.test.ts`
 
 **Interfaces — produces:**
 ```ts
 // lib/talent/fields.ts
-export const FIELDS_VERSION = 'provisional-1'
+export const FIELDS_VERSION = 'final-1'
+export type Branch = 'student' | 'graduate'                    // graduate = graduates and employees
+export type TalentOption = { code: string; labelKey: StringKey; exportLabel: string }   // codes append-only after launch
 export type TalentField = {
-  key: string; labelKey: StringKey; exportHeader: string;      // English column header for export-talent
-  kind: 'text' | 'textarea' | 'year' | 'url' | 'tags'; required: boolean;
-  rules?: { min?: number; max?: number; minItems?: number; maxItems?: number; itemMax?: number; host?: 'github.com' }
+  key: string; labelKey: StringKey; hintKey?: StringKey; exportHeader: string;
+  kind: 'text' | 'textarea' | 'number' | 'date' | 'url' | 'single' | 'multi' | 'scale'; required: boolean;
+  options?: TalentOption[]; allowOther?: boolean;              // single and multi; "other" adds free text
+  rules?: { min?: number; max?: number; minItems?: number; maxItems?: number }
 }
-export const talentFields: TalentField[]
-export const talentAnswersSchema: z.ZodType<Record<string, unknown>>   // built from talentFields; unknown keys stripped
-```
-Every `labelKey` (and each field's error keys) exists in both `ar.json` and `en.json`; the key-parity test (D1-2) enforces it.
+export type TalentSection = { key: string; titleKey: StringKey; descriptionKey?: StringKey; branch?: Branch; fields: TalentField[] }
+export const talentSections: TalentSection[]                   // in the form's order; no branch = everyone
+export const BRANCH_FIELD: string                              // key of the question that picks the branch
+export function branchOf(answers: Record<string, unknown>): Branch | null
+export function sectionsFor(branch: Branch | null): TalentSection[]
+export const talentAnswersSchema: z.ZodType<Record<string, unknown>>
+// built from talentSections: checks the shared sections and the chosen branch's; strips unknown keys and the other branch's answers
 
-Provisional `talentFields` (spec §7.7), in order:
+// lib/talent/cv.ts (used by the browser and the server)
+export const CV_REQUIRED: boolean                              // as in the Google Form
+export const CV_MAX_BYTES = 5_242_880
+export function cvProblem(file: { size: number; type: string }, firstBytes?: Uint8Array): 'talent.error.cv.size' | 'talent.error.cv.type' | null
+// firstBytes given → must start with '%PDF-'
 
-| key | kind | required | rules | exportHeader |
-|---|---|---|---|---|
-| `full_name_en` | text | yes | min 2, max 100 | `Name (English)` |
-| `graduation_year` | year | yes | min 1980, max 2035 | `Graduation year` |
-| `project_title` | text | yes | min 3, max 120 | `Project title` |
-| `project_description` | textarea | yes | min 20, max 1500 | `Project description` |
-| `skills` | tags | yes | minItems 1, maxItems 20, itemMax 40 | `Skills` |
-| `cv_url` | url | yes | must start with `https://` | `CV / portfolio` |
-| `github_url` | url | no | host `github.com` | `GitHub` |
-
-```ts
 // lib/talent/consent.ts ('server-only')
 export const CONSENT_VERSION = 'v1'
 export const consentIsFinal: boolean       // false while EITHER v1.ar.md or v1.en.md contains «مؤقت»
 export function consentHtml(locale: Locale): string   // that language's file: paragraphs split on blank lines, HTML-escaped, wrapped in <p>
-// CONSENT_VERSION 'v1' covers both files: the English file is a translation of the same terms.
 
 // lib/config/flags.ts (add)
 export const TALENT_FORM_OPEN = process.env.TALENT_FORM_OPEN === 'true' && consentIsFinal
 
+// lib/db/talent.ts (add)
+export async function createCvUpload(path: string): Promise<{ url: string }>   // one-time link, no overwrite; never logged
+
 // app/talent/actions.ts ('use server') — the ONLY importer of lib/db/talent
-// locale = the language of the page the form was submitted from; it is the consent text the person saw
-export async function submitTalent(answers: unknown, consent: boolean, locale: Locale): Promise<
-  { ok: true } | { ok: false; reason: 'closed' | 'needs_profile' | 'invalid' | 'failed'; errors?: FieldErrors }>
+type Refused = 'closed' | 'needs_profile' | 'not_attended' | 'invalid' | 'failed'
+export async function startCvUpload(file: { size: number; type: string }): Promise<
+  { ok: true; path: string; url: string } | { ok: false; reason: Refused; errors?: FieldErrors }>
+export async function submitTalent(answers: unknown, cvPath: string | null, consent: boolean, locale: Locale): Promise<
+  { ok: true } | { ok: false; reason: Refused; errors?: FieldErrors }>
 export async function withdrawTalent(): Promise<{ ok: boolean }>
 ```
-`submitTalent`, exact order:
-1. `!TALENT_FORM_OPEN` → `{ ok: false, reason: 'closed' }`.
+Every label, option and error key exists in both `ar.json` and `en.json`; the key-parity test enforces it.
+
+Both `startCvUpload` and `submitTalent` begin with the same checks, in this order:
+1. `!TALENT_FORM_OPEN` → `closed`.
 2. `getSession()`; none → `throw new Error('unauthenticated')`.
-3. Read the caller's profile with `supabaseProdServer()`; none → `{ ok: false, reason: 'needs_profile' }`. There is **no email-domain check**: anyone with a complete profile may submit (spec §7.7, founder decision of 12 Nov).
-4. `!isLocale(locale)` → `{ ok: false, reason: 'invalid' }`; `consent !== true` → `{ ok: false, reason: 'invalid', errors: { consent: 'talent.error.consent' } }`; `talentAnswersSchema` fails → `{ ok: false, reason: 'invalid', errors }`.
-5. `insertTalentEntry({ user_id, kind: 'submission', email, full_name_ar, major_code, major_other, academic_level_code, gender` — **all from the profile** `, answers: parsed, fields_version: FIELDS_VERSION, consent: true, consent_version: CONSENT_VERSION, consent_locale: locale })`; error → `reportError(err, { level: 'error', tags: { area: 'talent' } })` → `{ ok: false, reason: 'failed' }`.
-6. **Then** upsert `talent_submission_log { user_id, submitted_at: now, withdrawn_at: null }` with `supabaseProdService()`; error → report → `{ ok: false, reason: 'failed' }`.
-7. `revalidatePath` for `/ar/account`, `/en/account`, `/ar/talent` and `/en/talent` → `{ ok: true }`.
+3. The caller's profile, with `supabaseProdServer()`; none → `needs_profile`. There is **no email-domain check**.
+4. `rpc('has_attended')` with the caller's own session; not `true` → `not_attended` (HR-9). An error → report → `failed`, never "attended".
 
-`withdrawTalent` (allowed even when the form is closed): session required; `insertTalentEntry({ user_id, kind: 'withdrawal' })` **first** (no `consent_locale`; the A-10 check requires it null), then upsert the log `withdrawn_at = now`; revalidate the same four paths; any error → `{ ok: false }`.
+`startCvUpload`, then: `cvProblem(file)` → `invalid` with `errors.cv`; path `<user id>/<crypto.randomUUID()>.pdf`; `createCvUpload(path)`; error → report without the link → `failed`.
 
-**Needs first:** A-10, D2-5 (`reportError`), D2-7.
+`submitTalent`, then:
+5. `!isLocale(locale)` → `invalid`; `consent !== true` → `invalid` with `errors.consent = 'talent.error.consent'`; `talentAnswersSchema` fails → `invalid` with `errors`; `cvPath` null while `CV_REQUIRED`, or not `<the caller's id>/<uuid>.pdf` → `invalid` with `errors.cv`.
+6. `insertTalentEntry({ user_id, kind: 'submission', email, full_name_ar, major_code, major_other, academic_level_code, gender` — **all from the profile** `, answers: parsed, cv_path: cvPath, fields_version: FIELDS_VERSION, consent: true, consent_version: CONSENT_VERSION, consent_locale: locale })`; error → `reportError(err, { level: 'error', tags: { area: 'talent' } })` → `failed`.
+7. **Then** upsert `talent_submission_log { user_id, submitted_at: now, withdrawn_at: null }` with `supabaseProdService()`; error → report → `failed`.
+8. `revalidatePath` for `/ar/account`, `/en/account`, `/ar/talent` and `/en/talent` → `{ ok: true }`.
 
-**Blocks:** Abdulrahman (D1-17).
+The site can't check that the file arrived (HR-1): the form submits only after the upload succeeded, and the export flags a missing file.
+
+`withdrawTalent` (allowed even when the form is closed or an attendance mark was undone): session required; `insertTalentEntry({ user_id, kind: 'withdrawal' })` **first** (no `consent_locale`), then upsert the log `withdrawn_at = now`; revalidate the same four paths; any error → `{ ok: false }`.
+
+**Needs first:** A-10, A-22, the Google Form's content.
+
+**Blocks:** A-12, A-27, A-28.
 
 **Tests to write:**
-- `talent-fields.test.ts`: valid answers for all seven fields parse; `graduation_year: 1979` fails; `skills: []` fails; `cv_url: 'http://x.com'` fails; `github_url: 'https://gitlab.com/a'` fails; `github_url` missing passes; `{ ...valid, email: 'x@y.com' }` parses without `email`.
-- `talent-flags.test.ts`: env `TALENT_FORM_OPEN='true'` with the placeholder consent files → `TALENT_FORM_OPEN === false`; with a final Arabic file and the placeholder English file → `false`; with a placeholder Arabic file and a final English file → `false`; with both fixture files free of «مؤقت» → `true`. `consentHtml('en')` returns the English file's paragraphs, `consentHtml('ar')` the Arabic file's.
+- `talent-fields.test.ts`: valid student answers and valid graduate answers parse; each required field missing in its own branch fails; the other branch's answers are stripped; an unknown option code fails; "other" without text fails; unknown keys (`email`) are stripped; the sections, keys and option codes match the table above exactly, in order; no field key is a profile field (HR-2); no two fields share an `exportHeader`.
+- `cvProblem`: 5,242,880 bytes passes, one more fails; `image/png` fails; first bytes `PK` with type `application/pdf` fails.
+- `talent-flags.test.ts`: env `TALENT_FORM_OPEN='true'` with the placeholder consent files → `false`; with only one of the two files final → `false`; with both fixtures → `true`. `consentHtml('en')` returns the English file's paragraphs, `consentHtml('ar')` the Arabic file's.
 - `tests/db/talent-action.test.ts` (flag forced open via `vi.mock('@/lib/config/flags')`):
-  - flag closed → `{ ok: false, reason: 'closed' }`; `insertTalentEntry` not called.
-  - user without profile → `needs_profile`.
-  - a user whose profile email is `someone@gmail.com` → `{ ok: true }` (no domain gate).
-  - valid submit with `answers` containing `email: 'attacker@x.com'` → the inserted talent row has `email` = the profile's email and its `answers` has no `email` key.
-  - call order: `insertTalentEntry` before the log upsert (spy order).
-  - `insertTalentEntry` rejects → result `failed` and **no** log row written.
-  - a valid submit with `locale = 'en'` → the inserted row has `consent_locale = 'en'`; with `'ar'` → `'ar'`; with `'fr'` → `{ ok: false, reason: 'invalid' }` and `insertTalentEntry` not called.
-  - `withdrawTalent` → a `withdrawal` row inserted (without `consent_locale`), then `withdrawn_at` set in the log.
+  - flag closed → `closed` from both actions; nothing inserted, no link made.
+  - no profile → `needs_profile`; profile but no attendance → `not_attended` from both actions; nothing inserted, no link made.
+  - attended, profile email `someone@gmail.com` → `{ ok: true }` (no domain gate).
+  - `answers` containing `email: 'attacker@x.com'` → the row's `email` is the profile's and its `answers` has no `email`.
+  - a `cvPath` in another user's folder → `invalid`; `insertTalentEntry` not called.
+  - call order: `insertTalentEntry` before the log upsert; `insertTalentEntry` rejects → `failed` and **no** log row.
+  - `locale` `'en'` / `'ar'` stored as `consent_locale`; `'fr'` → `invalid`.
+  - `withdrawTalent` → a `withdrawal` row, then `withdrawn_at`; also works with no attendance mark.
 
 **Done when:** `npm test -- tests/unit/talent-fields.test.ts tests/unit/talent-flags.test.ts tests/unit/talent-isolation.test.ts && npm run test:db -- tests/db/talent-action.test.ts` passes.
 
 ---
 
-## A-12 · Talent export script ⇄ (plan T21)
+## A-12 · Talent export script (plan T21)
 
-**Date:** Tue 24 Nov. ⇄ May swap with A-13.
+**Changed 27 Dec:** both branches' columns, attended events, contact permission and CV files.
 
-**Build:** The script you run on your own machine to produce the Excel file for partner companies from `private.talent_export`.
+**Build:** The script you run on your own machine to produce the Excel file and the CV folder for partner companies.
 
 **Files:**
 - `scripts/export-talent.ts`, `scripts/lib/connect.ts`
 - `tests/scripts/export.test.ts`
-- Add `.env.owner.local` to `.gitignore`
+- Add `.env.owner.local` and `talent-export-*/` to `.gitignore`
 
 **Interfaces — produces:**
 ```
-npx tsx scripts/export-talent.ts [--out talent-YYYY-MM-DD.xlsx]
+npx tsx scripts/export-talent.ts [--out talent-export-YYYY-MM-DD]
 ```
 ```ts
 // scripts/lib/connect.ts
 export async function connectTalent(): Promise<pg.Client>   // TALENT_DB_URL from .env.owner.local (env override allowed for tests)
 export async function connectProd(): Promise<pg.Client>     // PROD_DB_URL, same rules
+export function talentFiles(): SupabaseClient               // TALENT_SUPABASE_URL + TALENT_SERVICE_ROLE_KEY, same rules; the talent-cvs bucket
 // Missing .env.owner.local and no env override → exit 1 with 'missing .env.owner.local'
 
 // scripts/export-talent.ts
-export async function exportTalent(client: pg.Client, outPath: string): Promise<{ rows: number }>
+export async function exportTalent(talent: pg.Client, prod: pg.Client, files: SupabaseClient, outDir: string):
+  Promise<{ rows: number; cvs: number; problems: number }>
 ```
-- Library: `exceljs`. One sheet `Talent`. Columns in this exact order: `Email`, `Name (Arabic)`, `Major`, `Academic level`, `Gender`, then one column per `talentFields` entry using `exportHeader`, then `Consent version`, `Consent language`, `Consented at (Riyadh)`.
-- `Major` = `labelEn('majors', code)`, or `major_other` when the code is `OTHER`. `Academic level` = `labelEn('levels', code)`. `Gender` = `Male` / `Female`. `Consent language` = `Arabic` / `English` (from `consent_locale`). `tags` values joined with `', '`. `Consented at` formatted `YYYY-MM-DD HH:mm` in Asia/Riyadh.
-- Default output `talent-<today>.xlsx` in the current folder.
+- `TALENT_SERVICE_ROLE_KEY` can read every CV: it lives only in `.env.owner.local`, never in Vercel, GitHub or `lib/`.
+- Output folder: `talent.xlsx` and `cvs/<user id>.pdf`, one CV per person (the latest submission's).
+- Library: `exceljs`. One sheet `Talent`. Columns in this order: `Email`, `Name (Arabic)`, `Major`, `Academic level`, `Gender`, one column per field in `talentSections` order using `exportHeader`, `CV file`, `Attended events`, `Can be contacted`, `Consent version`, `Consent language`, `Consented at (Riyadh)`.
+- `Major` = `labelEn('majors', code)`, or `major_other` when the code is `OTHER`. `Academic level` = `labelEn('levels', code)`. `Gender` = `Male` / `Female`. `Consent language` = `Arabic` / `English`. Choices show their `exportLabel`, several joined with `', '`; "other" shows the text. A field of the other branch is empty. `Consented at` is `YYYY-MM-DD HH:mm` in Asia/Riyadh.
+- `Attended events` is read from `hisn-prod` at export time: `title_en`, or `title` when there is none, with the Riyadh date, oldest first, joined with `'; '`. Only marked registrations of published events count.
+- `Can be contacted`, also read then: `Yes` when `announcements_opt_in` is true and the email isn't in `email_unsubscribes`; otherwise, or with no account any more, `No`.
+- `CV file`: the file's name; `none` when nothing was uploaded; `missing` when the file isn't in storage; `not a PDF` when it doesn't start with `%PDF-` (not saved). The last two count as `problems` and are printed by row number, never with personal data.
+- CVs are files from strangers: open them in an up-to-date viewer, and send companies only files that passed the check.
+- Cells starting with `=`, `+`, `-` or `@` are written as text, never as formulas.
 
-**Needs first:** A-10, A-11.
+**Needs first:** A-10, A-11, A-22.
 
-**Blocks:** nobody (launch checklist).
+**Blocks:** A-13 (`connect.ts`), launch checklist.
 
-**Tests to write** (`tests/scripts/export.test.ts`, against the local database with `talent/seed.sql`):
-- The file exists and `new ExcelJS.Workbook().xlsx.readFile(path)` succeeds.
-- Header row equals `['Email','Name (Arabic)','Major','Academic level','Gender','Name (English)','Graduation year','Project title','Project description','Skills','CV / portfolio','GitHub','Consent version','Consent language','Consented at (Riyadh)']`.
-- `Consent language` is `English` for `user(3)` and `Arabic` for `user(1)`.
-- Data rows = 2 (`user(1)` latest, `user(3)`; `user(2)` withdrawn).
-- An Arabic name (`'عبدالعزيز'`) and an English name (`'Abdulaziz'`) read back unchanged.
-- A seed row with `major_code = 'OTHER'`, `major_other = 'Physics'` shows `Physics` under `Major`.
+**Tests to write** (`tests/scripts/export.test.ts`, local database and storage with `talent/seed.sql`; the test uploads its own PDFs):
+- The workbook opens; the header row equals the expected list, built from A-11's table and written out in full.
+- Data rows = 2 (`user(1)` latest, `user(3)`; `user(2)` withdrawn). `Consent language` is `English` for `user(3)`, `Arabic` for `user(1)`.
+- A student row has the graduate columns empty, and the reverse.
+- Attended events: two marked events listed in date order; an unmarked registration isn't listed; an event marked after the submission is.
+- Contact: opted in → `Yes`; opted in but in `email_unsubscribes` → `No`; not opted in → `No`.
+- CVs: a real PDF is saved; a missing file → `missing`; a text file declared as a PDF → `not a PDF` and not saved.
+- An Arabic and an English name read back unchanged; `major_code = 'OTHER'` shows `major_other`; an answer `=1+1` reads back as text.
 
 **Done when:** `npm run test:scripts -- tests/scripts/export.test.ts` passes.
 
 ---
 
-## A-13 · Talent purge script ⇄ (plan T21)
+## A-13 · Talent purge script (plan T21)
 
-**Date:** Wed 25 Nov. ⇄ May swap with A-12.
+**Changed 27 Dec:** also deletes CV files, and files never submitted.
 
-**Build:** Deletion of talent records: per-person on request, and periodic expiry once the retention period is set. Dry run by default.
+**Build:** Deletion of talent records and their CV files: per person on request, periodic expiry once the retention period is set, and leftover uploads. Dry run by default.
 
 **Files:**
 - `scripts/purge-talent.ts`
@@ -719,27 +781,31 @@ export async function exportTalent(client: pg.Client, outPath: string): Promise<
 ```
 npx tsx scripts/purge-talent.ts --expired [--apply]
 npx tsx scripts/purge-talent.ts --user <email> [--apply]
+npx tsx scripts/purge-talent.ts --orphans [--apply]
 ```
 ```ts
-export async function purgeExpired(t: pg.Client, p: pg.Client, opts: { months: number; apply: boolean }):
-  Promise<{ people: number; rows: number }>
-export async function purgeUser(t: pg.Client, p: pg.Client, opts: { email: string; apply: boolean }):
-  Promise<{ people: number; rows: number }>
+type Purged = { people: number; rows: number; files: number }
+export async function purgeExpired(t: pg.Client, p: pg.Client, f: SupabaseClient, opts: { months: number; apply: boolean }): Promise<Purged>
+export async function purgeUser(t: pg.Client, p: pg.Client, f: SupabaseClient, opts: { email: string; apply: boolean }): Promise<Purged>
+export async function purgeOrphans(t: pg.Client, f: SupabaseClient, opts: { apply: boolean }): Promise<{ files: number }>
 ```
 - `--expired` reads `TALENT_RETENTION_MONTHS` from `lib/config/retention.ts`; when `null` → print `retention not set` and exit with code `2`.
-- Expired = people whose **latest** `talent_entries.created_at < now() - <months> months`. Delete all their `talent_entries` rows, then their `talent_submission_log` rows in `hisn-prod`.
-- `--user`: `user_id`s with any submission where `lower(email) = normalized`; delete all their rows and log rows.
-- Without `--apply`: print `would delete <rows> rows for <people> people`, change nothing. With `--apply`: one transaction per database; print `deleted …`.
+- Expired = people whose **latest** `talent_entries.created_at < now() - <months> months`. Delete everything in their CV folder (`<user id>/`), all their `talent_entries` rows, then their `talent_submission_log` rows in `hisn-prod`.
+- `--user`: `user_id`s with any submission where `lower(email) = normalized`, or the account with that email (it may have uploads and no submission); delete their folder, rows and log rows.
+- `--orphans`: files older than 24 hours whose path is in no `talent_entries.cv_path`.
+- Files are deleted **through the storage API** (`talentFiles()`, A-12). Deleting `storage.objects` rows in SQL leaves the files behind. Files go first, so a failure in between leaves rows that a second run finds again.
+- Without `--apply`: print what would be deleted (people, rows, files), change nothing. With `--apply`: one transaction per database; print `deleted …`.
 
-**Needs first:** A-10.
+**Needs first:** A-10, A-12 (`scripts/lib/connect.ts`).
 
 **Blocks:** nobody.
 
-**Tests to write** (`tests/scripts/purge.test.ts`, local database):
-- Running the CLI with `--expired` while the constant is `null` → exit code `2`, stdout contains `retention not set`.
-- `purgeExpired(…, { months: 1, apply: false })` after back-dating `user(3)`'s row by 2 months → returns `{ people: 1, rows: 1 }` and the row still exists.
-- Same with `apply: true` → `user(3)`'s talent rows and log row gone; `user(1)`'s rows untouched.
-- `purgeUser(…, { email: 'U01@test.local', apply: true })` → only `user(1)`'s 2 rows and log row deleted.
+**Tests to write** (`tests/scripts/purge.test.ts`, local database and storage):
+- The CLI with `--expired` while the constant is `null` → exit code `2`, stdout contains `retention not set`.
+- `purgeExpired(…, { months: 1, apply: false })` after back-dating `user(3)`'s row by 2 months → 1 person, 1 row, 1 file; row and file still exist.
+- Same with `apply: true` → `user(3)`'s rows, files and log row gone; `user(1)`'s untouched.
+- `purgeUser(…, { email: 'U01@test.local', apply: true })` → only `user(1)`'s 2 rows, all their files and log row deleted.
+- `purgeOrphans`: an unreferenced file from 2 days ago is deleted; one from an hour ago and a referenced one stay.
 
 **Done when:** `npm run test:scripts -- tests/scripts/purge.test.ts` passes.
 
@@ -747,11 +813,12 @@ export async function purgeUser(t: pg.Client, p: pg.Client, opts: { email: strin
 
 ## A-18 · Bounce and complaint webhook (decision of 12 Nov on signups)
 
-**Date:** Thu 26 Nov.
+**Changed 27 Dec:** a bounce or complaint also turns off the announcements choice, because the export reads it as contact permission, and is always recorded as such, because the talent email (A-27) skips those addresses.
 
 **Build:** Resend calls our endpoint when an email hard-bounces or is reported as spam. The address goes into `email_unsubscribes`, so it is never mailed again and bounces stop hurting the sending domain.
 
 **Files:**
+- `supabase/migrations/<timestamp>_suppress_email.sql`, `supabase/tests/suppress.test.sql`
 - `lib/email/webhook.ts`
 - `app/api/webhooks/resend/route.ts`
 - `tests/unit/resend-webhook.test.ts`, `tests/db/resend-webhook.test.ts`
@@ -771,9 +838,10 @@ export function suppressionFor(e: ResendEvent): { emails: string[]; source: 'bou
 export async function POST(req: Request): Promise<Response>
 // raw body + headers 'svix-id', 'svix-timestamp', 'svix-signature' → new Webhook(serverEnv().RESEND_WEBHOOK_SECRET).verify(…)
 //   (package `svix`); failure → new Response(null, { status: 400 })
-// suppressionFor(event) → for each email: supabaseProdService() upsert email_unsubscribes { email, source }
-//   on conflict (email) do nothing → new Response(null, { status: 200 })
+// suppressionFor(event) → for each email: supabaseProdService().rpc('suppress_email', { p_email, p_source })
+//   → new Response(null, { status: 200 }); a database error → 500, so Resend tries again
 ```
+- SQL `suppress_email(p_email text, p_source text) returns void`, `service_role` only; `p_source` is `bounce` or `complaint`, anything else → `22023`. In one transaction: insert into `email_unsubscribes`, **on conflict set `source`** (an earlier `link`, `header` or `profile` would hide the bounce from A-27); then `announcements_opt_in = false` on the profile with that email.
 - Resend dashboard (production key): add webhook `https://<private production address>/api/webhooks/resend` for events `email.bounced` and `email.complained`; put its signing secret in Vercel production env as `RESEND_WEBHOOK_SECRET`. Update the URL to `https://hisn-sa.org/api/webhooks/resend` at the switch (A-17).
 
 **Needs first:** A-3 (`bounce`/`complaint` sources), A-8.
@@ -790,8 +858,10 @@ export async function POST(req: Request): Promise<Response>
   - bad signature → status `400`; no row.
   - valid permanent bounce for `x@test.local` → status `200`; row `{ email: 'x@test.local', source: 'bounce' }`; `announcementAudience()` no longer contains it.
   - same event delivered twice → still one row, status `200`.
+  - a bounce for an address already unsubscribed with source `link` → the source becomes `bounce`.
+  - a complaint from a profile with `announcements_opt_in = true` → it becomes `false`.
 
-**Done when:** `npm test -- tests/unit/resend-webhook.test.ts && npm run test:db -- tests/db/resend-webhook.test.ts` passes, and an email from production to `bounced@resend.dev` produces a `bounce` row.
+**Done when:** `npm test -- tests/unit/resend-webhook.test.ts && supabase test db && npm run test:db -- tests/db/resend-webhook.test.ts` passes, and an email from production to `bounced@resend.dev` produces a `bounce` row.
 
 ---
 
@@ -863,7 +933,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ kind: string }>
 // lib/monitoring/scrub.ts
 export function scrubEvent<E extends { request?: { data?: unknown; cookies?: unknown; headers?: Record<string, string> }; extra?: Record<string, unknown> }>(e: E): E
 // deletes request.data and request.cookies; deletes headers.cookie and headers.authorization; deletes extra keys
-// matching /answers|full_name|email|cv_url|github|project|skills|consent|major|gender/i
+// matching /answers|full_name|email|cv|github|project|skills|consent|major|gender|token|code/i, and every key in
+// talentSections; in breadcrumbs, cuts the query string off every URL (upload links, cancel links, attendance codes)
 
 // lib/monitoring/report.ts (same signature as D2-5)
 export function reportError(err: unknown, opts: { level: 'fatal' | 'error'; tags?: Record<string, string> }): void
@@ -883,7 +954,7 @@ export function reportError(err: unknown, opts: { level: 'fatal' | 'error'; tags
 **Blocks:** launch checklist.
 
 **Tests to write:**
-- `sentry-scrub.test.ts`: an event with `request.data = { email: 'a@b.com' }`, `request.cookies = 'x'`, `headers.cookie = 'y'`, `extra.answers = {…}`, `extra.route = '/talent'` → `request.data`, `cookies`, `headers.cookie` and `extra.answers` removed; `extra.route` kept.
+- `sentry-scrub.test.ts`: an event with `request.data = { email: 'a@b.com' }`, `request.cookies = 'x'`, `headers.cookie = 'y'`, `extra.answers = {…}`, `extra.route = '/talent'` → `request.data`, `cookies`, `headers.cookie` and `extra.answers` removed; `extra.route` kept. A breadcrumb with an upload link → its query string removed.
 - `report.test.ts` (mock `@sentry/nextjs`): `reportError(new Error('x'), { level: 'fatal', tags: { alert: 'sign-in' } })` → `captureException` called with `{ level: 'fatal', tags: { alert: 'sign-in' } }`.
 
 **Done when:** `npm test -- tests/unit/sentry-scrub.test.ts tests/unit/report.test.ts` passes, and a test `fatal` event from the preview reaches your email.
@@ -892,11 +963,11 @@ export function reportError(err: unknown, opts: { level: 'fatal' | 'error'; tags
 
 ## A-17 · Bug bash and launch (plan T24)
 
-**Date:** Sun 29 Nov (bug bash) – Mon 30 Nov (switch).
+**Date:** set by you, after A-30. Launch waits until every talent task is done (27 Dec); read the days below as day 1 and day 2.
 
 - [ ] **Sun 29:** run the bug bash with Abdulrahman and Abdullah on the private production address. Triage issues labelled `launch`.
 - [ ] **Mon 30:** work through spec §17 one item at a time:
-  - the talent key gets permission denied reading `talent_entries` and `private.talent_export` (run with the production anon key);
+  - the talent key gets permission denied reading `talent_entries` and `private.talent_export`, and can't download or list `talent-cvs` (run with the production anon key);
   - each developer account has no access to Hisn Prod, Hisn Talent or production env vars (check each member list);
   - run `scripts/export-talent.ts` and open the file in Excel.
 - [ ] Right before the switch: copy the teaser's signups into `hisn-prod` (A-9, `docs/runbooks/A-09-teaser-migration.md`): freeze the old project, count, copy, counts match.
@@ -904,32 +975,300 @@ export function reportError(err: unknown, opts: { level: 'fatal' | 'error'; tags
 - [ ] Both languages: `https://hisn-sa.org/` redirects to `/ar`; `/en` pages read left to right and the language switcher keeps you on the same page; `/admin` stays Arabic.
 - [ ] Send one real announcement to the team, with at least one team account set to English on `/account`: the Arabic and the English versions arrive in the right inboxes. Press Gmail's own unsubscribe button; confirm the row in `email_unsubscribes`.
 - [ ] Update the Resend webhook URL to `https://hisn-sa.org/api/webhooks/resend`; send one email to `bounced@resend.dev` → a `bounce` row appears in `email_unsubscribes`.
-- [ ] If the talent form is open: submit once from a Gmail account → success; once from `/en/talent` → success, and the row has `consent_locale = 'en'` (read through your own connection).
+- [ ] Attendance, on real phones (iPhone Safari and Android): a door scan, an online QR scan, a typed code, a manual mark.
+- [ ] Talent: an attendee with a Gmail account gets the "your talent form is open" email once and submits with a CV → success; once from `/en/talent` → success, and the row has `consent_locale = 'en'` (read through your own connection). An account that never attended is refused. Then purge the test entries (A-13).
 - [ ] Confirm the flush cron is running (Vercel → Cron Jobs) and `hisn@kfupm.edu.sa` receives mail.
 
-**Needs first:** A-16, D2-16, all `launch` issues closed.
+**Needs first:** A-16, D2-16, A-30, all `launch` issues closed.
 
 **Done when:** every box in spec §17 is checked.
 
 ---
 
-## Floating · Final talent fields and consent text (plan T23)
+## A-20 · Spec revision 2.4 and task files
 
-**Date:** the day after **both** inputs arrive, not before Mon 23 Nov. If they arrive before Mon 23, fold this into A-11.
+**Build:** The decisions of 27 Dec 2026 in the spec, the plan, the task files and `CLAUDE.md`. Docs only.
 
-**Build:** Replace the provisional fields with the committee's list and the placeholder consent with the founder's text and its English translation, then open the form.
+**Done when:** the PR is merged. The Google Form's field table is added to A-11 when its content arrives, in its own docs PR.
 
-**Files:** `lib/talent/fields.ts`, `lib/i18n/ar.json`, `lib/i18n/en.json`, `content/talent-consent/v1.ar.md`, `content/talent-consent/v1.en.md`, `tests/scripts/export.test.ts`.
+---
 
-- [ ] Replace `talentFields` (same `TalentField` type); set `FIELDS_VERSION = 'final-1'`; add label keys to `ar.json` and `en.json` (English labels approved by you).
-- [ ] Replace `content/talent-consent/v1.ar.md` with the founder's text (binding) and `content/talent-consent/v1.en.md` with its English translation, which you draft and the founder approves, and which states that the Arabic text prevails. No «مؤقت» in either; `consentIsFinal` becomes `true` only when both are final.
-- [ ] Update the expected header row in `tests/scripts/export.test.ts`.
-- [ ] After merge: set `TALENT_FORM_OPEN=true` in Vercel production env and redeploy.
-- If the inputs are not in by launch: skip; the site launches with the form closed («يفتح قريبًا»).
+## A-21 · Dialog fix from #56
 
-**Needs first:** A-11, A-12; both inputs; the founder's approval of your English translation of the consent.
+**Build:** #56's `ConfirmDialog` fix on its own. Next keeps recent pages alive, so a dialog left open on a hidden page (after pressing Back) makes the page on show unusable. `main` has this today on the account page.
 
-**Done when:** `npm test && npm run test:scripts && cp tests/fixtures/talent-consent-final.ar.md content/talent-consent/v1.ar.md && cp tests/fixtures/talent-consent-final.en.md content/talent-consent/v1.en.md`, then `TALENT_FORM_OPEN=true npm run test:e2e -- --grep @talent-open` passes with the final fields (the run-2 command from A-7).
+**Files:** `components/ConfirmDialog.tsx`, `tests/unit/confirm-dialog.test.tsx`, both from branch `dev1/D1-17-talent-form`.
+
+**Needs first:** nothing.
+
+**Blocks:** A-28.
+
+**Tests to write:** #56's three: the modal closes when its page is hidden, closes when it unmounts, and opens again if the page comes back still open. See them fail on `main` first.
+
+**Done when:** `npm test -- tests/unit/confirm-dialog.test.tsx` passes.
+
+---
+
+## A-22 · Attendance database and codes (spec §7.12)
+
+**Build:** The attendance mark, the functions that set and clear it, `has_attended()`, and the signed tokens and one-minute codes.
+
+**Files:**
+- `supabase/migrations/<timestamp>_attendance.sql`, `supabase/tests/attendance.test.sql`
+- Modify `lib/tokens/sign.ts`; create `lib/attendance/code.ts`
+- `tests/unit/attendance-code.test.ts`; extend the token tests
+
+**Interfaces — produces:**
+- `registrations.attended_at timestamptz null`, `registrations.attended_via text null check (attended_via in ('door','online','manual'))`.
+- Checks: `(attended_at is null) = (attended_via is null)`; `attended_at is null or status = 'registered'`.
+- Trigger, before update on `registrations`: when the new `status` isn't `registered`, clear both columns. So `cancel_my_registration` and `cancel_registration_by_id` stay as they are.
+- Functions, `security definer`, each locking the event row first like D2-9's; the first matching answer wins:
+  - `check_in(p_registration_id bigint, p_version int, p_event_id bigint) returns text`: `not_found` (no such registration) → `wrong_event` → `not_registered` (status or version doesn't match) → `not_open` → `already` → `checked_in`. Open: event published, in person, from 3 hours before `starts_at` until `ends_at`. Sets `door`.
+  - `mark_attended(p_registration_id bigint) returns text`: `not_found` / `not_registered` / `not_open` / `already` / `marked`. Any format; event published; from 3 hours before `starts_at`, no end. Sets `manual`.
+  - `unmark_attended(p_registration_id bigint) returns text`: `not_found` / `not_marked` / `unmarked`.
+  - These three are granted to `authenticated` and raise `42501` when `is_admin()` is false.
+  - `check_in_online(p_event_id bigint, p_user_id uuid) returns text`: `not_registered` / `not_open` / `already` / `checked_in`. Open: event published, online, from `starts_at` until 15 minutes after `ends_at` (a scan made during the event may be confirmed just after it). Sets `online`. **`service_role` only:** the database can't check the code, so a person who could call this directly could mark themselves.
+  - `has_attended() returns boolean`: the caller has a `registered` row with `attended_at` set, for a `published` event. Granted to `authenticated`, not `anon`.
+- `already` never changes the first time or method.
+```ts
+// lib/tokens/sign.ts: TokenPayload gains
+  | { kind: 'checkin'; sub: string; ver: number }      // registration id and version; no expiry (the event may move)
+  | { kind: 'event_qr'; sub: string }                  // event id; no expiry; the screen checks the event's time
+  | { kind: 'attend_pass'; sub: string; exp: number }  // event id; 15 minutes; only ever in an httpOnly cookie
+// lib/attendance/code.ts ('server-only')
+export function attendanceCode(eventId: number, at: Date): string   // 8 digits, one per event and minute, from TOKEN_SECRET (HMAC-SHA256)
+export function isCurrentCode(eventId: number, input: string, at: Date): boolean
+// this minute's or the previous one's; accepts spaces and Eastern Arabic digits; constant-time comparison
+```
+
+**Needs first:** A-20.
+
+**Blocks:** A-11, A-12, A-23 to A-27.
+
+**Tests to write:**
+- `attendance.test.sql`: every answer of every function; each time window's edges; a non-admin calling the three admin functions → `42501`; `authenticated` calling `check_in_online` → `42501`; a direct update of `attended_at` by a user or the admin through the API changes nothing; cancelling clears the mark; registering again and scanning the old version → `not_registered`; a waitlisted person can't be marked; `has_attended()` false before, true after, false after undo and for a cancelled event.
+- `attendance-code.test.ts`: same minute → same code; next minute → different; valid through the next minute, invalid after; another event's code invalid; `'١٢٣٤ ٥٦٧٨'` accepted when `12345678` is; 7 digits, letters and empty → false.
+- Tokens: each new kind verifies only as itself; a tampered one fails; an `attend_pass` past `exp` → `expired`.
+
+**Done when:** `supabase test db && npm test -- tests/unit/attendance-code.test.ts` passes.
+
+---
+
+## A-23 · Registrations list with "mark attended" (spec §7.11, §7.12)
+
+**Build:** The on-screen registrations list for one event, which doesn't exist yet (only its CSV does), with the manual mark and undo. Arabic only.
+
+**Files:** `app/admin/events/[id]/registrations/page.tsx`, `components/admin/RegistrationsTable.tsx`, `app/admin/attendance-actions.ts`, a link from `app/admin/events/[id]/page.tsx`, `tests/unit/registrations-table.test.tsx`, `tests/db/attendance-actions.test.ts`.
+
+**Interfaces — produces:**
+```ts
+// app/admin/attendance-actions.ts ('use server'); every action calls requireAdmin() first, then the caller's own client
+export async function markAttended(registrationId: number): Promise<{ result: 'marked' | 'already' | 'not_registered' | 'not_open' | 'not_found' }>
+export async function unmarkAttended(registrationId: number): Promise<{ result: 'unmarked' | 'not_marked' | 'not_found' }>
+```
+- Columns: name, email, major, level, gender, status, registered at, waitlist position, attendance (time and method, or the button). Same order as the CSV (A-14). A search box by name or email. A line "N of M attended".
+- Undo asks first (`ConfirmDialog`) and says that the talent form closes for this person if this was their only event.
+- The button shows only for registered people, from 3 hours before the start.
+
+**Needs first:** A-22.
+
+**Blocks:** A-29.
+
+**Tests to write:** a non-admin is turned away from the page and both actions; mark → the row shows «يدوي» and the count goes up; undo → back; waitlisted and cancelled rows have no button; two quick clicks → one mark; search narrows the list; more than 1000 registrations are all listed.
+
+**Done when:** `npm test -- tests/unit/registrations-table.test.tsx && npm run test:db -- tests/db/attendance-actions.test.ts` passes.
+
+---
+
+## A-24 · Door scanner (spec §7.12)
+
+**Build:** The check-in page for an in-person event: the phone's camera reads each attendee's QR and shows the answer. Arabic only.
+
+**Files:** `app/admin/events/[id]/check-in/page.tsx`, `components/admin/DoorScanner.tsx`, `lib/attendance/decode.ts`, `app/admin/attendance-actions.ts` (add), a link from the event page, `tests/unit/door-scanner.test.tsx`; extend `tests/db/attendance-actions.test.ts`.
+
+**Interfaces — produces:**
+```ts
+// app/admin/attendance-actions.ts (add)
+export async function checkIn(eventId: number, scanned: string): Promise<{
+  result: 'checked_in' | 'already' | 'wrong_event' | 'not_registered' | 'not_open' | 'not_found' | 'invalid'; name?: string; at?: string }>
+// verifyToken(scanned, 'checkin') fails → 'invalid', nothing written; name only for 'checked_in' and 'already'
+// lib/attendance/decode.ts (browser)
+export function decodeQr(frame: ImageData): string | null    // package `jsqr`: Safari on iPhone has no built-in QR reader
+```
+- Rear camera; keeps scanning after each answer. The same code isn't sent again within 5 seconds.
+- Each answer: large text, an icon and a colour, read out by screen readers; the name in `<Bdi>`.
+- Camera refused or missing → says so and links to the registrations list (A-23).
+- The camera stops when the page is left or hidden. No frame ever leaves the phone.
+
+**Needs first:** A-22, A-23.
+
+**Blocks:** launch.
+
+**Tests to write:** the action's answers for a valid, repeated, other-event, cancelled, tampered and `cancel`-kind code; a non-admin is refused; the component (camera and decoder mocked) shows each answer, sends one request for a code held in view, and shows the fallback when the camera is refused.
+
+**Done when:** the tests pass, and on a preview an iPhone (Safari) and an Android phone each check in a printed QR and one on another phone's screen.
+
+---
+
+## A-25 · Personal QR on the account page and in emails (spec §7.12)
+
+**Build:** Each in-person registration's own QR, on `/account` and in the confirmation and "you have a seat" emails.
+
+**Files:** `lib/attendance/qr.ts`, `components/account/CheckInQr.tsx`, `components/account/MyEvents.tsx`, `lib/account/queries.ts`, `lib/email/{render,send,types}.ts`, `lib/email/templates/parts.tsx`, strings, and their tests.
+
+**Interfaces — produces:**
+```ts
+// lib/attendance/qr.ts ('server-only', package `qrcode`)
+export async function qrSvg(text: string): Promise<string>
+export async function qrPng(text: string): Promise<Buffer>
+// OutgoingEmail.attachments entries become { filename: string; content: string | Buffer; contentId?: string }
+```
+- The QR holds only `signToken({ kind: 'checkin', sub, ver })`: no name, no email.
+- Account page: shown for registered, in-person events that haven't ended; dark on white with a quiet margin, at least 240 px, with a text label. Never for a waitlist place.
+- Email: an inline image (`contentId`), because many mail apps block `data:` images. Below it: a link to `/{locale}/account` for when images are off. Check the inline-image field names in Resend's and Nodemailer's docs on the day.
+- Online events: no QR on the page or in the email.
+
+**Needs first:** A-22.
+
+**Blocks:** launch.
+
+**Tests to write:** the PNG decodes (`jsqr`) to a token that verifies as `checkin` with the right id and version; the account page shows a QR for a registered in-person event and none for online, waitlisted or ended ones; both emails, in both languages, carry the image and the account link for an in-person event and neither for an online one; the `.ics` is still attached.
+
+**Done when:** the tests pass, and a real confirmation email shows a scannable QR in Gmail (web and phone) and on an iPhone.
+
+---
+
+## A-26 · Online QR screen, short code and attendance page (spec §7.12)
+
+**Build:** The private screen a Hisn team member shows during an online event, and the page where an attendee confirms after scanning or typing the code. Both languages.
+
+**Files:**
+- `app/[locale]/attend/screen/page.tsx`, `components/attendance/QrScreen.tsx`, `app/api/attend/screen/route.ts`
+- `app/api/attend/route.ts`
+- `app/[locale]/events/[id]/attend/page.tsx`, `components/attendance/AttendForm.tsx`, `app/events/[id]/attend-actions.ts`
+- A "copy the QR screen link" button on `app/admin/events/[id]/page.tsx`, for online events
+- Links to the attendance page from the event page and `/account`; `lib/routing/missing.ts`; strings; tests
+
+**Interfaces — produces:**
+```ts
+// GET /[locale]/attend/screen?t=<event_qr token>: the event's title, the QR and the 8-digit code (4 + 4), changing every minute
+// GET /api/attend/screen?t=…  → { state: 'open', code, qr /* svg */, nextAt } | { state: 'before' | 'ended' }; bad token → 404; no-store
+// GET /api/attend?e=<event id>&c=<code>&l=<locale>   (what the QR holds)
+//   current code, event under way → httpOnly, Secure, SameSite=Lax cookie with an attend_pass for 15 minutes
+//   always redirects to /{l}/events/{e}/attend; records nothing (HR-5)
+// app/events/[id]/attend-actions.ts ('use server')
+export async function confirmAttendance(eventId: number, code: string | null): Promise<
+  { result: 'checked_in' | 'already' | 'not_registered' | 'not_open' | 'wrong_code' | 'signed_out' }>
+```
+- **Screen:** no sign-in needed; whoever has the link can show it. Works only for a published online event, from `starts_at` to `ends_at`; before and after it says so and shows no code. No name, count or other personal data. Not indexed, and linked from nowhere public.
+- **Attendance page:** signed out → sign-in link with `returnTo` back here. Not registered → says so, links to the event. A valid pass → "confirm attendance". No pass → the code field (`inputMode="numeric"`), which also covers people watching on their phone.
+- **`confirmAttendance`:** session first; then a valid pass for this event, or `isCurrentCode`; otherwise `wrong_code` and **no database call**. Then `check_in_online` with the service key and the session's own user id, never one from the browser. Clears the cookie on success.
+- A typed code counts only while the event is running; a pass until it expires.
+
+**Needs first:** A-22, A-25 (`qrSvg`).
+
+**Blocks:** A-29.
+
+**Tests to write:**
+- Screen: a tampered token or a `checkin` token → 404; before, during and after the event; an in-person or cancelled event shows no code; the response holds only the listed keys.
+- Scan: a current code sets the cookie and writes nothing to the database; an old code sets no cookie; `l=fr` goes to `/ar`; the redirect never leaves the site.
+- Confirm: a pass works after the code has changed; another event's pass → `wrong_code`; a wrong code → `wrong_code` and the registration row is unchanged; the previous minute's code works; signed out, not registered, waitlisted and already confirmed each give their own answer.
+- The page in `/ar` and `/en`: the code field accepts Eastern Arabic digits; errors sit beside it.
+
+**Done when:** the tests pass, and on a preview a phone scans the QR off a shared screen, signs in with a new code, and is marked as attended.
+
+---
+
+## A-27 · "Your talent form is open" email (spec §10.7)
+
+**Build:** One email per person after their first attended event ends, sent by the existing cron.
+
+**Files:** `supabase/migrations/<timestamp>_talent_open.sql`, `supabase/tests/talent_open.test.sql`, `lib/email/{types,subject,render,outbox}.ts`, `lib/email/templates/{ar,en}/TalentOpen.tsx`, `app/api/cron/flush-email/route.ts`, strings, `tests/db/talent-open.test.ts`; extend the template tests.
+
+**Interfaces — produces:**
+- `email_deliveries.kind` also allows `talent_open`; unique index on `(lower(trim(email))) where kind = 'talent_open'`: the database itself allows one per person.
+- `queue_talent_open(p_limit int) returns setof bigint` (registration ids), `service_role` only. For each person, the registration of the earliest-ended event they attended, when that event is published and has ended, and there is no `talent_submission_log` row, no earlier `talent_open` delivery, and no `email_unsubscribes` row with source `bounce` or `complaint`. Any other unsubscribe is ignored. The locale is `profiles.locale`. On conflict do nothing.
+- Cron, in this order: `flushStale()`; then, only when `TALENT_FORM_OPEN`, `queue_talent_open(100)` and `flushOutboxFor(ids)`. An error in the second part is reported and never stops the first.
+- `talent_open` joins the outbox's transactional kinds. Just before sending, a person who now has a log row → `skipped`.
+- `TalentOpenProps = { name: string; event: EventEmailData; talentUrl: string }`, `talentUrl` = `{SITE_URL}/{locale}/talent`. No unsubscribe header: it isn't an announcement.
+
+**Needs first:** A-11 (`TALENT_FORM_OPEN`), A-22. A-18 supplies the bounce and complaint rows.
+
+**Blocks:** A-29.
+
+**Tests to write:**
+- SQL: attended and ended → queued once; a second run → nothing; a second attended event → nothing; not ended, not attended, cancelled event → nothing; submitted or withdrawn → nothing; unsubscribed by `link` or `profile` → queued; `bounce` or `complaint` → nothing; marked after the event ended → queued; two runs at the same time → one row.
+- Cron: flag closed → nothing queued; flag open → sent in the same run; a failure in the talent part leaves the other emails sent.
+- Submitted between queueing and sending → `skipped`.
+- Both templates: `dir`, the subject, the link's language; an Arabic name inside the English email is wrapped.
+
+**Done when:** `supabase test db && npm run test:db -- tests/db/talent-open.test.ts` passes.
+
+---
+
+## A-28 · Final talent form (spec §7.7; replaces D1-17)
+
+**Build:** `/[locale]/talent` with the Google Form's sections and branches, the CV upload and the attendance gate, reusing #56's finished parts.
+
+**Take from #56** (branch `dev1/D1-17-talent-form`), with their tests: `TalentArea` (sign-in link, per-user key), `TalentJoin` (returning person, resubmit, withdraw), `SuccessScreen`, the consent region and checkbox, the read-only profile block, `loadProfileAndTalent`, the error, focus and double-submit handling, and the `talent.*` strings that still apply. **Leave:** `lib/talent/stand-ins.ts`, the fixture's seven provisional fields, the flat field rendering and its label keys. Don't merge #56; close it once this task is merged, with a link to this task's PR.
+
+**Files:** `app/[locale]/talent/{page,TalentArea,TalentForm,TalentJoin,SuccessScreen,SectionFields,CvUpload}.tsx`, `lib/account/queries.ts`, strings, `components/home/TalentBand.tsx` and the talent copy that says anyone can join, `tests/unit/talent-form.test.tsx`, `tests/unit/talent-page.test.tsx`.
+
+- States: form closed → «يفتح قريبًا»; signed out → sign-in link; signed in, not attended → "opens after you attend an event" and a link to the events; attended → the form; submitted or withdrawn → #56's status view, which shows whatever the attendance.
+- One section per step, in the form's order, with next and back, a progress line, and focus on each step's heading. Next checks that step only. Changing the branch drops the other branch's answers. Answers stay in memory only: never in the URL, storage or logs.
+- Choices are radio buttons and checkboxes in a `fieldset`; "other" opens a text field.
+- Above the form, read-only: the profile, and whether the person is subscribed to announcements ("can we contact you"), with a link to the account.
+- **CV:** a file input for PDFs. `cvProblem` with the first bytes as soon as a file is chosen; on submit `startCvUpload`, then `PUT` to the link with progress, then `submitTalent` with the path. An upload that already succeeded isn't repeated when only the submit fails; choosing another file uploads again.
+- The browser needs the `hisn-talent` storage address to be reachable; no key is ever sent to it.
+
+**Needs first:** A-11, A-21.
+
+**Blocks:** A-29.
+
+**Tests to write:** #56's tests that still apply, plus: each state above; a student never sees a graduate section, and the reverse; switching branch drops the old answers from what is sent; next is blocked by that step's errors only; every option of every question renders, in the form's order, in both languages; no control for email, name, major, level, gender, programs, event name or contact (HR-2); a 6 MB file, a PNG and a fake PDF are refused before any request; upload failure keeps every answer; submit failure doesn't upload twice; `not_attended` from the server shows its message; `/en` shows the English consent, then the binding Arabic one.
+
+**Done when:** `npm test -- tests/unit/talent-form.test.tsx tests/unit/talent-page.test.tsx` passes; on a preview, a submission with a CV against `hisn-dev` succeeds in both languages at 320 px and on a desktop; #56 is closed.
+
+---
+
+## A-29 · Full journey test (replaces #54's skipped talent test)
+
+**Build:** One Playwright journey from registration to a submitted talent form, in the `@talent-open` run.
+
+**Files:** `tests/e2e/talent-journey.spec.ts`, `tests/fixtures/cv.pdf` (a small, fake PDF).
+
+- **Online:** a new person with a `…@gmail.test` address registers for an online event under way (created by the test) → `/ar/talent` says it opens after attending → a second browser opens the private screen link → the person types a wrong code (nothing changes), then the shown one, and confirms → the test moves the event's end into the past and calls the cron with `CRON_SECRET` → the "your talent form is open" email arrives → its link opens the form → student branch, a CV, consent, submit → success → `/ar/account` shows submitted → the cron again → no second email.
+- **Backup:** the admin marks a second person in the registrations list → that person fills the graduate branch on `/en/talent`.
+- **Refused:** a person who never attended sees no form.
+- The door scan needs a camera: it is covered by A-24's tests and the real-phone check in A-17.
+
+**Needs first:** D2-16 (#54 merged), A-23, A-26, A-27, A-28.
+
+**Blocks:** A-30.
+
+**Done when:** both `e2e` runs are green in CI (the run-2 command is in A-7).
+
+---
+
+## A-30 · Final consent and privacy text, then open the form (was "Floating"; plan T23)
+
+**Build:** The last step before launch. Until it, `TALENT_FORM_OPEN` stays unset in production.
+
+**Files:** `content/talent-consent/v1.ar.md`, `content/talent-consent/v1.en.md`, the privacy and talent strings in `lib/i18n/ar.json` and `lib/i18n/en.json`.
+
+- [ ] Replace `content/talent-consent/v1.ar.md` with the founder's text (binding) and `v1.en.md` with its English translation, which you draft and the founder approves, and which states that the Arabic text prevails. No «مؤقت» in either.
+- [ ] The consent covers what is now collected: the answers, the CV and the attended events, all sent to partner companies.
+- [ ] The privacy page says the same: attendance marks, CVs, who sees them, and deletion (spec §7.10).
+- [ ] Approve the talent, attendance and email strings in both languages; `npm run check:content` passes.
+- [ ] `hisn-talent` has both migrations; its URL and anon key are in Vercel production env; the service key is only in `.env.owner.local`.
+- [ ] A-10 to A-13, A-15, A-18 and A-20 to A-29 are merged; #56 is closed.
+- [ ] Set `TALENT_FORM_OPEN=true` in Vercel production env and redeploy.
+
+**Needs first:** every task in the build order; A-15; the founder's text and their approval of the English translation.
+
+**Blocks:** A-17 (launch).
+
+**Done when:** on the private production address, an attendee submits with a CV, and `export-talent` shows the row and the file. Then purge the test entry.
 
 ---
 

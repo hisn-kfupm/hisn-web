@@ -1,15 +1,15 @@
 # حصن (Hisn) — hisn-web
 
 The phase 2 site for Hisn, a KFUPM initiative on defense industries: departments, events calendar with registration
-and waitlist, emails, recordings library, قاعدة المواهب (talent database), admin. Launches in **Arabic and English** (spec revision 2.3);
+and waitlist, emails, recordings library, قاعدة المواهب (talent database), admin. Launches in **Arabic and English** (spec revision 2.4);
 the admin area is Arabic only. Next.js App Router + TypeScript, Supabase, Tailwind v4, Vercel.
 
 Spec: `docs/superpowers/specs/2026-11-10-hisn-phase2-design.md` (§). Plan: `docs/superpowers/plans/2026-11-12-hisn-phase2.md` (T).
 
 ## Task files
 
-Each person follows their own file in `docs/tasks/`: `abdulaziz.md` (A-n), `dev-1.md` (Abdulrahman, D1-n),
-`dev-2.md` (Abdullah, D2-n). Each task gives files, interfaces, tests and a "Done when" command. Interfaces are exact;
+Every remaining task is Abdulaziz's, in `docs/tasks/abdulaziz.md` (A-n; see "Talent and attendance: build order").
+`dev-1.md` (Abdulrahman, D1-n) and `dev-2.md` (Abdullah, D2-n) are kept as the record of what was built. Each task gives files, interfaces, tests and a "Done when" command. Interfaces are exact;
 don't rename them. Work only on the task you were asked about; check "Needs first" and use the documented stub if a dependency hasn't merged.
 
 ## Tests first, always
@@ -34,11 +34,14 @@ Write the task's listed tests → run them and see them fail → implement → r
   fallback Arabic event text inside English text.
 - **HR-1:** developers can never read talent data. Nothing but `app/talent/actions.ts` imports `lib/db/talent`
   (lint rule + test). Talent inserts request no returned row (no `.select()`). Never add a read policy. Never log talent data.
+  The same holds for CV files (bucket `talent-cvs`, PDF only, 5 MB): the site may upload, never read, list or delete.
 - **HR-2:** the talent form never asks for email, Arabic name, major, academic level or gender; the server copies them from the profile.
 - **HR-4:** no code path writes `profiles.is_admin`.
+- **HR-9:** the talent form opens only for people marked as attended (`has_attended()`), checked on the server. No email-domain check.
+- **Attendance** (spec §7.12): door QR, online QR + 8-digit code, manual mark. `check_in_online` is `service_role` only. A wrong code changes nothing.
 - **HR-5:** signed links act only on POST; GET renders a confirm page.
 - **HR-8:** the talent form opens only when `TALENT_FORM_OPEN=true`, and only with final consent text in both languages
-  (`v1.ar.md` is binding; `v1.en.md` is its translation and says the Arabic prevails).
+  (`v1.ar.md` is binding; `v1.en.md` is its translation and says the Arabic prevails). It stays closed until A-30; launch waits for it.
 - Sign-in: 6-digit OTP, 10-minute expiry, resend after 60 s. `returnTo` accepts only same-site relative paths.
 - Almost full: `ALMOST_FULL_RATIO = 0.2`; `0 < seatsLeft ≤ max(1, floor(capacity × 0.2))`.
 - Announcement batches ≤ 100; idempotency key `{kind}-event-{id}-run-{r}-batch-{n}`.
