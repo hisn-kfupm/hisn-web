@@ -10,6 +10,7 @@ import { MobileMenu } from '@/components/MobileMenu'
 import { departmentNav, primaryNav } from '@/components/nav-items'
 
 // the layout's profile overlay (D2-7) calls saveProfile, a server action whose module is server-only
+// (and getSession, mocked above)
 vi.mock('@/app/account/actions', () => ({ saveProfile: vi.fn() }))
 
 function files(dir: string): string[] {

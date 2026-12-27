@@ -2,6 +2,8 @@
 
 **Feature-complete:** Wed 25 Nov 2026 · **Launch:** Mon 30 Nov 2026 · **Deadline:** Tue 1 Dec 2026
 **Your dates:** Thu 12 Nov – Mon 30 Nov
+> **27 Dec 2026 (spec revision 2.4):** no open tasks here. Every remaining task is Abdulaziz's, in `docs/tasks/abdulaziz.md`. D1-17 is replaced by A-28.
+
 **References:** Spec `docs/superpowers/specs/2026-11-10-hisn-phase2-design.md` (§ numbers below). Plan `docs/superpowers/plans/2026-11-12-hisn-phase2.md` (T numbers below).
 
 ## Summary
@@ -253,7 +255,7 @@ export function findPlaceholders(paths: string[]): { file: string; where: string
 export function Bdi(props: { children: React.ReactNode; lang?: Locale }): JSX.Element
   // renders <bdi>{children}</bdi>; with lang → <bdi lang={lang} dir={dirFor(lang)}>
 export function Header(props: { locale: Locale; session: { email: string } | null }): JSX.Element
-export function Footer(props: { locale: Locale }): JSX.Element   // contains <NewsletterForm/> slot (D1-6), link localePath(locale, '/privacy'), mailto:Contact@Hisn-sa.org
+export function Footer(props: { locale: Locale }): JSX.Element   // contains <NewsletterForm/> slot (D1-6), link localePath(locale, '/privacy'), mailto:hisn@kfupm.edu.sa
 export function LanguageSwitcher(props: { locale: Locale }): JSX.Element   // 'use client'
 
 // lib/i18n/paths.ts
@@ -326,7 +328,7 @@ export function NewsletterForm(props: { locale: Locale }): JSX.Element   // hidd
 export const TALENT_RETENTION_MONTHS: number | null = null
 ```
 - Consumes: SQL `newsletter_signup(p_email text, p_source text default 'footer', p_locale text default 'ar') returns void` (Abdulaziz, A-5; `p_locale` added by A-19), called as `(await supabaseProdServer()).rpc('newsletter_signup', { p_email, p_source: 'footer', p_locale })`. It stores `p_locale` in `signups.locale`. Direct inserts into `signups` are not allowed; this function is the only way in.
-- Privacy page (`/ar/privacy`, `/en/privacy`): sections from spec §7.10, text from `t(locale, …)`. The Arabic text is binding: `/en/privacy` opens with `t('en', 'privacy.arabicPrevails')` ("This is a translation; the Arabic text prevails." or your approved wording); the key exists in both files for key parity but is rendered only on `/en`. Retention paragraph: when `TALENT_RETENTION_MONTHS === null` → `t(locale, 'privacy.retention.unset')`; otherwise `t(locale, 'privacy.retention.set', { months: TALENT_RETENTION_MONTHS })`. Contact address `Contact@Hisn-sa.org` wrapped in `<Bdi>`. `generateMetadata` returns `alternates: alternatesFor('/privacy')`.
+- Privacy page (`/ar/privacy`, `/en/privacy`): sections from spec §7.10, text from `t(locale, …)`. The Arabic text is binding: `/en/privacy` opens with `t('en', 'privacy.arabicPrevails')` ("This is a translation; the Arabic text prevails." or your approved wording); the key exists in both files for key parity but is rendered only on `/en`. Retention paragraph: when `TALENT_RETENTION_MONTHS === null` → `t(locale, 'privacy.retention.unset')`; otherwise `t(locale, 'privacy.retention.set', { months: TALENT_RETENTION_MONTHS })`. Contact address `hisn@kfupm.edu.sa` wrapped in `<Bdi>`. `generateMetadata` returns `alternates: alternatesFor('/privacy')`.
 
 **Stub until A-5 merges:** none needed for the unit tests (mock the client). Run the `tests/db` test once A-5 is on `main`.
 
@@ -345,7 +347,7 @@ export const TALENT_RETENTION_MONTHS: number | null = null
   - `{ email: 'a@b.com', locale: 'fr' }` → `{ ok: false, reason: 'invalid' }`, `rpc` called 0 times.
   - `rpc` returns `{ error: { code: '22023' } }` for `{ email: 'a@b.c', locale: 'ar' }` → `{ ok: false, reason: 'invalid' }`.
 - `tests/db/newsletter.test.ts`: calling `subscribeNewsletter` twice with `x@test.com` → both `{ ok: true }`; `select count(*) from signups where lower(email) = 'x@test.com'` = 1. Subscribing `y@test.com` with `locale: 'en'` → its `signups.locale = 'en'`.
-- `tests/unit/privacy.test.tsx`: rendered with locale `ar`, the page text contains `'Contact@Hisn-sa.org'` and the text of `t('ar', 'privacy.retention.unset')`; rendered with locale `en`, it contains `'Contact@Hisn-sa.org'` and the text of `t('en', 'privacy.retention.unset')`, and starts with the text of `t('en', 'privacy.arabicPrevails')`; rendered with locale `ar`, it does not contain the text of `t('ar', 'privacy.arabicPrevails')`.
+- `tests/unit/privacy.test.tsx`: rendered with locale `ar`, the page text contains `'hisn@kfupm.edu.sa'` and the text of `t('ar', 'privacy.retention.unset')`; rendered with locale `en`, it contains `'hisn@kfupm.edu.sa'` and the text of `t('en', 'privacy.retention.unset')`, and starts with the text of `t('en', 'privacy.arabicPrevails')`; rendered with locale `ar`, it does not contain the text of `t('ar', 'privacy.arabicPrevails')`.
 
 **Done when:** `npm test -- tests/unit/newsletter.test.ts tests/unit/privacy.test.tsx && npm run test:db -- tests/db/newsletter.test.ts` passes.
 
@@ -906,6 +908,8 @@ export async function deleteEvent(id: number): Promise<{ ok: boolean; reason?: '
 ---
 
 ## D1-17 · Talent page and form (plan T20)
+
+> **Replaced by A-28 (27 Dec 2026).** PR #56 isn't merged: A-28 reuses its sign-in, consent, success, resubmit and withdraw parts, and closes it. The text below is kept for reference only; the "any signed-in person" rule and the flat field list no longer hold.
 
 **Date:** Sat 28 Nov.
 

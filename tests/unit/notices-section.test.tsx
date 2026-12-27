@@ -5,6 +5,8 @@ import { render, screen } from '@testing-library/react'
 const data = vi.hoisted(() => ({
   startedAt: null as string | null,
   progress: {} as Record<string, { total: number; sent: number; failed: number; queued: number }>,
+  /** how many a cancellation would reach now (D2-14's cancellationRecipientCount) */
+  pending: 0,
 }))
 vi.mock('@/lib/db/prod', () => ({
   supabaseProdServer: async () => ({
@@ -13,6 +15,7 @@ vi.mock('@/lib/db/prod', () => ({
 }))
 vi.mock('@/lib/email/announce', () => ({
   announcementProgress: async (_id: number, kind: string) => data.progress[kind] ?? { total: 0, sent: 0, failed: 0, queued: 0 },
+  cancellationRecipientCount: async () => data.pending,
 }))
 vi.mock('@/app/admin/actions', () => ({}))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
@@ -33,6 +36,7 @@ const canPreview = (kind: 'announcement' | 'event_cancelled' | 'event_changed') 
 beforeEach(() => {
   data.startedAt = null
   data.progress = {}
+  data.pending = 0
 })
 
 describe('NoticesSection', () => {
@@ -68,6 +72,28 @@ describe('NoticesSection', () => {
     expect(panel('event_changed')).toBeNull()
     expect(canPreview('event_cancelled')).toBe(false)
     expect(panel('event_cancelled')?.textContent).toContain(t('ar', 'admin.progress', { sent: fmtNum(3, 'ar'), total: fmtNum(3, 'ar') }))
+  })
+
+  // review fix (1 Dec): a cancelled event published again, and cancelled a second time
+  it('cancelled a second time, with people registered since the first was sent: a second cancellation can start', async () => {
+    data.progress.event_cancelled = { total: 3, sent: 3, failed: 0, queued: 0 }
+    data.pending = 2
+    await show('cancelled', 5)
+    expect(canPreview('event_cancelled')).toBe(true)
+  })
+
+  it('cancelled with a cancellation still being sent: no second one until it is done, whoever is waiting', async () => {
+    data.progress.event_cancelled = { total: 3, sent: 1, failed: 0, queued: 2 }
+    data.pending = 1
+    await show('cancelled', 4)
+    expect(canPreview('event_cancelled')).toBe(false)
+  })
+
+  it('published again after a cancellation was sent: cancel & notify is offered again', async () => {
+    data.progress.event_cancelled = { total: 3, sent: 3, failed: 0, queued: 0 }
+    data.pending = 1
+    await show('published', 4)
+    expect(canPreview('event_cancelled')).toBe(true)
   })
 
   it('a change notice under way: its progress, and no new one until it is done', async () => {

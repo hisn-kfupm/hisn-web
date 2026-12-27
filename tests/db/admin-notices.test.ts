@@ -178,12 +178,31 @@ describe('notice actions, more', () => {
     expect(await notifyChangeAction(event)).toStrictEqual({ error: 'in_progress' })
   })
 
-  it('refusals come back as answers: announcing a draft is not_published, telling a cancellation twice already_started', async () => {
+  it('refusals come back as answers: announcing a draft is not_published; a second cancellation is in_progress while the first is queued, already_started once it went to everyone', async () => {
     expect(await sendAnnouncementAction(await newEvent({ status: 'draft' }))).toStrictEqual({ error: 'not_published' })
     const event = await newEvent()
     await registrant(event, 'registered')
     expect(await cancelAndNotifyAction(event)).toStrictEqual({ ok: true, total: 1 })
+    expect(await cancelAndNotifyAction(event)).toStrictEqual({ ok: false, reason: 'in_progress' })
+    await continueAction(event, 'event_cancelled', false)
     expect(await cancelAndNotifyAction(event)).toStrictEqual({ ok: false, reason: 'already_started' })
+  })
+
+  // review fix (1 Dec): a cancelled event published again, and cancelled a second time
+  it('published again after its cancellation was sent, then cancelled again: the preview counts only those registered since, and cancel & notify tells them', async () => {
+    const event = await newEvent()
+    await registrant(event, 'registered')
+    await registrant(event, 'waitlisted')
+    expect(await cancelAndNotifyAction(event)).toStrictEqual({ ok: true, total: 2 })
+    await continueAction(event, 'event_cancelled', false)
+    await query("update events set status = 'published' where id = $1", [event])
+    const since = await registrant(event, 'registered')
+    expect((await previewNotice(event, 'event_cancelled')).recipients).toBe(1)
+    send.sendBatch.mockClear()
+    expect(await cancelAndNotifyAction(event)).toStrictEqual({ ok: true, total: 1 })
+    const run = await continueAction(event, 'event_cancelled', false)
+    expect(run).toMatchObject({ sent: 1, failed: 0, remaining: 0 })
+    expect(send.sendBatch.mock.calls.flatMap(([ms]) => (ms as { to: string }[]).map((m) => m.to))).toStrictEqual([since.email])
   })
 
   it('an input that is not an event id or a notice kind is refused before anything is read', async () => {
