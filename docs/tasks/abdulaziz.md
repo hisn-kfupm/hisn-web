@@ -22,7 +22,6 @@
 | `requireAdmin` | Abdulrahman (D1-13) | Tue 24 Nov |
 | Content shape, one department, hero quote and image | Marketing | Thu 12 Nov |
 | Final copy for all six departments | Marketing | Thu 19 Nov |
-| Talent field list: the Google Form's content, pages 2–11 | You | before A-11 |
 | Talent consent text, covering the CV and attended events | Founder | no date yet; blocks A-30 and launch |
 
 **Waiting on you:**
@@ -35,7 +34,7 @@
 
 ### Talent and attendance: build order
 
-Decisions of 27 Dec 2026 (spec revision 2.4, §7.7, §7.12, §8.9, §10.7). All tasks are yours.
+Decisions of 27 Dec 2026 (spec revisions 2.4 and 2.5, §7.7, §7.12, §8.9, §10.7). All tasks are yours.
 
 | Order | Task | New or changed | Needs first |
 |---|---|---|---|
@@ -43,21 +42,22 @@ Decisions of 27 Dec 2026 (spec revision 2.4, §7.7, §7.12, §8.9, §10.7). All 
 | 2 | A-20 · Spec 2.4 and task files | new | – |
 | 3 | A-21 · Dialog fix from #56 | new | – |
 | 4 | A-22 · Attendance database and codes | new | A-20 |
-| 5 | A-10 · Talent schema and CV bucket | changed | A-20 |
-| 6 | A-23 · Registrations list with "mark attended" | new | A-22 |
-| 7 | A-24 · Door scanner | new | A-22, A-23 |
-| 8 | A-25 · Personal QR on the account page and in emails | new | A-22 |
-| 9 | A-26 · Online QR screen, short code and attendance page | new | A-22, A-25 |
-| 10 | A-11 · Talent fields, consent, flags and server actions | changed | A-10, A-22, the Google Form's content |
-| 11 | A-27 · "Your talent form is open" email | new | A-11, A-22 |
-| 12 | A-18 · Bounce and complaint webhook | changed | – |
-| 13 | A-28 · Final talent form (replaces D1-17; then close #56) | new | A-11, A-21 |
-| 14 | A-12 · Talent export with CVs | changed | A-10, A-11, A-22 |
-| 15 | A-13 · Talent purge with CVs | changed | A-10, A-12 |
-| 16 | A-29 · Full journey test | new | 1, A-23, A-26, A-27, A-28 |
-| 17 | A-30 · Final consent and privacy text, then open the form | changed (was "Floating") | everything above, A-15, the founder's text |
+| 5 | A-31 · Profile: دبلوم and the form's majors | new | A-20 |
+| 6 | A-10 · Talent schema and CV bucket | changed | A-20, A-31 |
+| 7 | A-23 · Registrations list with "mark attended" | new | A-22 |
+| 8 | A-24 · Door scanner | new | A-22, A-23 |
+| 9 | A-25 · Personal QR on the account page and in emails | new | A-22 |
+| 10 | A-26 · Online QR screen, short code and attendance page | new | A-22, A-25 |
+| 11 | A-11 · Talent fields, consent, flags and server actions | changed | A-10, A-22 |
+| 12 | A-27 · "Your talent form is open" email | new | A-11, A-22 |
+| 13 | A-18 · Bounce and complaint webhook | changed | – |
+| 14 | A-28 · Final talent form (replaces D1-17; then close #56) | new | A-11, A-21 |
+| 15 | A-12 · Talent export with CVs | changed | A-10, A-11, A-22 |
+| 16 | A-13 · Talent purge with CVs | changed | A-10, A-12 |
+| 17 | A-29 · Full journey test | new | 1, A-23, A-26, A-27, A-28 |
+| 18 | A-30 · Final consent and privacy text, then open the form | changed (was "Floating") | everything above, A-15, the founder's text |
 
-Then launch (A-17). Orders 3 to 9 don't need the Google Form's content.
+Then launch (A-17).
 
 ### Rules for every task
 
@@ -561,17 +561,17 @@ Languages (columns from A-19): users whose number is divisible by 4 (`u04`, `u08
 
 ## A-10 · Talent schema and CV bucket (plan T19)
 
-**Changed 27 Dec:** adds `cv_path` and the private CV bucket (spec §8.9).
+**Changed 27 Dec:** adds `cv_path` and the private CV bucket (spec §8.9), and the one read function for people editing their own answers (spec §9.2). Major and degree codes are those of A-31.
 
 **Build:** The `hisn-talent` table with insert-only access for the site's key, checks for submissions and withdrawals, the private export view, the upload-only bucket for CV files, and fake talent seed data for local, CI and `hisn-dev`.
 
 **Files:**
-- `talent/migrations/0001_talent.sql`, `talent/migrations/0002_cv_bucket.sql`
+- `talent/migrations/0001_talent.sql`, `talent/migrations/0002_cv_bucket.sql`, `talent/migrations/0003_own_entry.sql`
 - `talent/seed.sql`
 - `supabase/tests/talent.test.sql`, `tests/db/talent-cv.test.ts`
 
 **Interfaces — produces:**
-- `talent_entries(id bigint identity pk, user_id uuid not null, kind text not null check (kind in ('submission','withdrawal')), email text, full_name_ar text, major_code text check (major_code in (<majors codes>)), major_other text, academic_level_code text check (academic_level_code in ('BACHELOR','MASTER','PHD')), gender text check (gender in ('male','female')), answers jsonb, cv_path text, fields_version text, consent boolean, consent_version text, consent_locale text check (consent_locale in ('ar','en')), consented_at timestamptz not null default now(), created_at timestamptz not null default now())`.
+- `talent_entries(id bigint identity pk, user_id uuid not null, kind text not null check (kind in ('submission','withdrawal')), email text, full_name_ar text, major_code text check (major_code in (<majors codes>)), major_other text, academic_level_code text check (academic_level_code in ('DIPLOMA','BACHELOR','MASTER','PHD')), gender text check (gender in ('male','female')), answers jsonb, cv_path text, fields_version text, consent boolean, consent_version text, consent_locale text check (consent_locale in ('ar','en')), consented_at timestamptz not null default now(), created_at timestamptz not null default now())`.
 - Check `talent_kind_shape`:
   - `kind = 'submission'` → `email, full_name_ar, major_code, academic_level_code, gender, answers, fields_version, consent_version` not null, `consent = true`, `jsonb_typeof(answers) = 'object'`, `pg_column_size(answers) < 20000`, and the same `major_other` rule as `profiles_major_other_chk`: `(major_code = 'OTHER' and major_other is not null and char_length(trim(major_other)) between 2 and 80) or (major_code <> 'OTHER' and major_other is null)` (the `is not null` is required; without it a null `major_other` passes).
   - `kind = 'withdrawal'` → `email, full_name_ar, major_code, major_other, academic_level_code, gender, answers, cv_path, fields_version, consent, consent_version` all null.
@@ -581,13 +581,15 @@ Languages (columns from A-19): users whose number is divisible by 4 (`u04`, `u08
 - **One policy** on `storage.objects`: `talent_cv_insert`, `for insert to anon with check (bucket_id = 'talent-cvs' and name ~ '^[0-9a-f-]{36}/[0-9a-f-]{36}\.pdf$')`. No select, update or delete policy, ever (HR-1).
 - First prove, locally, that `createSignedUploadUrl` and the upload to that link work for `anon` with the insert policy alone. If they need a read policy, stop and decide again; don't add one.
 - Index `(user_id, created_at desc)`.
-- Access: `enable row level security`; `revoke all on talent_entries from anon, authenticated, public`; `grant insert on talent_entries to anon`; `grant usage on sequence talent_entries_id_seq to anon`; policy `talent_insert` `for insert to anon with check (true)`. **No select, update or delete for anyone but the owner's direct connection.**
+- Access: `enable row level security`; `revoke all on talent_entries from anon, authenticated, public`; `grant insert on talent_entries to anon`; `grant usage on sequence talent_entries_id_seq to anon`; policy `talent_insert` `for insert to anon with check (true)`. **No select, update or delete for anyone but the owner's direct connection**, apart from the function below.
+- `own_talent_entry(p_user_id uuid) returns jsonb` (`0003_own_entry.sql`): `stable`, `security definer`, `set search_path = ''`. Takes that person's latest row (`created_at desc, id desc`); a submission → `{ "answers", "fields_version", "cv_path" }`; a withdrawal or no row → null. `revoke execute … from public, authenticated; grant execute … to anon`. It returns nothing else and never more than one person. The database can't check who is asking: the server action passes the id from the verified session (A-11), and the key is never sent to a browser.
 - `create schema private; revoke all on schema private from public, anon, authenticated;`
 - View `private.talent_export`: `select distinct on (user_id) * from talent_entries order by user_id, created_at desc, id desc` wrapped so that rows whose latest `kind = 'withdrawal'` are excluded. Columns: `user_id, email, full_name_ar, major_code, major_other, academic_level_code, gender, answers, cv_path, fields_version, consent_version, consent_locale, consented_at, created_at`.
 - `talent/seed.sql` (fake data, never applied to `hisn-talent`): `SEED.user(1)` two submissions (older and newer), `SEED.user(2)` submission then withdrawal, `SEED.user(3)` one submission; matching `talent_submission_log` rows. Submissions of `SEED.user(1)` and `SEED.user(2)` have `consent_locale = 'ar'`; `SEED.user(3)`'s has `'en'`.
-- After review: apply both files to `hisn-talent` yourself, in order (`psql "<hisn-talent connection string>" -v ON_ERROR_STOP=1 -f talent/migrations/0001_talent.sql`, then `0002_cv_bucket.sql`), then set its URL and anon key in Vercel production env.
+- After review: apply the three files to `hisn-talent` yourself, in order (`psql "<hisn-talent connection string>" -v ON_ERROR_STOP=1 -f talent/migrations/0001_talent.sql`, then `0002_cv_bucket.sql` and `0003_own_entry.sql`), then set its URL and anon key in Vercel production env.
+- **The production talent key** (`TALENT_SUPABASE_ANON_KEY`, production only) is stored in Vercel as **Sensitive**, so nobody can read it back there, and only you hold it. Never share it or use it anywhere else: with `own_talent_entry`, whoever has it and a person's account id can read that person's answers. Previews use `hisn-dev`'s own key. If it may have leaked, replace it in Supabase and Vercel the same day.
 
-**Needs first:** A-7 (`apply-talent.sh`).
+**Needs first:** A-7 (`apply-talent.sh`), A-31 (codes).
 
 **Blocks:** A-11, A-12, A-13, A-28.
 
@@ -600,6 +602,7 @@ Languages (columns from A-19): users whose number is divisible by 4 (`u04`, `u08
 - A submission with `answers = '[]'` → `23514`.
 - A submission with `consent_locale = null` → `23514`; with `consent_locale = 'fr'` → `23514`; with `'en'` → `lives_ok`. A withdrawal with `consent_locale = 'ar'` → `23514`.
 - As postgres, `private.talent_export` returns exactly one row for `SEED.user(1)` (the newer submission), none for `SEED.user(2)`, one for `SEED.user(3)`.
+- As anon, `own_talent_entry`: `SEED.user(1)` → the newer submission's answers; `SEED.user(2)` (withdrawn) → null; an unknown id → null; the result's keys are exactly `answers`, `cv_path`, `fields_version`. As authenticated → `42501`.
 - A submission whose `cv_path` is in another user's folder → `23514`; a withdrawal with a `cv_path` → `23514`.
 - `tests/db/talent-cv.test.ts`, with the anon key: a signed link for `<uuid>/<uuid>.pdf` accepts a small PDF; a file over 5 MB → refused; `image/png` → refused; a path outside the pattern → refused; then download, list, replace and delete of the uploaded file → all refused or empty, and the file is still there (checked with the service key).
 
@@ -609,23 +612,24 @@ Languages (columns from A-19): users whose number is divisible by 4 (`u04`, `u08
 
 ## A-11 · Talent fields, consent, flags and server actions (plan T19)
 
-**Changed 27 Dec:** the provisional seven fields are replaced by the Google Form's questions; attendance and the CV upload are added.
+**Changed 27 Dec:** the provisional seven fields are replaced by the Google Form's questions; attendance, the CV upload and editing one's own old answers are added.
 
-**Build:** The single module that defines the talent sections and fields, the versioned consent text in Arabic (binding) and English (a translation that says the Arabic prevails), the open/closed flag that can never open without final consent in both languages, the CV upload link, and the submit and withdraw actions in the order spec §8.6 fixes.
+**Build:** The single module that defines the talent sections and fields, the versioned consent text in Arabic (binding) and English (a translation that says the Arabic prevails), the open/closed flag that can never open without final consent in both languages, the CV upload link, and the load, submit and withdraw actions in the order spec §8.6 fixes.
 
-**Field list: waiting for the Google Form's content (pages 2–11).** Before starting, add the table here: page, question (Arabic, exact wording), key, kind, required, options, branch, `exportHeader`. If a question needs a kind that isn't below, add the kind here first.
+**Field list:** at the end of this task: the form's exact content, then each question's key, kind, option codes and `exportHeader`. If a question needs a kind that isn't below, add the kind here first.
 
 Rules for the list:
-- Same wording, options, order and sections as the form. No question added, merged or reworded.
-- Left out: email, name, gender, major, degree (from the profile, HR-2); "which programs did you attend" and "event name" (recorded automatically); "can we contact you" (the announcements subscription); the CV question becomes the upload.
+- Same wording, options, order and sections as the form. No question added, merged or reworded. Two changes, approved by the owner: the first line of the intro, and no section for programs (its remaining question, 7, ends section ١, and the later sections are numbered ٢ to ٧).
+- Left out: email, Arabic name, gender, major (question 18), degree (from the profile, HR-2); "which programs did you attend" and "event name" (recorded automatically); "can we contact you" (the announcements subscription); the CV question becomes the upload.
 
 **Files:**
 - `lib/talent/fields.ts`, `lib/talent/consent.ts`, `lib/talent/cv.ts`
 - `content/talent-consent/v1.ar.md` and `content/talent-consent/v1.en.md` (placeholders containing «مؤقت»; the English one includes the sentence that the Arabic text prevails)
-- Modify `lib/db/talent.ts`: add `consent_locale?: 'ar' | 'en'` and `cv_path?: string | null` to `TalentRow`, and `createCvUpload`. The insert and the HR-1 rules stay exactly as they are.
+- Modify `lib/db/talent.ts`: add `consent_locale?: 'ar' | 'en'` and `cv_path?: string | null` to `TalentRow`, `createCvUpload` and `readOwnTalentEntry`. The insert stays exactly as it is. The comment at the top becomes: `// HR-1. The only read allowed is readOwnTalentEntry, for the signed-in person's own id. Never add .select(), another read or a read policy.`
 - Modify `lib/config/flags.ts`
 - `app/talent/actions.ts`
 - `tests/unit/talent-fields.test.ts`, `tests/unit/talent-flags.test.ts`, `tests/db/talent-action.test.ts`
+- Modify `tests/unit/talent-isolation.test.ts`: still one importer and no `.select()`; the only `rpc` name in `lib/db/talent.ts` is `own_talent_entry`
 
 **Interfaces — produces:**
 ```ts
@@ -637,7 +641,9 @@ export type TalentField = {
   key: string; labelKey: StringKey; hintKey?: StringKey; exportHeader: string;
   kind: 'text' | 'textarea' | 'number' | 'date' | 'url' | 'single' | 'multi' | 'scale'; required: boolean;
   options?: TalentOption[]; allowOther?: boolean;              // single and multi; "other" adds free text
-  rules?: { min?: number; max?: number; minItems?: number; maxItems?: number }
+  control?: 'dropdown';                                        // single only; without it, radio buttons
+  rules?: { min?: number; max?: number; minLength?: number; maxLength?: number; minItems?: number; maxItems?: number; pattern?: RegExp;
+            maxByField?: { field: string; max: Record<string, number> } }   // gpa: { field: 'gpa_scale', max: { '4': 4, '5': 5, '100': 100 } }
 }
 export type TalentSection = { key: string; titleKey: StringKey; descriptionKey?: StringKey; branch?: Branch; fields: TalentField[] }
 export const talentSections: TalentSection[]                   // in the form's order; no branch = everyone
@@ -645,10 +651,12 @@ export const BRANCH_FIELD: string                              // key of the que
 export function branchOf(answers: Record<string, unknown>): Branch | null
 export function sectionsFor(branch: Branch | null): TalentSection[]
 export const talentAnswersSchema: z.ZodType<Record<string, unknown>>
-// built from talentSections: checks the shared sections and the chosen branch's; strips unknown keys and the other branch's answers
+// built from talentSections: checks the shared sections and the chosen branch's; strips unknown keys, the other branch's answers, and gpa when gpa_scale is NA
+export function answersForEditing(stored: unknown): Record<string, unknown>
+// old answers made ready for the form: unknown keys and options that no longer exist are dropped, the rest is kept
 
 // lib/talent/cv.ts (used by the browser and the server)
-export const CV_REQUIRED: boolean                              // as in the Google Form
+export const CV_REQUIRED = true                                 // a new CV, or the one already on file
 export const CV_MAX_BYTES = 5_242_880
 export function cvProblem(file: { size: number; type: string }, firstBytes?: Uint8Array): 'talent.error.cv.size' | 'talent.error.cv.type' | null
 // firstBytes given → must start with '%PDF-'
@@ -663,9 +671,13 @@ export const TALENT_FORM_OPEN = process.env.TALENT_FORM_OPEN === 'true' && conse
 
 // lib/db/talent.ts (add)
 export async function createCvUpload(path: string): Promise<{ url: string }>   // one-time link, no overwrite; never logged
+export async function readOwnTalentEntry(userId: string): Promise<{ answers: unknown; fields_version: string; cv_path: string | null } | null>
+// rpc('own_talent_entry'); userId only ever comes from the verified session; never logged or cached
 
 // app/talent/actions.ts ('use server') — the ONLY importer of lib/db/talent
 type Refused = 'closed' | 'needs_profile' | 'not_attended' | 'invalid' | 'failed'
+export async function loadOwnTalent(): Promise<
+  { ok: true; entry: { answers: Record<string, unknown>; hasCv: boolean } | null } | { ok: false; reason: Refused }>
 export async function startCvUpload(file: { size: number; type: string }): Promise<
   { ok: true; path: string; url: string } | { ok: false; reason: Refused; errors?: FieldErrors }>
 export async function submitTalent(answers: unknown, cvPath: string | null, consent: boolean, locale: Locale): Promise<
@@ -674,17 +686,19 @@ export async function withdrawTalent(): Promise<{ ok: boolean }>
 ```
 Every label, option and error key exists in both `ar.json` and `en.json`; the key-parity test enforces it.
 
-Both `startCvUpload` and `submitTalent` begin with the same checks, in this order:
+`loadOwnTalent`, `startCvUpload` and `submitTalent` begin with the same checks, in this order:
 1. `!TALENT_FORM_OPEN` → `closed`.
 2. `getSession()`; none → `throw new Error('unauthenticated')`.
 3. The caller's profile, with `supabaseProdServer()`; none → `needs_profile`. There is **no email-domain check**.
 4. `rpc('has_attended')` with the caller's own session; not `true` → `not_attended` (HR-9). An error → report → `failed`, never "attended".
 
+`loadOwnTalent` takes no arguments, so nobody can ask for someone else's answers. Then: `readOwnTalentEntry(session user id)`; null → `entry: null`; otherwise `answersForEditing(answers)` and `hasCv` (never the path); error → report without the data → `failed`.
+
 `startCvUpload`, then: `cvProblem(file)` → `invalid` with `errors.cv`; path `<user id>/<crypto.randomUUID()>.pdf`; `createCvUpload(path)`; error → report without the link → `failed`.
 
 `submitTalent`, then:
-5. `!isLocale(locale)` → `invalid`; `consent !== true` → `invalid` with `errors.consent = 'talent.error.consent'`; `talentAnswersSchema` fails → `invalid` with `errors`; `cvPath` null while `CV_REQUIRED`, or not `<the caller's id>/<uuid>.pdf` → `invalid` with `errors.cv`.
-6. `insertTalentEntry({ user_id, kind: 'submission', email, full_name_ar, major_code, major_other, academic_level_code, gender` — **all from the profile** `, answers: parsed, cv_path: cvPath, fields_version: FIELDS_VERSION, consent: true, consent_version: CONSENT_VERSION, consent_locale: locale })`; error → `reportError(err, { level: 'error', tags: { area: 'talent' } })` → `failed`.
+5. `!isLocale(locale)` → `invalid`; `consent !== true` → `invalid` with `errors.consent = 'talent.error.consent'`; `talentAnswersSchema` fails → `invalid` with `errors`; `cvPath` given but not `<the caller's id>/<uuid>.pdf` → `invalid` with `errors.cv`. `cvPath` null → use the `cv_path` from `readOwnTalentEntry(session user id)`; none there → `invalid` with `errors.cv`; the read fails → report → `failed`, nothing inserted.
+6. `insertTalentEntry({ user_id, kind: 'submission', email, full_name_ar, major_code, major_other, academic_level_code, gender` — **all from the profile** `, answers: parsed, cv_path: <the new path, or the one kept>, fields_version: FIELDS_VERSION, consent: true, consent_version: CONSENT_VERSION, consent_locale: locale })`; error → `reportError(err, { level: 'error', tags: { area: 'talent' } })` → `failed`.
 7. **Then** upsert `talent_submission_log { user_id, submitted_at: now, withdrawn_at: null }` with `supabaseProdService()`; error → report → `failed`.
 8. `revalidatePath` for `/ar/account`, `/en/account`, `/ar/talent` and `/en/talent` → `{ ok: true }`.
 
@@ -692,12 +706,12 @@ The site can't check that the file arrived (HR-1): the form submits only after t
 
 `withdrawTalent` (allowed even when the form is closed or an attendance mark was undone): session required; `insertTalentEntry({ user_id, kind: 'withdrawal' })` **first** (no `consent_locale`), then upsert the log `withdrawn_at = now`; revalidate the same four paths; any error → `{ ok: false }`.
 
-**Needs first:** A-10, A-22, the Google Form's content.
+**Needs first:** A-10, A-22.
 
 **Blocks:** A-12, A-27, A-28.
 
 **Tests to write:**
-- `talent-fields.test.ts`: valid student answers and valid graduate answers parse; each required field missing in its own branch fails; the other branch's answers are stripped; an unknown option code fails; "other" without text fails; unknown keys (`email`) are stripped; the sections, keys and option codes match the table above exactly, in order; no field key is a profile field (HR-2); no two fields share an `exportHeader`.
+- `talent-fields.test.ts`: valid student answers and valid graduate answers parse; each required field missing in its own branch fails; the other branch's answers are stripped; an unknown option code fails; "other" without text fails; unknown keys (`email`) are stripped; the sections, keys and option codes match the table above exactly, in order; no field key is a profile field (HR-2); no two fields share an `exportHeader`; `gpa` 4.1 on scale `4` fails, 4.1 on scale `5` passes, 101 on scale `100` fails, any `gpa` with `NA` is stripped; 6 skills and 4 sector interests fail; `answersForEditing` drops an unknown option and keeps the rest.
 - `cvProblem`: 5,242,880 bytes passes, one more fails; `image/png` fails; first bytes `PK` with type `application/pdf` fails.
 - `talent-flags.test.ts`: env `TALENT_FORM_OPEN='true'` with the placeholder consent files → `false`; with only one of the two files final → `false`; with both fixtures → `true`. `consentHtml('en')` returns the English file's paragraphs, `consentHtml('ar')` the Arabic file's.
 - `tests/db/talent-action.test.ts` (flag forced open via `vi.mock('@/lib/config/flags')`):
@@ -706,19 +720,378 @@ The site can't check that the file arrived (HR-1): the form submits only after t
   - attended, profile email `someone@gmail.com` → `{ ok: true }` (no domain gate).
   - `answers` containing `email: 'attacker@x.com'` → the row's `email` is the profile's and its `answers` has no `email`.
   - a `cvPath` in another user's folder → `invalid`; `insertTalentEntry` not called.
+  - `cvPath` null with no earlier submission, or after a withdrawal → `invalid` with `errors.cv`; with an earlier submission → the new row has the earlier `cv_path`.
+  - `loadOwnTalent`: flag closed → `closed`; not attended → `not_attended`; no submission → `entry: null`; two submissions → the newer one's answers and `hasCv: true`, with no path in the result; after a withdrawal → `entry: null`; a second person's session never gets the first person's answers; a failed read → `failed`, and the report contains no answers.
   - call order: `insertTalentEntry` before the log upsert; `insertTalentEntry` rejects → `failed` and **no** log row.
   - `locale` `'en'` / `'ar'` stored as `consent_locale`; `'fr'` → `invalid`.
   - `withdrawTalent` → a `withdrawal` row, then `withdrawn_at`; also works with no attendance mark.
 
 **Done when:** `npm test -- tests/unit/talent-fields.test.ts tests/unit/talent-flags.test.ts tests/unit/talent-isolation.test.ts && npm run test:db -- tests/db/talent-action.test.ts` passes.
 
+### Talent form — exact field list (from the Google Form «قاعدة مواهب حصن»)
+
+Source: screenshots of the live Google Form, 27 Dec 2026. Copy every label, help text and option **exactly** as written below (Arabic).
+`*` = required. Decisions from A-20 and spec revision 2.5 apply (see notes in brackets).
+
+#### Intro text (top of the form)
+
+قاعدة مواهب حصن مفتوحة لكل من حضر فعالية من فعاليات حصن ومهتم بقطاع الصناعات الدفاعية: طلاب، وخريجين، وموظفين، وخبراء.
+
+نرجع للقاعدة كل ما طلبت جهة كفاءات أو توفرت فرصة، ونرشّح لها الأنسب: وظائف بدوام كامل أو جزئي، وتدريب صيفي وتعاوني، وفرص بحثية، وغيرها حسب اهتمامك.
+
+التسجيل ياخذ قرابة ١٠ دقائق. جهّز سيرتك الذاتية (PDF) ورابط حسابك في LinkedIn قبل ما تبدأ.
+تقدر ترجع تعدّل بياناتك في أي وقت من نفس الرابط.
+
+#### Page 1 — Email
+- عنوان بريد إلكتروني * — **[A-20: removed, taken from the account]**
+
+#### Section ١. البيانات الشخصية
+1. الاسم الكامل بالعربي * — short text — **[A-20: from profile]**
+2. الاسم الكامل بالإنجليزي * — short text — **[asked: the profile has no English name]**
+3. الجنس * — radio: ذكر / أنثى — **[A-20: from profile]**
+4. الجنسية * — help: «بعض الفرص في القطاع مخصصة للسعوديين» — radio: سعودي / غير سعودي
+5. رقم الجوال * — help: «مثال: 0551234567» — short text
+6. مدينة الإقامة الحالية * — dropdown:
+   الرياض، جدة، مكة المكرمة، المدينة المنورة، الدمام، الخبر، الظهران، الأحساء، الجبيل، القطيف، حفر الباطن، الخرج، الطائف، ينبع، تبوك، أبها، خميس مشيط، القصيم، حائل، جازان، نجران، الباحة، الجوف، عرعر، مدينة أخرى داخل المملكة، خارج المملكة
+7. كيف عرفت عن قاعدة المواهب؟ * — radio: حسابات حصن / خلال فعالية من فعاليات حصن / صديق أو زميل / الجامعة أو جهة العمل / أخرى: (text) — **[moved here from the form's section ٢, 27 Dec 2026]**
+
+#### Section ٢. وضعك الحالي
+8. وضعك الحالي * — radio: طالب دبلوم أو بكالوريوس / طالب دراسات عليا / خريج يبحث عن فرصة / موظف / صاحب عمل أو مستقل / متقاعد
+   - The first two → branch «للطلاب». All others → branch «للخريجين والمهنيين».
+
+##### Branch: ٢. وضعك الحالي: للطلاب
+9. هل أنهيت التدريب الصيفي أو التعاوني؟ * — radio: لا، وأبحث عن تدريب / نعم، أنهيته / خطتي الدراسية ما فيها تدريب
+10. متى تقدر تبدأ التدريب؟ * — dropdown: ربيع 2027، صيف 2027، خريف 2027، ربيع 2028، صيف 2028، خريف 2028 أو بعده، ما أبحث عن تدريب
+
+##### Branch: ٢. وضعك الحالي: للخريجين والمهنيين
+11. المسمى الوظيفي الحالي أو الأخير * — help: «بالإنجليزي إذا أمكن، مثال: Systems Engineer. وإذا ما اشتغلت قبل، اكتب: لا يوجد» — short text
+12. جهة العمل الحالية أو الأخيرة * — help: «وإذا ما اشتغلت قبل، اكتب: لا يوجد» — short text
+13. قطاع جهة العمل * — radio: شركة في قطاع الصناعات الدفاعية / جهة عسكرية أو أمنية / جهة حكومية أخرى / شركة في قطاع آخر / جهة أكاديمية أو بحثية / لا يوجد
+14. المستوى المهني * — radio: حديث تخرج / مبتدئ (Junior) / متوسط (Mid-level) / أول أو خبير (Senior / Expert) / قيادي أو إداري (Manager فأعلى)
+
+#### Section ٣. التعليم
+Section help: «للطلاب: بيانات الدرجة اللي تدرسها حاليًا. ولغيرهم: بيانات أعلى درجة حصلت عليها.»
+15. أعلى درجة علمية * — radio: دبلوم / بكالوريوس / ماجستير / دكتوراه — **[from profile, never asked; A-31 adds دبلوم to the profile]**
+16. الجامعة * — dropdown:
+    جامعة الملك فهد للبترول والمعادن، جامعة الملك سعود، جامعة الملك عبدالعزيز، جامعة الملك عبدالله للعلوم والتقنية (كاوست)، جامعة الإمام عبدالرحمن بن فيصل، جامعة الإمام محمد بن سعود الإسلامية، جامعة الأميرة نورة بنت عبدالرحمن، جامعة الأمير سطام بن عبدالعزيز، جامعة الملك فيصل، جامعة القصيم، جامعة أم القرى، جامعة طيبة، جامعة الملك خالد، جامعة الطائف، جامعة جدة، جامعة تبوك، جامعة حائل، جامعة جازان، جامعة نجران، جامعة الباحة، جامعة الجوف، جامعة الحدود الشمالية، جامعة حفر الباطن، جامعة المجمعة، جامعة شقراء، جامعة بيشة، الجامعة السعودية الإلكترونية، جامعة الأمير سلطان، جامعة الفيصل، جامعة الأمير محمد بن فهد، جامعة عفت، جامعة دار الحكمة، الكليات والمعاهد التقنية، كليات الهيئة الملكية بالجبيل وينبع، جامعة خارج المملكة، أخرى
+17. اسم الجامعة (إذا اخترت «أخرى» أو «خارج المملكة») — short text, optional
+18. مجال التخصص * — help: «اختر الأقرب لتخصصك، واكتب اسمه بالضبط في السؤال اللي بعده» — dropdown — **[from profile, never asked; A-31 gives the profile this list]**:
+    الهندسة الكهربائية والإلكترونية، هندسة الاتصالات، الهندسة الميكانيكية، هندسة الطيران والفضاء، هندسة الحاسب، هندسة التحكم والأجهزة، الهندسة الصناعية وهندسة النظم، الهندسة الكيميائية، هندسة المواد، الهندسة المدنية، العمارة والتصميم الداخلي، هندسة أخرى، علوم الحاسب، هندسة البرمجيات، الأمن السيبراني، الذكاء الاصطناعي وعلوم البيانات، نظم وتقنية المعلومات، الجغرافيا ونظم المعلومات الجغرافية، العلوم (فيزياء، كيمياء، رياضيات، إحصاء)، إدارة الأعمال، إدارة المشاريع، سلاسل الإمداد واللوجستيات، المالية والمحاسبة، الموارد البشرية، التسويق والإعلام، القانون، اللغات والترجمة، العلوم العسكرية والأمنية، أخرى
+19. اسم التخصص بالضبط * — help: «مثال: هندسة الطيران، Software Engineering» — short text — **[asked, with this help text]**
+20. سنة التخرج أو التخرج المتوقع * — dropdown, newest first: 2032 down to 2000, then «قبل 2000»
+21. المعدل التراكمي من * — help: «اختر «لا ينطبق» إذا ما تبي تذكر معدلك أو ما عندك معدل» — radio: 4 / 5 / 100 / لا ينطبق
+22. المعدل التراكمي — help: «رقم فقط، مثال: 3.45. واتركه فاضي إذا اخترت «لا ينطبق»» — number, optional (must fit the chosen scale)
+
+#### Section ٤. الخبرات والمهارات
+23. سنوات الخبرة العملية * — help: «بعد التخرج، وبدون احتساب التدريب الصيفي والتعاوني» — radio: لا يوجد / أقل من سنة / من 1 إلى 3 سنوات / من 3 إلى 5 سنوات / من 5 إلى 10 سنوات / أكثر من 10 سنوات
+24. خبرتك في القطاع الدفاعي أو العسكري * — radio: لا يوجد / تدريب فقط / عمل أقل من 3 سنوات / عمل 3 سنوات فأكثر
+25. أقوى مجالات مهاراتك * — help: «اختر أقوى ٥ مجالات عندك فقط، عشان نرشحك بدقة» — checkboxes, **max 5**:
+    تصميم الدوائر والإلكترونيات، الأنظمة المدمجة، الاتصالات والترددات الراديوية والرادار، الاستشعار ومعالجة الإشارات، التحكم والأتمتة، التصميم الميكانيكي والمحاكاة، التصنيع والجودة، الطيران والأنظمة الجوية، الصيانة والإصلاح والعَمرة (MRO)، المواد والكيمياء، البرمجة وتطوير البرمجيات، الذكاء الاصطناعي وتحليل البيانات، الأمن السيبراني، الشبكات والبنية التقنية، نظم المعلومات الجغرافية، هندسة النظم، إدارة المشاريع، سلاسل الإمداد والمشتريات، المالية والمحاسبة، الشؤون القانونية والعقود، الموارد البشرية، التسويق وصناعة المحتوى، الترجمة
+26. البرامج والأدوات اللي تتقنها * — help: «بالإنجليزي، وافصل بينها بفاصلة. مثال: MATLAB, SolidWorks, Python, ANSYS, ArcGIS, SAP» — short text
+27. الشهادات المهنية — help: «اختياري، بالإنجليزي وافصل بينها بفاصلة. مثال: PMP, CCNA, Security+» — short text, optional
+28. مستواك في اللغة الإنجليزية * — radio: مبتدئ / متوسط / متقدم / بطلاقة
+29. اختبار اللغة الإنجليزية * — radio: ما عندي اختبار / IELTS / TOEFL / STEP / اختبار آخر
+30. درجة الاختبار — help: «رقم فقط، مثال: 6.5» — number, optional
+31. لغات أخرى تتقنها — help: «اختياري» — short text, optional
+32. أبرز خبراتك * — help: «الوظائف والتدريب والمشاريع والأنشطة. اذكر لكل خبرة: الجهة، ودورك، والمدة، في سطر واحد» — paragraph
+33. أبرز مشروع اشتغلت عليه — help: «اختياري: وش كانت المشكلة، ووش دورك، ووش النتيجة؟» — paragraph, optional
+
+#### Section ٥. اهتماماتك المهنية
+34. نوع الفرص اللي تبحث عنها * — help: «اختر كل اللي يهمك» — checkboxes: دوام كامل (Full time) / دوام جزئي (Part time) / تدريب صيفي (Internship) / تدريب تعاوني (Co-op) / فرص بحثية (Research) / أخرى: (text)
+35. المجالات اللي تهمك في القطاع * — help: «اختر ٣ كحد أقصى» — checkboxes, **max 3**:
+    الأنظمة غير المأهولة والذاتية، الإلكترونيات الدفاعية والرادار، الطيران والفضاء، الأنظمة البرية، الأنظمة البحرية، الأمن السيبراني، البرمجيات والذكاء الاصطناعي، الاتصالات، الصيانة والإصلاح والعمرة، الإمداد وسلاسل التوريد، التصنيع والمواد، الأعمال والإدارة، البحث والتطوير
+36. نوع الجهات اللي تفضّل تشتغل فيها * — checkboxes: جهات حكومية / شركات وطنية / شركات عالمية / شركات ناشئة / جهات بحثية وأكاديمية / ما عندي تفضيل
+37. متى تقدر تبدأ العمل؟ * — help: «للوظائف بدوام كامل أو جزئي» — radio: فورًا / خلال شهر / خلال 3 أشهر / خلال 6 أشهر / بعد أكثر من 6 أشهر / ما أبحث عن وظيفة حاليًا
+38. المدن اللي تقبل تشتغل فيها * — help: «اختر «أي مدينة في المملكة» إذا ما عندك مانع» — checkboxes:
+    أي مدينة في المملكة، الرياض، جدة، مكة المكرمة، المدينة المنورة، الدمام، الخبر، الظهران، الأحساء، الجبيل، القطيف، حفر الباطن، الخرج، الطائف، ينبع، تبوك، أبها، خميس مشيط، القصيم، حائل، جازان، نجران، الباحة، الجوف، عرعر
+39. وش هدفك المهني في القطاع؟ — help: «اختياري، في سطرين: وين تشوف نفسك، ووش الدور اللي تطمح له» — paragraph, optional
+
+#### Section ٦. السيرة الذاتية والروابط
+40. رابط حسابك في LinkedIn * — help: «مثال: https://www.linkedin.com/in/your-name» — URL
+41. رابط أعمالك — help: «اختياري: GitHub أو Portfolio أو Behance» — URL, optional
+42. المرفقات * — help: «ارفع ملفاتك مباشرة هنا، ولا ترسل روابط Google Drive» — **[A-20: CV upload, PDF only, max 5 MB, private storage. REQUIRED on the website (optional in the Google Form)]**
+
+#### Section ٧. الموافقة
+43. الموافقة على استخدام البيانات * — text:
+    بياناتك محفوظة عند حصن، والفرز وتحليل البيانات يصير من طرفنا. ما نشارك القاعدة كاملة مع أي جهة، نشارك ملفك فقط إذا ترشّحت لفرصة تناسبك، لأغراض التدريب والتوظيف والفرص البحثية. وتقدر تطلب حذف بياناتك في أي وقت.
+    ويشمل ملفك سيرتك الذاتية والفعاليات اللي حضرتها مع حصن.  ← **new line, approved**
+    Checkbox: أوافق على حفظ بياناتي في قاعدة مواهب حصن، ومشاركة ملفي مع الجهات عند ترشيحي لفرصة تناسبني
+44. توافق نتواصل معك بخصوص فعاليات حصن وبرامجها؟ * — نعم / لا — **[A-20: this is the announcements subscription]**
+
+### Proposed keys, kinds, option codes and export headers
+
+Proposed 27 Dec 2026; approved when this PR is merged. The question numbers are those of the list above. Codes are append-only after launch.
+
+- Not in `talentSections`: 1, 3, 15 and 18 (from the profile), 42 (the CV upload, shown in section `links`), 43 (consent) and 44 (the announcements subscription).
+- Lengths, the mobile format and the LinkedIn check are not in the form; the owner approved them on 27 Dec 2026. The lengths keep `answers` under the database's 20,000 bytes.
+- Arabic digits typed in the mobile and number fields are converted before checking.
+- "Dropdown" is `control: 'dropdown'`; every other `single` is radio buttons and every `multi` is checkboxes.
+
+| No. | Section | `key` | `kind` | Required | Rules | `exportHeader` |
+|---|---|---|---|---|---|---|
+| 2 | `personal` | `full_name_en` | text | yes | 2–100 characters | Full name (English) |
+| 4 | `personal` | `nationality` | single | yes | – | Nationality |
+| 5 | `personal` | `phone` | text | yes | `05` + 8 digits, or `+` and 8–15 digits | Mobile |
+| 6 | `personal` | `city` | single | yes | dropdown | City of residence |
+| 7 | `personal` | `heard_from` | single | yes | `allowOther` | How they heard about the database |
+| 8 | `status` | `status` | single | yes | `BRANCH_FIELD`: `STUDENT_UG`, `STUDENT_PG` → `student`; the rest → `graduate` | Current status |
+| 9 | `student` | `training_done` | single | yes | – | Training completed |
+| 10 | `student` | `training_start` | single | yes | dropdown | Training start |
+| 11 | `graduate` | `job_title` | text | yes | ≤ 200 | Current or last job title |
+| 12 | `graduate` | `employer` | text | yes | ≤ 200 | Current or last employer |
+| 13 | `graduate` | `employer_sector` | single | yes | – | Employer sector |
+| 14 | `graduate` | `career_level` | single | yes | – | Career level |
+| 16 | `education` | `university` | single | yes | dropdown | University |
+| 17 | `education` | `university_other` | text | no | ≤ 200 | University name (if other or abroad) |
+| 19 | `education` | `major_exact` | text | yes | ≤ 200 | Exact major name |
+| 20 | `education` | `graduation_year` | single | yes | dropdown | Graduation year |
+| 21 | `education` | `gpa_scale` | single | yes | – | GPA scale |
+| 22 | `education` | `gpa` | number | no | 0 to the chosen scale: 4, 5 or 100. Scale `NA` → the value is dropped | GPA |
+| 23 | `experience` | `experience_years` | single | yes | – | Years of experience |
+| 24 | `experience` | `defense_experience` | single | yes | – | Defense or military experience |
+| 25 | `experience` | `skills` | multi | yes | max 5 | Strongest skills |
+| 26 | `experience` | `tools` | text | yes | ≤ 200 | Software and tools |
+| 27 | `experience` | `certifications` | text | no | ≤ 200 | Professional certifications |
+| 28 | `experience` | `english_level` | single | yes | – | English level |
+| 29 | `experience` | `english_test` | single | yes | – | English test |
+| 30 | `experience` | `english_score` | number | no | min 0 | English test score |
+| 31 | `experience` | `other_languages` | text | no | ≤ 200 | Other languages |
+| 32 | `experience` | `experience_summary` | textarea | yes | ≤ 1500 | Main experience |
+| 33 | `experience` | `top_project` | textarea | no | ≤ 1500 | Main project |
+| 34 | `interests` | `opportunity_types` | multi | yes | `allowOther` | Opportunities sought |
+| 35 | `interests` | `sector_interests` | multi | yes | max 3 | Sector interests |
+| 36 | `interests` | `employer_types` | multi | yes | – | Preferred employers |
+| 37 | `interests` | `work_start` | single | yes | – | Can start work |
+| 38 | `interests` | `work_cities` | multi | yes | – | Cities they accept |
+| 39 | `interests` | `career_goal` | textarea | no | ≤ 1500 | Career goal |
+| 40 | `links` | `linkedin` | url | yes | `https`, on `linkedin.com`, ≤ 200 | LinkedIn |
+| 41 | `links` | `portfolio` | url | no | `https`, ≤ 200 | Portfolio |
+
+Section titles, and the branch each belongs to:
+
+| Section | Title | `branch` |
+|---|---|---|
+| `personal` | ١. البيانات الشخصية | everyone |
+| `status` | ٢. وضعك الحالي | everyone |
+| `student` | ٢. وضعك الحالي: للطلاب | `student` |
+| `graduate` | ٢. وضعك الحالي: للخريجين والمهنيين | `graduate` |
+| `education` | ٣. التعليم | everyone |
+| `experience` | ٤. الخبرات والمهارات | everyone |
+| `interests` | ٥. اهتماماتك المهنية | everyone |
+| `links` | ٦. السيرة الذاتية والروابط | everyone |
+
+Options, in the form's order. `graduation_year` is not listed: its codes are the years, `2032` down to `2000`, then `BEFORE_2000` («قبل 2000», "Before 2000"); each year is its own label.
+
+| `key` | Code | Option (Arabic, exact) | `exportLabel` |
+|---|---|---|---|
+| `nationality` | `SAUDI` | سعودي | Saudi |
+| `nationality` | `NON_SAUDI` | غير سعودي | Non-Saudi |
+| `city` | `RIYADH` | الرياض | Riyadh |
+| `city` | `JEDDAH` | جدة | Jeddah |
+| `city` | `MAKKAH` | مكة المكرمة | Makkah |
+| `city` | `MADINAH` | المدينة المنورة | Madinah |
+| `city` | `DAMMAM` | الدمام | Dammam |
+| `city` | `KHOBAR` | الخبر | Khobar |
+| `city` | `DHAHRAN` | الظهران | Dhahran |
+| `city` | `AL_AHSA` | الأحساء | Al-Ahsa |
+| `city` | `JUBAIL` | الجبيل | Jubail |
+| `city` | `QATIF` | القطيف | Qatif |
+| `city` | `HAFAR_AL_BATIN` | حفر الباطن | Hafar Al-Batin |
+| `city` | `AL_KHARJ` | الخرج | Al-Kharj |
+| `city` | `TAIF` | الطائف | Taif |
+| `city` | `YANBU` | ينبع | Yanbu |
+| `city` | `TABUK` | تبوك | Tabuk |
+| `city` | `ABHA` | أبها | Abha |
+| `city` | `KHAMIS_MUSHAIT` | خميس مشيط | Khamis Mushait |
+| `city` | `QASSIM` | القصيم | Qassim |
+| `city` | `HAIL` | حائل | Hail |
+| `city` | `JAZAN` | جازان | Jazan |
+| `city` | `NAJRAN` | نجران | Najran |
+| `city` | `AL_BAHA` | الباحة | Al-Baha |
+| `city` | `AL_JOUF` | الجوف | Al-Jouf |
+| `city` | `ARAR` | عرعر | Arar |
+| `city` | `OTHER_KSA` | مدينة أخرى داخل المملكة | Other city in Saudi Arabia |
+| `city` | `ABROAD` | خارج المملكة | Outside Saudi Arabia |
+| `heard_from` | `HISN_ACCOUNTS` | حسابات حصن | Hisn's accounts |
+| `heard_from` | `HISN_EVENT` | خلال فعالية من فعاليات حصن | At a Hisn event |
+| `heard_from` | `FRIEND` | صديق أو زميل | Friend or colleague |
+| `heard_from` | `UNI_OR_WORK` | الجامعة أو جهة العمل | University or employer |
+| `heard_from` | `OTHER` | أخرى | Other |
+| `status` | `STUDENT_UG` | طالب دبلوم أو بكالوريوس | Diploma or bachelor's student |
+| `status` | `STUDENT_PG` | طالب دراسات عليا | Postgraduate student |
+| `status` | `GRAD_SEEKING` | خريج يبحث عن فرصة | Graduate seeking an opportunity |
+| `status` | `EMPLOYED` | موظف | Employed |
+| `status` | `SELF_EMPLOYED` | صاحب عمل أو مستقل | Business owner or freelancer |
+| `status` | `RETIRED` | متقاعد | Retired |
+| `training_done` | `NO_SEEKING` | لا، وأبحث عن تدريب | No, seeking training |
+| `training_done` | `DONE` | نعم، أنهيته | Yes, completed |
+| `training_done` | `NOT_IN_PLAN` | خطتي الدراسية ما فيها تدريب | Not part of my study plan |
+| `training_start` | `SPRING_2027` | ربيع 2027 | Spring 2027 |
+| `training_start` | `SUMMER_2027` | صيف 2027 | Summer 2027 |
+| `training_start` | `FALL_2027` | خريف 2027 | Fall 2027 |
+| `training_start` | `SPRING_2028` | ربيع 2028 | Spring 2028 |
+| `training_start` | `SUMMER_2028` | صيف 2028 | Summer 2028 |
+| `training_start` | `FALL_2028_PLUS` | خريف 2028 أو بعده | Fall 2028 or later |
+| `training_start` | `NOT_SEEKING` | ما أبحث عن تدريب | Not seeking training |
+| `employer_sector` | `DEFENSE_COMPANY` | شركة في قطاع الصناعات الدفاعية | Defense industry company |
+| `employer_sector` | `MILITARY_SECURITY` | جهة عسكرية أو أمنية | Military or security body |
+| `employer_sector` | `OTHER_GOV` | جهة حكومية أخرى | Other government body |
+| `employer_sector` | `OTHER_COMPANY` | شركة في قطاع آخر | Company in another sector |
+| `employer_sector` | `ACADEMIC_RESEARCH` | جهة أكاديمية أو بحثية | Academic or research body |
+| `employer_sector` | `NONE` | لا يوجد | None |
+| `career_level` | `FRESH` | حديث تخرج | Fresh graduate |
+| `career_level` | `JUNIOR` | مبتدئ (Junior) | Junior |
+| `career_level` | `MID` | متوسط (Mid-level) | Mid-level |
+| `career_level` | `SENIOR` | أول أو خبير (Senior / Expert) | Senior / Expert |
+| `career_level` | `MANAGER` | قيادي أو إداري (Manager فأعلى) | Manager or above |
+| `university` | `KFUPM` | جامعة الملك فهد للبترول والمعادن | King Fahd University of Petroleum and Minerals |
+| `university` | `KSU` | جامعة الملك سعود | King Saud University |
+| `university` | `KAU` | جامعة الملك عبدالعزيز | King Abdulaziz University |
+| `university` | `KAUST` | جامعة الملك عبدالله للعلوم والتقنية (كاوست) | King Abdullah University of Science and Technology |
+| `university` | `IAU` | جامعة الإمام عبدالرحمن بن فيصل | Imam Abdulrahman Bin Faisal University |
+| `university` | `IMSIU` | جامعة الإمام محمد بن سعود الإسلامية | Imam Mohammad Ibn Saud Islamic University |
+| `university` | `PNU` | جامعة الأميرة نورة بنت عبدالرحمن | Princess Nourah bint Abdulrahman University |
+| `university` | `PSAU` | جامعة الأمير سطام بن عبدالعزيز | Prince Sattam bin Abdulaziz University |
+| `university` | `KFU` | جامعة الملك فيصل | King Faisal University |
+| `university` | `QU` | جامعة القصيم | Qassim University |
+| `university` | `UQU` | جامعة أم القرى | Umm Al-Qura University |
+| `university` | `TAIBAH` | جامعة طيبة | Taibah University |
+| `university` | `KKU` | جامعة الملك خالد | King Khalid University |
+| `university` | `TAIF` | جامعة الطائف | Taif University |
+| `university` | `UJ` | جامعة جدة | University of Jeddah |
+| `university` | `UT` | جامعة تبوك | University of Tabuk |
+| `university` | `UOH` | جامعة حائل | University of Hail |
+| `university` | `JAZANU` | جامعة جازان | Jazan University |
+| `university` | `NU` | جامعة نجران | Najran University |
+| `university` | `BU` | جامعة الباحة | Al-Baha University |
+| `university` | `JOUF` | جامعة الجوف | Jouf University |
+| `university` | `NBU` | جامعة الحدود الشمالية | Northern Border University |
+| `university` | `UHB` | جامعة حفر الباطن | University of Hafr Al Batin |
+| `university` | `MU` | جامعة المجمعة | Majmaah University |
+| `university` | `SU` | جامعة شقراء | Shaqra University |
+| `university` | `UB` | جامعة بيشة | University of Bisha |
+| `university` | `SEU` | الجامعة السعودية الإلكترونية | Saudi Electronic University |
+| `university` | `PSU` | جامعة الأمير سلطان | Prince Sultan University |
+| `university` | `ALFAISAL` | جامعة الفيصل | Alfaisal University |
+| `university` | `PMU` | جامعة الأمير محمد بن فهد | Prince Mohammad Bin Fahd University |
+| `university` | `EFFAT` | جامعة عفت | Effat University |
+| `university` | `DAH` | جامعة دار الحكمة | Dar Al-Hekma University |
+| `university` | `TVTC` | الكليات والمعاهد التقنية | Technical colleges and institutes |
+| `university` | `RCJY` | كليات الهيئة الملكية بالجبيل وينبع | Royal Commission colleges in Jubail and Yanbu |
+| `university` | `ABROAD` | جامعة خارج المملكة | University outside Saudi Arabia |
+| `university` | `OTHER` | أخرى | Other |
+| `gpa_scale` | `4` | 4 | 4 |
+| `gpa_scale` | `5` | 5 | 5 |
+| `gpa_scale` | `100` | 100 | 100 |
+| `gpa_scale` | `NA` | لا ينطبق | Not applicable |
+| `experience_years` | `NONE` | لا يوجد | None |
+| `experience_years` | `LT_1` | أقل من سنة | Less than 1 year |
+| `experience_years` | `Y1_3` | من 1 إلى 3 سنوات | 1 to 3 years |
+| `experience_years` | `Y3_5` | من 3 إلى 5 سنوات | 3 to 5 years |
+| `experience_years` | `Y5_10` | من 5 إلى 10 سنوات | 5 to 10 years |
+| `experience_years` | `GT_10` | أكثر من 10 سنوات | More than 10 years |
+| `defense_experience` | `NONE` | لا يوجد | None |
+| `defense_experience` | `TRAINING` | تدريب فقط | Training only |
+| `defense_experience` | `WORK_LT_3` | عمل أقل من 3 سنوات | Work, less than 3 years |
+| `defense_experience` | `WORK_3_PLUS` | عمل 3 سنوات فأكثر | Work, 3 years or more |
+| `skills` | `ELECTRONICS` | تصميم الدوائر والإلكترونيات | Circuit design and electronics |
+| `skills` | `EMBEDDED` | الأنظمة المدمجة | Embedded systems |
+| `skills` | `RF_RADAR` | الاتصالات والترددات الراديوية والرادار | Communications, RF and radar |
+| `skills` | `SENSING_DSP` | الاستشعار ومعالجة الإشارات | Sensing and signal processing |
+| `skills` | `CONTROL` | التحكم والأتمتة | Control and automation |
+| `skills` | `MECH_DESIGN` | التصميم الميكانيكي والمحاكاة | Mechanical design and simulation |
+| `skills` | `MANUFACTURING` | التصنيع والجودة | Manufacturing and quality |
+| `skills` | `AVIATION` | الطيران والأنظمة الجوية | Aviation and air systems |
+| `skills` | `MRO` | الصيانة والإصلاح والعَمرة (MRO) | Maintenance, repair and overhaul (MRO) |
+| `skills` | `MATERIALS` | المواد والكيمياء | Materials and chemistry |
+| `skills` | `SOFTWARE` | البرمجة وتطوير البرمجيات | Programming and software development |
+| `skills` | `AI_DATA` | الذكاء الاصطناعي وتحليل البيانات | AI and data analysis |
+| `skills` | `CYBER` | الأمن السيبراني | Cybersecurity |
+| `skills` | `NETWORKS` | الشبكات والبنية التقنية | Networks and IT infrastructure |
+| `skills` | `GIS` | نظم المعلومات الجغرافية | Geographic information systems |
+| `skills` | `SYSTEMS_ENG` | هندسة النظم | Systems engineering |
+| `skills` | `PROJECT_MGMT` | إدارة المشاريع | Project management |
+| `skills` | `SUPPLY` | سلاسل الإمداد والمشتريات | Supply chain and procurement |
+| `skills` | `FINANCE` | المالية والمحاسبة | Finance and accounting |
+| `skills` | `LEGAL` | الشؤون القانونية والعقود | Legal affairs and contracts |
+| `skills` | `HR` | الموارد البشرية | Human resources |
+| `skills` | `MARKETING` | التسويق وصناعة المحتوى | Marketing and content creation |
+| `skills` | `TRANSLATION` | الترجمة | Translation |
+| `english_level` | `BEGINNER` | مبتدئ | Beginner |
+| `english_level` | `INTERMEDIATE` | متوسط | Intermediate |
+| `english_level` | `ADVANCED` | متقدم | Advanced |
+| `english_level` | `FLUENT` | بطلاقة | Fluent |
+| `english_test` | `NONE` | ما عندي اختبار | No test |
+| `english_test` | `IELTS` | IELTS | IELTS |
+| `english_test` | `TOEFL` | TOEFL | TOEFL |
+| `english_test` | `STEP` | STEP | STEP |
+| `english_test` | `OTHER` | اختبار آخر | Other test |
+| `opportunity_types` | `FULL_TIME` | دوام كامل (Full time) | Full time |
+| `opportunity_types` | `PART_TIME` | دوام جزئي (Part time) | Part time |
+| `opportunity_types` | `INTERNSHIP` | تدريب صيفي (Internship) | Internship |
+| `opportunity_types` | `COOP` | تدريب تعاوني (Co-op) | Co-op |
+| `opportunity_types` | `RESEARCH` | فرص بحثية (Research) | Research |
+| `opportunity_types` | `OTHER` | أخرى | Other |
+| `sector_interests` | `UNMANNED` | الأنظمة غير المأهولة والذاتية | Unmanned and autonomous systems |
+| `sector_interests` | `ELECTRONICS_RADAR` | الإلكترونيات الدفاعية والرادار | Defense electronics and radar |
+| `sector_interests` | `AEROSPACE` | الطيران والفضاء | Aerospace |
+| `sector_interests` | `LAND` | الأنظمة البرية | Land systems |
+| `sector_interests` | `NAVAL` | الأنظمة البحرية | Naval systems |
+| `sector_interests` | `CYBER` | الأمن السيبراني | Cybersecurity |
+| `sector_interests` | `SOFTWARE_AI` | البرمجيات والذكاء الاصطناعي | Software and AI |
+| `sector_interests` | `COMMS` | الاتصالات | Communications |
+| `sector_interests` | `MRO` | الصيانة والإصلاح والعمرة | Maintenance, repair and overhaul |
+| `sector_interests` | `SUPPLY` | الإمداد وسلاسل التوريد | Logistics and supply chain |
+| `sector_interests` | `MANUFACTURING` | التصنيع والمواد | Manufacturing and materials |
+| `sector_interests` | `BUSINESS` | الأعمال والإدارة | Business and management |
+| `sector_interests` | `RND` | البحث والتطوير | Research and development |
+| `employer_types` | `GOVERNMENT` | جهات حكومية | Government bodies |
+| `employer_types` | `NATIONAL` | شركات وطنية | National companies |
+| `employer_types` | `GLOBAL` | شركات عالمية | Global companies |
+| `employer_types` | `STARTUP` | شركات ناشئة | Startups |
+| `employer_types` | `RESEARCH` | جهات بحثية وأكاديمية | Research and academic bodies |
+| `employer_types` | `NO_PREFERENCE` | ما عندي تفضيل | No preference |
+| `work_start` | `NOW` | فورًا | Immediately |
+| `work_start` | `M1` | خلال شهر | Within a month |
+| `work_start` | `M3` | خلال 3 أشهر | Within 3 months |
+| `work_start` | `M6` | خلال 6 أشهر | Within 6 months |
+| `work_start` | `GT_M6` | بعد أكثر من 6 أشهر | After more than 6 months |
+| `work_start` | `NOT_SEEKING` | ما أبحث عن وظيفة حاليًا | Not looking for a job now |
+| `work_cities` | `ANY` | أي مدينة في المملكة | Any city in Saudi Arabia |
+| `work_cities` | `RIYADH` | الرياض | Riyadh |
+| `work_cities` | `JEDDAH` | جدة | Jeddah |
+| `work_cities` | `MAKKAH` | مكة المكرمة | Makkah |
+| `work_cities` | `MADINAH` | المدينة المنورة | Madinah |
+| `work_cities` | `DAMMAM` | الدمام | Dammam |
+| `work_cities` | `KHOBAR` | الخبر | Khobar |
+| `work_cities` | `DHAHRAN` | الظهران | Dhahran |
+| `work_cities` | `AL_AHSA` | الأحساء | Al-Ahsa |
+| `work_cities` | `JUBAIL` | الجبيل | Jubail |
+| `work_cities` | `QATIF` | القطيف | Qatif |
+| `work_cities` | `HAFAR_AL_BATIN` | حفر الباطن | Hafar Al-Batin |
+| `work_cities` | `AL_KHARJ` | الخرج | Al-Kharj |
+| `work_cities` | `TAIF` | الطائف | Taif |
+| `work_cities` | `YANBU` | ينبع | Yanbu |
+| `work_cities` | `TABUK` | تبوك | Tabuk |
+| `work_cities` | `ABHA` | أبها | Abha |
+| `work_cities` | `KHAMIS_MUSHAIT` | خميس مشيط | Khamis Mushait |
+| `work_cities` | `QASSIM` | القصيم | Qassim |
+| `work_cities` | `HAIL` | حائل | Hail |
+| `work_cities` | `JAZAN` | جازان | Jazan |
+| `work_cities` | `NAJRAN` | نجران | Najran |
+| `work_cities` | `AL_BAHA` | الباحة | Al-Baha |
+| `work_cities` | `AL_JOUF` | الجوف | Al-Jouf |
+| `work_cities` | `ARAR` | عرعر | Arar |
+
 ---
 
 ## A-12 · Talent export script (plan T21)
 
-**Changed 27 Dec:** both branches' columns, attended events, contact permission and CV files.
+**Changed 27 Dec:** both branches' columns, attended events, contact permission and CV files. The export is for you only.
 
-**Build:** The script you run on your own machine to produce the Excel file and the CV folder for partner companies.
+**Build:** The script you run on your own machine to produce the Excel file and the CV folder you sort and nominate from.
+
+**Who gets what (HR-3):** the export holds everyone and stays on your machine. Companies never get it, whole or in part. For each opportunity you choose the people to nominate and prepare a cleaned file for each of them, by hand; only those files are sent. The script doesn't choose people or prepare company files.
 
 **Files:**
 - `scripts/export-talent.ts`, `scripts/lib/connect.ts`
@@ -747,7 +1120,7 @@ export async function exportTalent(talent: pg.Client, prod: pg.Client, files: Su
 - `Attended events` is read from `hisn-prod` at export time: `title_en`, or `title` when there is none, with the Riyadh date, oldest first, joined with `'; '`. Only marked registrations of published events count.
 - `Can be contacted`, also read then: `Yes` when `announcements_opt_in` is true and the email isn't in `email_unsubscribes`; otherwise, or with no account any more, `No`.
 - `CV file`: the file's name; `none` when nothing was uploaded; `missing` when the file isn't in storage; `not a PDF` when it doesn't start with `%PDF-` (not saved). The last two count as `problems` and are printed by row number, never with personal data.
-- CVs are files from strangers: open them in an up-to-date viewer, and send companies only files that passed the check.
+- CVs are files from strangers: open them in an up-to-date viewer, and nominate someone only with a CV that passed the check.
 - Cells starting with `=`, `+`, `-` or `@` are written as text, never as formulas.
 
 **Needs first:** A-10, A-11, A-22.
@@ -989,7 +1362,7 @@ export function reportError(err: unknown, opts: { level: 'fatal' | 'error'; tags
 
 **Build:** The decisions of 27 Dec 2026 in the spec, the plan, the task files and `CLAUDE.md`. Docs only.
 
-**Done when:** the PR is merged. The Google Form's field table is added to A-11 when its content arrives, in its own docs PR.
+**Done when:** the PR is merged. The Google Form's field table is added to A-11 when its content arrives, in its own docs PR. That PR also carries spec revision 2.5, which changes some of these decisions: returning people edit their old answers instead of starting from an empty form.
 
 ---
 
@@ -1208,24 +1581,25 @@ export async function confirmAttendance(eventId: number, code: string | null): P
 
 ## A-28 · Final talent form (spec §7.7; replaces D1-17)
 
-**Build:** `/[locale]/talent` with the Google Form's sections and branches, the CV upload and the attendance gate, reusing #56's finished parts.
+**Build:** `/[locale]/talent` with the Google Form's sections and branches, the CV upload, the attendance gate, and old answers ready to edit for returning people, reusing #56's finished parts.
 
-**Take from #56** (branch `dev1/D1-17-talent-form`), with their tests: `TalentArea` (sign-in link, per-user key), `TalentJoin` (returning person, resubmit, withdraw), `SuccessScreen`, the consent region and checkbox, the read-only profile block, `loadProfileAndTalent`, the error, focus and double-submit handling, and the `talent.*` strings that still apply. **Leave:** `lib/talent/stand-ins.ts`, the fixture's seven provisional fields, the flat field rendering and its label keys. Don't merge #56; close it once this task is merged, with a link to this task's PR.
+**Take from #56** (branch `dev1/D1-17-talent-form`), with their tests: `TalentArea` (sign-in link, per-user key), `TalentJoin` (returning person, withdraw; its resubmit from an empty form becomes edit), `SuccessScreen`, the consent region and checkbox, the read-only profile block, `loadProfileAndTalent`, the error, focus and double-submit handling, and the `talent.*` strings that still apply. **Leave:** `lib/talent/stand-ins.ts`, the fixture's seven provisional fields, the flat field rendering and its label keys. Don't merge #56; close it once this task is merged, with a link to this task's PR.
 
 **Files:** `app/[locale]/talent/{page,TalentArea,TalentForm,TalentJoin,SuccessScreen,SectionFields,CvUpload}.tsx`, `lib/account/queries.ts`, strings, `components/home/TalentBand.tsx` and the talent copy that says anyone can join, `tests/unit/talent-form.test.tsx`, `tests/unit/talent-page.test.tsx`.
 
 - States: form closed → «يفتح قريبًا»; signed out → sign-in link; signed in, not attended → "opens after you attend an event" and a link to the events; attended → the form; submitted or withdrawn → #56's status view, which shows whatever the attendance.
+- **Edit** (submitted, form open, attended): `loadOwnTalent()` when the person presses it, then the form with every old answer filled in and the consent unticked. While loading, a loading state; `failed` → an error with "try again", never an empty form. After a withdrawal, joining again starts empty. The answers never go into the page's first HTML, the URL, storage or logs.
 - One section per step, in the form's order, with next and back, a progress line, and focus on each step's heading. Next checks that step only. Changing the branch drops the other branch's answers. Answers stay in memory only: never in the URL, storage or logs.
-- Choices are radio buttons and checkboxes in a `fieldset`; "other" opens a text field.
+- Choices are radio buttons and checkboxes in a `fieldset`; the long lists (`control: 'dropdown'`: city, university, training start, graduation year) are dropdowns; "other" opens a text field.
 - Above the form, read-only: the profile, and whether the person is subscribed to announcements ("can we contact you"), with a link to the account.
-- **CV:** a file input for PDFs. `cvProblem` with the first bytes as soon as a file is chosen; on submit `startCvUpload`, then `PUT` to the link with progress, then `submitTalent` with the path. An upload that already succeeded isn't repeated when only the submit fails; choosing another file uploads again.
+- **CV:** a file input for PDFs. `cvProblem` with the first bytes as soon as a file is chosen; on submit `startCvUpload`, then `PUT` to the link with progress, then `submitTalent` with the path. An upload that already succeeded isn't repeated when only the submit fails; choosing another file uploads again. It is required. When one is on file (`hasCv`), the step says so and offers to replace it; without a new file, `submitTalent` gets `null` and no upload starts. The file itself is never shown.
 - The browser needs the `hisn-talent` storage address to be reachable; no key is ever sent to it.
 
 **Needs first:** A-11, A-21.
 
 **Blocks:** A-29.
 
-**Tests to write:** #56's tests that still apply, plus: each state above; a student never sees a graduate section, and the reverse; switching branch drops the old answers from what is sent; next is blocked by that step's errors only; every option of every question renders, in the form's order, in both languages; no control for email, name, major, level, gender, programs, event name or contact (HR-2); a 6 MB file, a PNG and a fake PDF are refused before any request; upload failure keeps every answer; submit failure doesn't upload twice; `not_attended` from the server shows its message; `/en` shows the English consent, then the binding Arabic one.
+**Tests to write:** #56's tests that still apply, plus: each state above; a student never sees a graduate section, and the reverse; switching branch drops the old answers from what is sent; next is blocked by that step's errors only; every option of every question renders, in the form's order, in both languages; no control for email, Arabic name, major, level, gender, programs, event name or contact (HR-2), and there is one for the English name and one for the exact major; the four dropdowns are `select`s; edit fills in every kind of field from `loadOwnTalent`, the consent stays unticked, and a failed load shows the error and no form; with a CV on file, saving starts no upload and sends `null`, and a new file is uploaded and sent; a first submission without a CV is blocked; a 6 MB file, a PNG and a fake PDF are refused before any request; upload failure keeps every answer; submit failure doesn't upload twice; `not_attended` from the server shows its message; `/en` shows the English consent, then the binding Arabic one.
 
 **Done when:** `npm test -- tests/unit/talent-form.test.tsx tests/unit/talent-page.test.tsx` passes; on a preview, a submission with a CV against `hisn-dev` succeeds in both languages at 320 px and on a desktop; #56 is closed.
 
@@ -1237,7 +1611,7 @@ export async function confirmAttendance(eventId: number, code: string | null): P
 
 **Files:** `tests/e2e/talent-journey.spec.ts`, `tests/fixtures/cv.pdf` (a small, fake PDF).
 
-- **Online:** a new person with a `…@gmail.test` address registers for an online event under way (created by the test) → `/ar/talent` says it opens after attending → a second browser opens the private screen link → the person types a wrong code (nothing changes), then the shown one, and confirms → the test moves the event's end into the past and calls the cron with `CRON_SECRET` → the "your talent form is open" email arrives → its link opens the form → student branch, a CV, consent, submit → success → `/ar/account` shows submitted → the cron again → no second email.
+- **Online:** a new person with a `…@gmail.test` address registers for an online event under way (created by the test) → `/ar/talent` says it opens after attending → a second browser opens the private screen link → the person types a wrong code (nothing changes), then the shown one, and confirms → the test moves the event's end into the past and calls the cron with `CRON_SECRET` → the "your talent form is open" email arrives → its link opens the form → student branch, a CV, consent, submit → success → `/ar/account` shows submitted → edit shows the old answers; one is changed and saved without a new CV → the cron again → no second email.
 - **Backup:** the admin marks a second person in the registrations list → that person fills the graduate branch on `/en/talent`.
 - **Refused:** a person who never attended sees no form.
 - The door scan needs a camera: it is covered by A-24's tests and the real-phone check in A-17.
@@ -1257,11 +1631,12 @@ export async function confirmAttendance(eventId: number, code: string | null): P
 **Files:** `content/talent-consent/v1.ar.md`, `content/talent-consent/v1.en.md`, the privacy and talent strings in `lib/i18n/ar.json` and `lib/i18n/en.json`.
 
 - [ ] Replace `content/talent-consent/v1.ar.md` with the founder's text (binding) and `v1.en.md` with its English translation, which you draft and the founder approves, and which states that the Arabic text prevails. No «مؤقت» in either.
-- [ ] The consent covers what is now collected: the answers, the CV and the attended events, all sent to partner companies.
-- [ ] The privacy page says the same: attendance marks, CVs, who sees them, and deletion (spec §7.10).
+- [ ] The consent keeps the text of question 43 in A-11: the database is never shared; a person's file (answers, CV and attended events) is shared only when they are nominated for an opportunity.
+- [ ] The privacy page says the same: attendance marks, CVs, who sees them (companies only for people nominated to them), and deletion (spec §7.10).
 - [ ] Approve the talent, attendance and email strings in both languages; `npm run check:content` passes.
-- [ ] `hisn-talent` has both migrations; its URL and anon key are in Vercel production env; the service key is only in `.env.owner.local`.
-- [ ] A-10 to A-13, A-15, A-18 and A-20 to A-29 are merged; #56 is closed.
+- [ ] `hisn-talent` has all three migrations; its URL and anon key are in Vercel production env; the service key is only in `.env.owner.local`.
+- [ ] `TALENT_SUPABASE_ANON_KEY` in Vercel production env is marked **Sensitive**, and only you hold it (A-10).
+- [ ] A-10 to A-13, A-15, A-18, A-20 to A-29 and A-31 are merged; #56 is closed.
 - [ ] Set `TALENT_FORM_OPEN=true` in Vercel production env and redeploy.
 
 **Needs first:** every task in the build order; A-15; the founder's text and their approval of the English translation.
@@ -1269,6 +1644,80 @@ export async function confirmAttendance(eventId: number, code: string | null): P
 **Blocks:** A-17 (launch).
 
 **Done when:** on the private production address, an attendee submits with a CV, and `export-talent` shows the row and the file. Then purge the test entry.
+
+---
+
+## A-31 · Profile: دبلوم and the form's majors (spec revision 2.5)
+
+**Build:** The profile's degree list gains دبلوم, and its majors become the talent form's list (question 18). Before launch only: after it, codes are append-only.
+
+**Files:**
+- `data/academic-levels.json`, `data/majors.json`
+- `supabase/migrations/<timestamp>_profile_lists.sql`, `supabase/seed.sql`
+- `components/hero/HeroMosaic.tsx` (its bricks show majors by code)
+- `tests/unit/labels.test.ts`, `supabase/tests/profile_lists.test.sql`, and any test that uses a removed code or a changed label
+
+**Degrees**, in this order: `DIPLOMA` دبلوم / Diploma (new), then `BACHELOR`, `MASTER`, `PHD`, unchanged.
+
+**Majors**, in the form's order. Codes that keep their meaning keep their name; Arabic labels are the form's, exactly:
+
+| Code | Arabic | English |
+|---|---|---|
+| `EE` | الهندسة الكهربائية والإلكترونية | Electrical and Electronics Engineering |
+| `TELE` | هندسة الاتصالات | Telecommunications Engineering |
+| `ME` | الهندسة الميكانيكية | Mechanical Engineering |
+| `AE` | هندسة الطيران والفضاء | Aerospace Engineering |
+| `CE` | هندسة الحاسب | Computer Engineering |
+| `CIE` | هندسة التحكم والأجهزة | Control and Instrumentation Engineering |
+| `IE` | الهندسة الصناعية وهندسة النظم | Industrial and Systems Engineering |
+| `CHE` | الهندسة الكيميائية | Chemical Engineering |
+| `MATE` | هندسة المواد | Materials Engineering |
+| `CIVE` | الهندسة المدنية | Civil Engineering |
+| `ARCH` | العمارة والتصميم الداخلي | Architecture and Interior Design |
+| `ENG_OTHER` | هندسة أخرى | Other Engineering |
+| `CS` | علوم الحاسب | Computer Science |
+| `SWE` | هندسة البرمجيات | Software Engineering |
+| `SEC` | الأمن السيبراني | Cybersecurity |
+| `AIDS` | الذكاء الاصطناعي وعلوم البيانات | Artificial Intelligence and Data Science |
+| `IS` | نظم وتقنية المعلومات | Information Systems and Technology |
+| `GIS` | الجغرافيا ونظم المعلومات الجغرافية | Geography and Geographic Information Systems |
+| `SCI` | العلوم (فيزياء، كيمياء، رياضيات، إحصاء) | Sciences (Physics, Chemistry, Mathematics, Statistics) |
+| `BA` | إدارة الأعمال | Business Administration |
+| `PM` | إدارة المشاريع | Project Management |
+| `SCM` | سلاسل الإمداد واللوجستيات | Supply Chain and Logistics |
+| `FIN` | المالية والمحاسبة | Finance and Accounting |
+| `HR` | الموارد البشرية | Human Resources |
+| `MKT` | التسويق والإعلام | Marketing and Media |
+| `LAW` | القانون | Law |
+| `TRANS` | اللغات والترجمة | Languages and Translation |
+| `MIL` | العلوم العسكرية والأمنية | Military and Security Sciences |
+| `OTHER` | أخرى | Other |
+
+**Existing profiles** (test accounts; nobody has registered yet), changed in the same migration, before the new check is added:
+
+| Old code | Becomes |
+|---|---|
+| `MARE` | `ENG_OTHER` |
+| `PHYS`, `CHEM`, `MATH`, `STAT` | `SCI` |
+| `ACC` | `FIN` |
+| `ECON` | `OTHER`, `major_other` = «الاقتصاد» |
+| `IRPS` | `OTHER`, `major_other` = «العلاقات الدولية والعلوم السياسية» |
+
+- The migration drops the two old checks, moves the rows, then adds the new checks, in one transaction. Removing codes breaks the expand-only rule; it is allowed once, here, because the site hasn't launched. For the minutes between the migration and the deploy, the old page can offer a code the database refuses.
+- «أخرى» keeps its required free text on the profile.
+- The seed uses the new codes and at least one `DIPLOMA`.
+- Every major brick on the home page still has a code that exists and a name that fits in both languages.
+
+**Needs first:** nothing.
+
+**Blocks:** A-10 (its codes must equal these files).
+
+**Tests to write:**
+- `labels.test.ts`: both lists equal the tables above, in order; `OTHER` is last.
+- `profile_lists.test.sql`: a profile with `DIPLOMA` and one with `TELE` → `lives_ok`; `MARE` → `23514`.
+- `codes-match.test.ts` and `tests/db/seed.test.ts` pass unchanged: files, checks and seed agree.
+
+**Done when:** `npm run db:reset && supabase test db && npm test && npm run test:db` passes, and the profile and the home page are checked on a preview in both languages.
 
 ---
 
