@@ -11,6 +11,8 @@ import { tp } from '@/lib/i18n/plural'
 
 /* dev-1 D1-11: the signed-in states of the register block (no auth yet, so jsdom covers them) */
 vi.mock('@/lib/motion/useReducedMotion', () => ({ prefersReducedMotion: () => true, useReducedMotion: () => true }))
+// RegisterButton uses the real profile gate (D2-11), which needs the layout's provider; these tests don't reach it
+vi.mock('@/lib/profile/gate', () => ({ useProfileGate: () => vi.fn() }))
 
 const labels = registerLabels('ar')
 const actions = () => ({

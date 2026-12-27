@@ -3,8 +3,12 @@ import type { Metadata } from 'next'
 import { generateMetadata as layoutMetadata } from '@/app/[locale]/layout'
 import { alternatesFor } from '@/lib/i18n/alternates'
 import { departments } from '@/lib/data/labels'
-import { standInPageIds } from '@/lib/events/stand-in'
+import { standInPageIds } from '@/tests/fixtures/stand-in'
 import { LOCALES } from '@/lib/i18n/locale'
+
+// no database in unit tests: the stand-in events (tests/fixtures), as the queries' own db test reads the seed
+vi.mock('@/lib/events/queries', () => import('@/tests/fixtures/event-queries'))
+vi.mock('@/lib/events/seats', () => import('@/tests/fixtures/event-seats'))
 
 // the sign-in page's form reaches server-only code (its action), as other page tests do
 vi.mock('server-only', () => ({}))
@@ -44,6 +48,7 @@ const PAGES: [string, () => Promise<Page>, Record<string, string>, string][] = [
   ['privacy page', () => import('@/app/[locale]/privacy/page'), {}, '/privacy'],
   ['image credits', () => import('@/app/[locale]/credits/page'), {}, '/credits'],
   ['sign-in', () => import('@/app/[locale]/sign-in/page'), {}, '/sign-in'],
+  ['account page', () => import('@/app/[locale]/account/page'), {}, '/account'],
 ]
 
 describe('every public page lists its language versions', () => {

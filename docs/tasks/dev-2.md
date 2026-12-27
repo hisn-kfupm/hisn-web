@@ -180,7 +180,7 @@ export function subject(kind: DeliveryKind, locale: Locale, vars: { title: strin
   // t(locale, `email.${kind}.subject`, vars); vars.title is the title shown in that locale (with the Arabic fallback)
 ```
 - One template per kind per locale. `ar/*` call `t('ar', …)`, `en/*` call `t('en', …)`; text comes from `email.*` keys in both string files.
-- `ar/Layout`: `<Html lang="ar" dir="rtl">`; `en/Layout`: `<Html lang="en" dir="ltr">`. Both: font stack `'IBM Plex Sans Arabic', Tahoma, Arial, sans-serif`, Hisn header, footer with `Contact@Hisn-sa.org` in `<bdi>`. Sender stays `حصن <noreply@hisn-sa.org>` (D2-8).
+- `ar/Layout`: `<Html lang="ar" dir="rtl">`; `en/Layout`: `<Html lang="en" dir="ltr">`. Both: font stack `'IBM Plex Sans Arabic', Tahoma, Arial, sans-serif`, Hisn header, footer with `hisn@kfupm.edu.sa` in `<bdi>`. Sender stays `حصن <noreply@hisn-sa.org>` (D2-8).
 - Dates and times with `formatRiyadh(date, style, locale)` (Abdulrahman, D1-7): Riyadh time in both languages. **Stub until D1-7 merges:** use `new Date(iso).toISOString()` and switch the import when D1-7 lands.
 - Meeting link appears **only** in `Confirmation`, `Promoted` and `EventChanged`, and only when `format === 'online'` and `meetingUrl` is set. `WaitlistJoined` never shows it. Same rule in both languages.
 - Names, emails and URLs in Arabic body text are wrapped in `<bdi>`; in English templates, Arabic names (e.g. `full_name_ar`) are wrapped in `<bdi>`, and a fallback Arabic title (`titleLang === 'ar'`) is rendered with `lang="ar" dir="rtl"` (in `<bdi>` when inline).
@@ -489,7 +489,7 @@ export async function sendEmail(m: OutgoingEmail): Promise<{ id: string } | { sk
 export async function sendBatch(ms: OutgoingEmail[], idempotencyKey: string): Promise<{ ids: string[] }>
 // EMAIL_TRANSPORT='smtp' → nodemailer to SMTP_HOST:SMTP_PORT; sendBatch sends one by one, ids = message ids
 // EMAIL_TRANSPORT='resend' → resend.emails.send / resend.batch.send(ms, { idempotencyKey })
-// From: 'حصن <noreply@hisn-sa.org>', Reply-To: 'Contact@Hisn-sa.org'
+// From: 'حصن <noreply@hisn-sa.org>', Reply-To: 'hisn@kfupm.edu.sa'
 // If EMAIL_ALLOWLIST is set and `to` is not in it (comma-separated, normalized) → { skipped: true }, nothing sent
 
 // lib/email/outbox.ts ('server-only'; supabaseProdService())

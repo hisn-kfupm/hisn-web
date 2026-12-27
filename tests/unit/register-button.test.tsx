@@ -9,7 +9,7 @@ import { t } from '@/lib/i18n/t'
 
 /* dev-1 D1-11: the register button's states, with mocked actions and a mocked useProfileGate */
 const gate = vi.fn()
-vi.mock('@/lib/profile/gate-stub', () => ({ useProfileGate: () => gate }))
+vi.mock('@/lib/profile/gate', () => ({ useProfileGate: () => gate }))
 
 const labels = registerLabels('ar')
 

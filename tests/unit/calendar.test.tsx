@@ -10,6 +10,10 @@ import { upcomingEvents } from '@/lib/events/queries'
 import type { PublicEvent } from '@/lib/events/types'
 import { t } from '@/lib/i18n/t'
 
+// no database in unit tests: the stand-in events (tests/fixtures), as the queries' own db test reads the seed
+vi.mock('@/lib/events/queries', () => import('@/tests/fixtures/event-queries'))
+vi.mock('@/lib/events/seats', () => import('@/tests/fixtures/event-seats'))
+
 /* dev-1 D1-10: the calendar's grid, list, badges and next-event banner; revision 04 §5 turns the
    banner into a featured next-event card with a photo at the top and adds thumbnails to the list */
 const NOW = Date.parse('2026-11-15T09:00:00Z')
@@ -165,7 +169,7 @@ describe('CalendarView', () => {
   })
 })
 
-describe('loadCalendar (stand-in)', () => {
+describe('loadCalendar', () => {
   beforeAll(() => {
     vi.useFakeTimers({ toFake: ['Date'] })
     vi.setSystemTime(NOW)

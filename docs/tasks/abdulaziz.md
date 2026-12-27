@@ -905,7 +905,7 @@ export function reportError(err: unknown, opts: { level: 'fatal' | 'error'; tags
 - [ ] Send one real announcement to the team, with at least one team account set to English on `/account`: the Arabic and the English versions arrive in the right inboxes. Press Gmail's own unsubscribe button; confirm the row in `email_unsubscribes`.
 - [ ] Update the Resend webhook URL to `https://hisn-sa.org/api/webhooks/resend`; send one email to `bounced@resend.dev` → a `bounce` row appears in `email_unsubscribes`.
 - [ ] If the talent form is open: submit once from a Gmail account → success; once from `/en/talent` → success, and the row has `consent_locale = 'en'` (read through your own connection).
-- [ ] Confirm the flush cron is running (Vercel → Cron Jobs) and `Contact@Hisn-sa.org` receives mail.
+- [ ] Confirm the flush cron is running (Vercel → Cron Jobs) and `hisn@kfupm.edu.sa` receives mail.
 
 **Needs first:** A-16, D2-16, all `launch` issues closed.
 
