@@ -161,7 +161,7 @@ describe('all-accounts', () => {
     const u02 = rows.find((r) => r['البريد الإلكتروني'] === 'u02@test.local')
     expect(u02).toMatchObject({
       'الاسم': 'مستخدم 02',
-      'التخصص': 'الهندسة الميكانيكية', // ME
+      'التخصص': 'هندسة الاتصالات', // TELE
       'المرحلة الدراسية': 'ماجستير', // MASTER
       'الجنس': 'أنثى',
       'الإعلانات': 'لا',
@@ -275,7 +275,7 @@ describe('event-registrations', () => {
     const { rows } = await table(await get('event-registrations', `?event=${event}`))
     expect(rows[0]).toMatchObject({
       'الاسم': 'مستخدم 01',
-      'التخصص': 'الهندسة الكهربائية', // EE
+      'التخصص': 'الهندسة الكهربائية والإلكترونية', // EE
       'المرحلة الدراسية': 'بكالوريوس', // BACHELOR
       'الجنس': 'ذكر',
     })
