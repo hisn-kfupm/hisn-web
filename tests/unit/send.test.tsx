@@ -148,6 +148,18 @@ describe('sendBatch', () => {
     expect(result).toStrictEqual({ ids: ['batch-1', 'single-1', '', 'batch-2'], rejected: [{ index: 2, message: 'Invalid `to` field.' }] })
   })
 
+  it('a refusal in the middle of the batch: errors[].index points into the batch sent, data holds only the ids of the emails taken (one fewer)', async () => {
+    const { sendBatch } = await load({ EMAIL_TRANSPORT: 'resend', RESEND_API_KEY: 're_test' })
+    // five emails; Resend refuses the third (index 2) and answers ids for the other four, in order
+    mail.batchSend.mockResolvedValue({
+      data: { data: [{ id: 'id-a' }, { id: 'id-b' }, { id: 'id-d' }, { id: 'id-e' }], errors: [{ index: 2, message: 'Invalid `to` field.' }] },
+      error: null,
+    })
+    const result = await sendBatch([email('a@x.com'), email('b@x.com'), email('x@x'), email('d@x.com'), email('e@x.com')], 'k')
+    expect(result).toStrictEqual({ ids: ['id-a', 'id-b', '', 'id-d', 'id-e'], rejected: [{ index: 2, message: 'Invalid `to` field.' }] })
+    expect(mail.batchSend.mock.calls[0][1]).toStrictEqual({ idempotencyKey: 'k', batchValidation: 'permissive' })
+  })
+
   it('every email refused: all in rejected, nothing thrown (they were checked, not lost)', async () => {
     const { sendBatch } = await load({ EMAIL_TRANSPORT: 'resend', RESEND_API_KEY: 're_test' })
     mail.batchSend.mockResolvedValue({ data: { data: [], errors: [{ index: 0, message: 'bad a' }, { index: 1, message: 'bad b' }] }, error: null })
