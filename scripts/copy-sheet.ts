@@ -54,6 +54,7 @@ const PLACES: [string, string[]][] = [
   ['Unsubscribe page (the link in announcement emails)', ['unsub.']],
   ['Library', ['library.']],
   ['Talent pool page', ['talent.']],
+  ['Account page', ['account.']],
   ['Sign-in', ['signin.']],
   ['Profile step and account page', ['profile.']],
   ['Privacy page', ['privacy.']],

@@ -48,6 +48,7 @@ const PAGES: [string, () => Promise<Page>, Record<string, string>, string][] = [
   ['privacy page', () => import('@/app/[locale]/privacy/page'), {}, '/privacy'],
   ['image credits', () => import('@/app/[locale]/credits/page'), {}, '/credits'],
   ['sign-in', () => import('@/app/[locale]/sign-in/page'), {}, '/sign-in'],
+  ['account page', () => import('@/app/[locale]/account/page'), {}, '/account'],
 ]
 
 describe('every public page lists its language versions', () => {
