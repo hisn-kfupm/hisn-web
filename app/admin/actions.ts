@@ -5,7 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { eventErrors, eventSchema, riyadhLocalToUtc, type EventInput } from '@/lib/admin/event-schema'
 import { requireAdmin } from '@/lib/admin/require-admin'
 import { supabaseProdServer } from '@/lib/db/prod'
-import { announcementProgress, continueAnnouncement, startAnnouncement, type NoticeKind } from '@/lib/email/announce'
+import { announcementProgress, cancellationRecipientCount, continueAnnouncement, startAnnouncement, type NoticeKind } from '@/lib/email/announce'
 import { announcementAudience } from '@/lib/email/audience'
 import { renderNoticePreview } from '@/lib/email/render'
 import type { FieldErrors } from '@/lib/forms/types'
@@ -265,16 +265,19 @@ async function start(eventId: number, kind: NoticeKind): Promise<{ total: number
 }
 
 /**
- * How many a notice would reach now: the announcement audience (service key only), or the event's registered (and
- * waitlisted), counted with the admin's own session (A-4 lets an admin read registrations).
+ * How many a notice would reach now: the announcement audience (service key only); for a cancellation, the
+ * registered and waitlisted not yet told of one (D2-14's cancellationRecipientCount, so a second cancellation
+ * counts only those registered since the first); for a change, the event's registered, counted with the admin's
+ * own session (A-4 lets an admin read registrations).
  */
 async function recipientsOf(db: SupabaseClient, eventId: number, kind: NoticeKind): Promise<number> {
   if (kind === 'announcement') return (await announcementAudience()).length
+  if (kind === 'event_cancelled') return cancellationRecipientCount(eventId)
   const { count, error } = await db
     .from('registrations')
     .select('id', { count: 'exact', head: true })
     .eq('event_id', eventId)
-    .in('status', kind === 'event_cancelled' ? ['registered', 'waitlisted'] : ['registered'])
+    .eq('status', 'registered')
   if (error) throw new Error(`previewNotice: could not count the recipients of event ${eventId} (${error.message})`)
   return count ?? 0
 }
@@ -336,9 +339,10 @@ export async function continueAction(
 
 /**
  * Cancel & notify (spec §7.11): cancels the event (setStatus, D1-15), then queues the cancellation notice for its
- * registered and waitlisted; records are kept. A cancelled event can be notified this way once
- * ('already_started'). The two steps are not one transaction: if the second fails, the event stays cancelled
- * and the panel can notify again.
+ * registered and waitlisted not yet told of one; records are kept. An event published again and cancelled a second
+ * time tells everyone registered since the first. Not while a cancellation is still being sent ('in_progress');
+ * 'already_started' when one was sent and nobody is left to tell. The two steps are not one transaction: if the
+ * second fails, the event stays cancelled and the panel can notify again.
  */
 export async function cancelAndNotifyAction(eventId: number): Promise<{ ok: true; total: number } | { ok: false; reason: string }> {
   await requireAdmin()
