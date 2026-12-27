@@ -131,8 +131,47 @@ describe('sendBatch', () => {
     expect(mail.batchSend).toHaveBeenCalledTimes(1)
     const [payload, options] = mail.batchSend.mock.calls[0]
     expect(payload.map((m: { to: string }) => m.to)).toStrictEqual(['a@x.com', 'b@x.com'])
-    expect(options).toStrictEqual({ idempotencyKey: 'announcement-event-7-run-1-batch-1' })
+    // permissive: Resend checks each email on its own, so one refused address never refuses the whole batch
+    expect(options).toStrictEqual({ idempotencyKey: 'announcement-event-7-run-1-batch-1', batchValidation: 'permissive' })
     expect(mail.emailsSend).not.toHaveBeenCalled()
+  })
+
+  it('an email Resend refuses comes back in rejected, by its place in the input; the others keep their ids', async () => {
+    const { sendBatch } = await load({ EMAIL_TRANSPORT: 'resend', RESEND_API_KEY: 're_test' })
+    // Resend answers ids for the emails it took, in order, and an error for each refused one by its place in the payload
+    mail.batchSend.mockResolvedValue({
+      data: { data: [{ id: 'batch-1' }, { id: 'batch-2' }], errors: [{ index: 1, message: 'Invalid `to` field.' }] },
+      error: null,
+    })
+    // the payload holds a, c and d (b has an attachment and goes singly), so payload index 1 is c, input index 2
+    const result = await sendBatch([email('a@x.com'), email('b@x.com', true), email('bad'), email('d@x.com')], 'k')
+    expect(result).toStrictEqual({ ids: ['batch-1', 'single-1', '', 'batch-2'], rejected: [{ index: 2, message: 'Invalid `to` field.' }] })
+  })
+
+  it('every email refused: all in rejected, nothing thrown (they were checked, not lost)', async () => {
+    const { sendBatch } = await load({ EMAIL_TRANSPORT: 'resend', RESEND_API_KEY: 're_test' })
+    mail.batchSend.mockResolvedValue({ data: { data: [], errors: [{ index: 0, message: 'bad a' }, { index: 1, message: 'bad b' }] }, error: null })
+    expect(await sendBatch([email('a'), email('b')], 'k')).toStrictEqual({
+      ids: ['', ''],
+      rejected: [
+        { index: 0, message: 'bad a' },
+        { index: 1, message: 'bad b' },
+      ],
+    })
+  })
+
+  it('through SMTP, a message the server refuses is rejected on its own; when every message fails, it throws (the server is down)', async () => {
+    const { sendBatch } = await load()
+    mail.sendMail.mockImplementation(async (m: { to: string }) => {
+      if (m.to === 'bad@x.com') throw new Error('550 mailbox unavailable')
+      return { messageId: `<m${++messageIds}@local>` }
+    })
+    expect(await sendBatch([email('a@x.com'), email('bad@x.com'), email('c@x.com')], 'k')).toStrictEqual({
+      ids: ['<m1@local>', '', '<m2@local>'],
+      rejected: [{ index: 1, message: '550 mailbox unavailable' }],
+    })
+    mail.sendMail.mockRejectedValue(new Error('connect ECONNREFUSED'))
+    await expect(sendBatch([email('a@x.com'), email('c@x.com')], 'k')).rejects.toThrow('ECONNREFUSED')
   })
 
   // the batch endpoint takes no attachments (owner's decision: send those singly, keys derived from the batch key)
@@ -161,5 +200,13 @@ describe('sendBatch', () => {
     const { sendBatch } = await load({ EMAIL_TRANSPORT: 'resend', RESEND_API_KEY: 're_test' })
     mail.batchSend.mockResolvedValue({ data: null, error: { name: 'rate_limit_exceeded', message: 'too many' } })
     await expect(sendBatch([email('a@x.com')], 'k')).rejects.toThrow('too many')
+  })
+
+  it('a refusal carries Resend’s error name as its code, for the batch and for a single send (D2-14)', async () => {
+    const { sendBatch } = await load({ EMAIL_TRANSPORT: 'resend', RESEND_API_KEY: 're_test' })
+    mail.batchSend.mockResolvedValue({ data: null, error: { name: 'invalid_idempotent_request', message: 'key reused' } })
+    await expect(sendBatch([email('a@x.com')], 'k')).rejects.toMatchObject({ name: 'SendError', code: 'invalid_idempotent_request' })
+    mail.emailsSend.mockResolvedValue({ data: null, error: { name: 'concurrent_idempotent_requests', message: 'in flight' } })
+    await expect(sendBatch([email('a@x.com', true)], 'k')).rejects.toMatchObject({ code: 'concurrent_idempotent_requests' })
   })
 })
