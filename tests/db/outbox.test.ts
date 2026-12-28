@@ -181,14 +181,14 @@ describe('flushQueuedForEvent', () => {
     expect((await stored(other.id)).status).toBe('queued')
   })
 
-  it('sends confirmation, promoted, waitlist_joined and cancel_confirmation, and leaves the other kinds to D2-14', async () => {
+  it('sends confirmation, promoted, waitlist_joined, cancel_confirmation and talent_open, and leaves the other kinds to D2-14', async () => {
     const event = await newEvent()
-    const kinds = ['confirmation', 'promoted', 'waitlist_joined', 'cancel_confirmation', 'announcement', 'event_cancelled', 'event_changed']
+    const kinds = ['confirmation', 'promoted', 'waitlist_joined', 'cancel_confirmation', 'talent_open', 'announcement', 'event_cancelled', 'event_changed']
     const rows = new Map<string, Awaited<ReturnType<typeof queued>>>()
     for (const kind of kinds) rows.set(kind, await queued({ eventId: event, kind, age: '0 minutes' }))
     await flushQueuedForEvent(event)
     for (const kind of kinds) {
-      const sent = ['confirmation', 'promoted', 'waitlist_joined', 'cancel_confirmation'].includes(kind)
+      const sent = ['confirmation', 'promoted', 'waitlist_joined', 'cancel_confirmation', 'talent_open'].includes(kind)
       expect(sentTo(rows.get(kind)!.email), kind).toBe(sent ? 1 : 0)
       expect((await stored(rows.get(kind)!.id)).status, kind).toBe(sent ? 'sent' : 'queued')
     }

@@ -16,6 +16,7 @@ import ArConfirmation from '@/lib/email/templates/ar/Confirmation'
 import ArEventCancelled from '@/lib/email/templates/ar/EventCancelled'
 import ArEventChanged from '@/lib/email/templates/ar/EventChanged'
 import ArPromoted from '@/lib/email/templates/ar/Promoted'
+import ArTalentOpen from '@/lib/email/templates/ar/TalentOpen'
 import ArWaitlistJoined from '@/lib/email/templates/ar/WaitlistJoined'
 import EnAnnouncement from '@/lib/email/templates/en/Announcement'
 import EnCancelConfirmation from '@/lib/email/templates/en/CancelConfirmation'
@@ -23,6 +24,7 @@ import EnConfirmation from '@/lib/email/templates/en/Confirmation'
 import EnEventCancelled from '@/lib/email/templates/en/EventCancelled'
 import EnEventChanged from '@/lib/email/templates/en/EventChanged'
 import EnPromoted from '@/lib/email/templates/en/Promoted'
+import EnTalentOpen from '@/lib/email/templates/en/TalentOpen'
 import EnWaitlistJoined from '@/lib/email/templates/en/WaitlistJoined'
 import type { CheckInEmail, DeliveryKind, EventEmailData } from '@/lib/email/types'
 import { serverEnv } from '@/lib/env'
@@ -46,6 +48,7 @@ const TEMPLATES = {
     EventCancelled: ArEventCancelled,
     EventChanged: ArEventChanged,
     Promoted: ArPromoted,
+    TalentOpen: ArTalentOpen,
     WaitlistJoined: ArWaitlistJoined,
   },
   en: {
@@ -55,6 +58,7 @@ const TEMPLATES = {
     EventCancelled: EnEventCancelled,
     EventChanged: EnEventChanged,
     Promoted: EnPromoted,
+    TalentOpen: EnTalentOpen,
     WaitlistJoined: EnWaitlistJoined,
   },
 }
@@ -185,6 +189,9 @@ export async function renderDelivery(d: DeliveryRow): Promise<OutgoingEmail> {
       break
     case 'event_changed':
       react = createElement(T.EventChanged, { name, event, cancelUrl })
+      break
+    case 'talent_open':
+      react = createElement(T.TalentOpen, { name, event, talentUrl: `${site()}/${locale}/talent` })
       break
   }
 

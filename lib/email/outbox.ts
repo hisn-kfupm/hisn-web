@@ -9,7 +9,7 @@ import { reportError } from '@/lib/monitoring/report'
 /*
   The outbox (dev-2 D2-8, spec §10.3): every email is first a queued email_deliveries row, written in the same
   transaction as the action. The action sends its rows right after (flushOutboxFor, flushQueuedForEvent), and
-  the cron sends what was left behind (flushStale). Only the four transactional kinds are sent here; the
+  the cron sends what was left behind (flushStale). Only the transactional kinds are sent here; the
   announcement and the cancelled and changed notices go in batches (D2-14).
 */
 
@@ -26,7 +26,7 @@ export type DeliveryRow = {
   attempted_at: string | null
 }
 
-const TRANSACTIONAL: DeliveryKind[] = ['confirmation', 'promoted', 'waitlist_joined', 'cancel_confirmation']
+const TRANSACTIONAL: DeliveryKind[] = ['confirmation', 'promoted', 'waitlist_joined', 'cancel_confirmation', 'talent_open']
 const COLUMNS = 'id, event_id, registration_id, kind, email, locale, status, batch_key, created_at, attempted_at'
 /** a claimed row whose sender stopped before finishing is free again after this long */
 const CLAIM_MINUTES = 5
@@ -75,6 +75,16 @@ export const errorText = (thrown: unknown) =>
     .slice(0, 500)
     .join('')
 
+/** whether the person a talent_open row is for has submitted or withdrawn since it was queued (spec §10.7) */
+async function answeredTalent(row: DeliveryRow): Promise<boolean> {
+  const db = supabaseProdService()
+  const { data: registration, error } = await db.from('registrations').select('user_id').eq('id', row.registration_id).single()
+  if (error) throw error
+  const { data, error: logError } = await db.from('talent_submission_log').select('user_id').eq('user_id', registration.user_id).maybeSingle()
+  if (logError) throw logError
+  return data !== null
+}
+
 /** Sends claimed rows one by one, in order, and records each result. A failure is recorded and reported. */
 async function send(rows: DeliveryRow[]): Promise<{ sent: number; failed: number }> {
   const db = supabaseProdService()
@@ -83,8 +93,12 @@ async function send(rows: DeliveryRow[]): Promise<{ sent: number; failed: number
   for (const row of rows) {
     let result: { status: 'sent'; provider_message_id: string } | { status: 'skipped' } | { status: 'failed'; error: string }
     try {
-      const outcome = await sendEmail(await renderDelivery(row))
-      result = 'id' in outcome ? { status: 'sent', provider_message_id: outcome.id } : { status: 'skipped' }
+      if (row.kind === 'talent_open' && (await answeredTalent(row))) {
+        result = { status: 'skipped' }
+      } else {
+        const outcome = await sendEmail(await renderDelivery(row))
+        result = 'id' in outcome ? { status: 'sent', provider_message_id: outcome.id } : { status: 'skipped' }
+      }
     } catch (thrown) {
       reportError(thrown, { level: 'error', tags: { kind: row.kind } })
       result = { status: 'failed', error: errorText(thrown) }
@@ -111,4 +125,11 @@ export async function flushQueuedForEvent(eventId: number): Promise<void> {
 /** the cron's job: sends the rows queued more than `olderThanMinutes` ago that no action sent */
 export async function flushStale(olderThanMinutes = 2): Promise<{ sent: number; failed: number }> {
   return send(await claim(await queuedIds({ createdBefore: minutesAgo(olderThanMinutes) })))
+}
+
+/** Queues "your talent form is open" for up to 100 people and sends it (A-27, spec §10.7). Only while the form is open. */
+export async function sendTalentOpen(): Promise<void> {
+  const { data, error } = await supabaseProdService().rpc('queue_talent_open', { p_limit: LIMIT })
+  if (error) throw error
+  await flushOutboxFor(data as number[])
 }

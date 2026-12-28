@@ -8,6 +8,7 @@ import type {
   EventCancelledProps,
   EventChangedProps,
   EventEmailData,
+  TalentOpenProps,
   WaitlistJoinedProps,
 } from '@/lib/email/types'
 import { dirFor, type Locale } from '@/lib/i18n/locale'
@@ -225,6 +226,24 @@ export function EventChangedBody({ locale, name, event, cancelUrl }: EventChange
       <EventDetails locale={locale} event={event} meeting />
       <Paragraph>{t(locale, 'email.event_changed.calendar')}</Paragraph>
       <CancelLink locale={locale} href={cancelUrl} />
+    </>
+  )
+}
+
+/** thanks for the event they attended, and a button to the talent form (A-27, spec §10.7) */
+export function TalentOpenBody({ locale, name, event, talentUrl }: TalentOpenProps & { locale: Locale }) {
+  return (
+    <>
+      <Heading style={styles.heading}>{t(locale, 'email.talent_open.heading')}</Heading>
+      <Greeting locale={locale} name={name} />
+      <Paragraph>{t(locale, 'email.talent_open.body')}</Paragraph>
+      <EventDetails locale={locale} event={event} page={false} />
+      <Paragraph>{t(locale, 'email.talent_open.next')}</Paragraph>
+      <Section style={{ margin: '0 0 8px' }}>
+        <Button href={talentUrl} style={styles.button}>
+          {t(locale, 'email.talent_open.open')}
+        </Button>
+      </Section>
     </>
   )
 }

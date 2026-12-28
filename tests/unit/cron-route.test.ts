@@ -2,7 +2,13 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 
 vi.mock('server-only', () => ({}))
-const outbox = vi.hoisted(() => ({ flushStale: vi.fn() }))
+const outbox = vi.hoisted(() => ({ flushStale: vi.fn(), sendTalentOpen: vi.fn() }))
+const flag = vi.hoisted(() => ({ open: false }))
+vi.mock('@/lib/config/flags', () => ({
+  get TALENT_FORM_OPEN() {
+    return flag.open
+  },
+}))
 vi.mock('@/lib/email/outbox', () => outbox)
 vi.mock('@/lib/monitoring/report', () => ({ reportError: vi.fn() }))
 
@@ -30,6 +36,8 @@ const call = (GET: (r: Request) => Promise<Response>, authorization?: string) =>
 
 beforeEach(() => {
   vi.clearAllMocks()
+  flag.open = false
+  outbox.sendTalentOpen.mockResolvedValue(undefined)
   outbox.flushStale.mockResolvedValue({ sent: 2, failed: 1 })
 })
 
@@ -66,6 +74,44 @@ describe('GET /api/cron/flush-email', () => {
     const failure = new Error('database down')
     outbox.flushStale.mockRejectedValue(failure)
     expect((await call(GET, 'Bearer local-cron')).status).toBe(500)
+    expect(reportError).toHaveBeenCalledWith(failure, { level: 'error', tags: { alert: 'cron' } })
+  })
+})
+
+/* A-27, spec §10.7 */
+describe('the talent email, after the stale ones', () => {
+  it('the form closed: not touched', async () => {
+    const { GET } = await load()
+    expect((await call(GET, 'Bearer local-cron')).status).toBe(200)
+    expect(outbox.sendTalentOpen).not.toHaveBeenCalled()
+  })
+
+  it('the form open: runs once the stale emails are done, and only for the cron', async () => {
+    flag.open = true
+    const { GET } = await load()
+    expect((await call(GET)).status).toBe(401)
+    expect(outbox.sendTalentOpen).not.toHaveBeenCalled()
+
+    let staleDone = false
+    outbox.flushStale.mockImplementation(async () => {
+      await new Promise((resolve) => setTimeout(resolve, 10))
+      staleDone = true
+      return { sent: 2, failed: 1 }
+    })
+    outbox.sendTalentOpen.mockImplementation(async () => expect(staleDone).toBe(true))
+    const response = await call(GET, 'Bearer local-cron')
+    expect(await response.json()).toStrictEqual({ sent: 2, failed: 1 })
+    expect(outbox.sendTalentOpen).toHaveBeenCalledTimes(1)
+  })
+
+  it('a failure is reported, and the answer is still the stale emails counts', async () => {
+    flag.open = true
+    const { GET, reportError } = await load()
+    const failure = new Error('talent part down')
+    outbox.sendTalentOpen.mockRejectedValue(failure)
+    const response = await call(GET, 'Bearer local-cron')
+    expect(response.status).toBe(200)
+    expect(await response.json()).toStrictEqual({ sent: 2, failed: 1 })
     expect(reportError).toHaveBeenCalledWith(failure, { level: 'error', tags: { alert: 'cron' } })
   })
 })
