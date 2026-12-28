@@ -266,12 +266,17 @@ describe('a failed send', () => {
     expect(await row(person.email)).toMatchObject({ status: 'sent', attempts: 1 })
   })
 
-  // a run takes 100 rows at most, oldest first: rows waiting for their next attempt must not use them up
-  it('a hundred people waiting for a retry do not hold up someone new', async () => {
+  // a run takes 100 rows at most: rows waiting for their next attempt must not use them up
+  it('a hundred people waiting for a retry do not hold up someone new, or someone whose retry is due', async () => {
     const waiting = await attendee()
+    const retry = await attendee()
+    failFor(retry, outage())
+    await queue()
+    await runAt(FIRST, retry)
+    // their third attempt is due in an hour; the second was longer ago than any of the retry's
     const { rows } = await db.query<{ id: string }>(
       `insert into email_deliveries (event_id, registration_id, kind, email, locale, attempts, created_at, attempted_at)
-       select $1, $2, 'talent_open', 'waiting-' || n || '@talentopen.local', 'ar', 1 + n % 2, now() - interval '1 hour', now() - interval '50 minutes'
+       select $1, $2, 'talent_open', 'waiting-' || n || '@talentopen.local', 'ar', 2, now() - interval '11 hours', now() - interval '9 hours'
          from generate_series(1, 120) n returning id`,
       [waiting.eventId, waiting.registrationId],
     )
@@ -280,6 +285,8 @@ describe('a failed send', () => {
       await queue()
       await runAt(FIRST, person)
       expect(await row(person.email)).toMatchObject({ status: 'sent' })
+      await runAt(SECOND, retry)
+      expect(await row(retry.email)).toMatchObject({ status: 'sent', attempts: 2 })
     } finally {
       await db.query('delete from email_deliveries where id = any($1)', [rows.map((r) => r.id)])
     }
@@ -349,6 +356,206 @@ describe('a failed send', () => {
     flag.open = true
     await runAt('3 hours', person)
     expect(await row(person.email)).toMatchObject({ status: 'sent', attempts: 2 })
+  })
+})
+
+/* skipped just before the attempt, without giving up on the person: another mark brings the email back */
+describe('no valid attendance any more', () => {
+  const unmark = (person: Person) => db.query('update registrations set attended_at = null, attended_via = null where id = $1', [person.registrationId])
+  const mark = (person: Person) => db.query("update registrations set attended_at = now(), attended_via = 'manual' where id = $1", [person.registrationId])
+  const setEvent = (status: string) => (person: Person) => db.query('update events set status = $2 where id = $1', [person.eventId, status])
+  const endsIn = (when: string) => (person: Person) => db.query('update events set ends_at = now() + $2::interval where id = $1', [person.eventId, when])
+  const setRegistration = (status: string) => async (person: Person) => {
+    await db.query('update registrations set status = $2 where id = $1', [person.registrationId, status])
+    if (status === 'registered') await mark(person)
+  }
+  /** another event this person attended, which has ended */
+  async function attendAnother(person: Person, title: string): Promise<number> {
+    const eventId = await createEvent({ startsIn: '-5 hours' })
+    events.push(eventId)
+    await db.query('update events set title = $2 where id = $1', [eventId, title])
+    const registrationId = await addRegistration(person.id, eventId)
+    await mark({ ...person, registrationId })
+    return registrationId
+  }
+  const limited = () => new SendError('Resend: too many requests', 'rate_limit_exceeded')
+  const lost = () => new SendError('Resend: Unable to fetch data.', 'application_error')
+  const keysOf = (person: Person) => tries(person.email).map(([, key]) => key)
+
+  it.each([
+    ['the mark is undone', unmark, mark],
+    ['the event is cancelled', setEvent('cancelled'), setEvent('published')],
+    ['the event is moved to later', endsIn('1 day'), endsIn('-1 hour')],
+    ['the registration is cancelled', setRegistration('cancelled'), setRegistration('registered')],
+  ])('%s before the first attempt: nothing is sent; once valid again, they get it, once', async (_what, undo, redo) => {
+    const person = await attendee()
+    await queue()
+    await undo(person)
+    await runAt(FIRST, person)
+    await cron()
+    expect(tries(person.email)).toHaveLength(0)
+    expect(await rowsOf(person.email)).toEqual([])
+
+    await redo(person)
+    await cron()
+    await runAt(FIRST, person)
+    expect(await row(person.email)).toMatchObject({ status: 'sent', attempts: 1 })
+    await runAt(SECOND, person)
+    expect(tries(person.email)).toHaveLength(1)
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it.each([
+    ['Resend refused the first attempt (rate limit)', limited],
+    ['Resend refused the first attempt (quota)', () => new SendError('Resend: quota', 'daily_quota_exceeded')],
+  ])('%s, then the mark is undone: skipped, and marked again days later they get it, with three new attempts', async (_what, error) => {
+    const person = await attendee()
+    failFor(person, error(), error(), error())
+    await queue()
+    await runAt(FIRST, person)
+    await unmark(person)
+    await runAt(SECOND, person)
+    expect(tries(person.email)).toHaveLength(1)
+    expect(await rowsOf(person.email)).toEqual([])
+
+    await mark(person)
+    await cron()
+    await runAt(FIRST, person)
+    await runAt(SECOND, person)
+    await runAt(THIRD, person)
+    expect(await row(person.email)).toMatchObject({ status: 'sent', attempts: 3 })
+  })
+
+  it('the database failed before anything was sent, then the mark is undone: they can still get it later', async () => {
+    const person = await attendee()
+    await queue()
+    // the check before sending fails: the bounces can't be read
+    const original = Object.getPrototypeOf(supabaseProdService())
+    const plain = original.from
+    const broken = vi.spyOn(original, 'from').mockImplementation(function (this: unknown, ...args: unknown[]) {
+      if (args[0] === 'email_unsubscribes') throw Object.assign(new Error('TypeError: fetch failed'), { code: '' })
+      return plain.apply(this, args)
+    })
+    try {
+      await runAt(FIRST, person)
+    } finally {
+      broken.mockRestore()
+    }
+    expect(await row(person.email)).toMatchObject({ status: 'queued', attempts: 1 })
+    await unmark(person)
+    await runAt(SECOND, person)
+    expect(await rowsOf(person.email)).toEqual([])
+  })
+
+  // the first attempt may have gone out, so only its own key can try again
+  it('the first answer was lost, then the mark is undone: held; marked again in time, tried under the same key', async () => {
+    const person = await attendee()
+    failFor(person, lost())
+    await queue()
+    await runAt(FIRST, person)
+    await unmark(person)
+    await runAt(SECOND, person)
+    expect(tries(person.email)).toHaveLength(1)
+    expect(await row(person.email)).toMatchObject({ status: 'queued', attempts: 1 })
+
+    await mark(person)
+    await runAt('3 hours', person)
+    expect(await row(person.email)).toMatchObject({ status: 'sent', attempts: 2 })
+    expect(keysOf(person)[1]).toBe(keysOf(person)[0])
+  })
+
+  it('a lost answer, then a plain refusal, then the mark is undone: still held, as the first may have gone out', async () => {
+    const person = await attendee()
+    failFor(person, lost(), limited())
+    await queue()
+    await runAt(FIRST, person)
+    await runAt(SECOND, person)
+    await unmark(person)
+    await runAt(THIRD, person)
+    expect(tries(person.email)).toHaveLength(2)
+    expect(await row(person.email)).toMatchObject({ status: 'queued', attempts: 2 })
+  })
+
+  it('a lost answer, and marked again after Resend may have forgotten the key: never tried again', async () => {
+    const person = await attendee()
+    failFor(person, lost())
+    await queue()
+    await runAt(FIRST, person)
+    await unmark(person)
+    await runAt('23 hours 1 minute', person)
+    expect(await row(person.email)).toMatchObject({ status: 'failed', attempts: 1 })
+    await mark(person)
+    await cron()
+    await runAt('2 days', person)
+    expect(tries(person.email)).toHaveLength(1)
+  })
+
+  it('a run that stopped while sending, then the mark is undone: held, not forgotten', async () => {
+    const person = await attendee()
+    let started = () => {}
+    const sending = new Promise<void>((resolve) => (started = resolve))
+    send.sendEmail.mockImplementation((m: OutgoingEmail) => {
+      if (m.to !== person.email) return Promise.resolve({ id: 'msg' })
+      started()
+      return new Promise(() => {})
+    })
+    await queue()
+    void runAt(FIRST, person)
+    await sending
+    await unmark(person)
+    await runAt(SECOND, person)
+    expect(await row(person.email)).toMatchObject({ status: 'queued', attempts: 1 })
+  })
+
+  it.each([
+    ['before the first attempt', null],
+    ['after a lost answer', lost],
+  ])('undone %s, but they attended another event: the email goes out about that one', async (_when, error) => {
+    const person = await attendee()
+    if (error) failFor(person, error())
+    await queue()
+    if (error) await runAt(FIRST, person)
+    await attendAnother(person, 'فعالية أخرى')
+    await unmark(person)
+    await runAt(error ? SECOND : FIRST, person)
+    expect(await row(person.email)).toMatchObject({ status: 'sent' })
+    expect(sentTo(person.email).at(-1)!.subject).toBe(t('ar', 'email.talent_open.subject', { title: 'فعالية أخرى' }))
+    expect(new Set(keysOf(person)).size).toBe(1)
+  })
+
+  it('still valid, with an earlier event marked since: the email stays about the event it was queued for', async () => {
+    const person = await attendee()
+    await queue()
+    const other = await attendAnother(person, 'فعالية أخرى')
+    await db.query("update events set starts_at = now() - interval '9 days', ends_at = now() - interval '8 days' where id = (select event_id from registrations where id = $1)", [other])
+    await runAt(FIRST, person)
+    expect(sentTo(person.email)[0].subject).toBe(t('ar', 'email.talent_open.subject', { title: 'فعالية تجريبية' }))
+  })
+
+  it('many held rows do not hold up someone new, or someone whose retry is due', async () => {
+    const held = await attendee()
+    await unmark(held)
+    const retry = await attendee()
+    failFor(retry, lost())
+    await queue()
+    await runAt(FIRST, retry)
+    const { rows } = await db.query<{ id: string }>(
+      `insert into email_deliveries (event_id, registration_id, kind, email, locale, attempts, batch_key, created_at, attempted_at)
+       select $1, $2, 'talent_open', 'held-' || n || '@talentopen.local', 'ar', 1, 'held-' || n, now() - interval '3 hours', now() - interval '3 hours'
+         from generate_series(1, 120) n returning id`,
+      [held.eventId, held.registrationId],
+    )
+    try {
+      const person = await attendee()
+      await queue()
+      await runAt(FIRST, person)
+      expect(await row(person.email)).toMatchObject({ status: 'sent' })
+      await runAt(SECOND, retry)
+      await cron()
+      expect(await row(retry.email)).toMatchObject({ status: 'sent', attempts: 2 })
+    } finally {
+      await db.query('delete from email_deliveries where id = any($1)', [rows.map((r) => r.id)])
+    }
   })
 })
 

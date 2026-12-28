@@ -1564,6 +1564,7 @@ export async function confirmAttendance(eventId: number, code: string | null): P
 - `queue_talent_open(p_limit int) returns setof bigint` (registration ids), `service_role` only. For each person, the registration of the earliest-ended event they attended, when that event is published and has ended, and there is no `talent_submission_log` row, no earlier `talent_open` delivery, and no `email_unsubscribes` row with source `bounce` or `complaint`. Any other unsubscribe is ignored. The locale is `profiles.locale`. On conflict do nothing.
 - Cron, in this order: `flushStale()`; then, only when `TALENT_FORM_OPEN`, `sendTalentOpen()` (`lib/email/talent-open.ts`): `queue_talent_open(100)`, then the queued `talent_open` rows whose next attempt is due. An error in the second part is reported and never stops the first.
 - `talent_open` is not one of the outbox's transactional kinds: only `sendTalentOpen` sends it, so never while the form is closed. Just before each attempt, a person who now has a log row, or an address that has bounced or complained → `skipped`.
+- **Valid attendance** is checked just before each attempt: a marked registration of a published event that has ended. None left → a row that can't have gone out is deleted, so another mark queues the person afresh; one that may have (its `batch_key` is set) is held and tried again only under its own key. The queued event no longer counts but another does → the row moves to that one.
 - **Changed 28 Dec:** a temporary failure stays `queued` for the next attempt, 3 in all, at about 10 minutes, 2 hours and 12 hours after queueing (`email_deliveries.attempts`, counted before sending), all under one idempotency key and none after 23 hours; any other failure is final (spec §10.7).
 - `TalentOpenProps = { name: string; event: EventEmailData; talentUrl: string }`, `talentUrl` = `{SITE_URL}/{locale}/talent`. No unsubscribe header: it isn't an announcement.
 
@@ -1576,6 +1577,7 @@ export async function confirmAttendance(eventId: number, code: string | null): P
 - Cron: flag closed → nothing queued; flag open → queued, then sent by the next run; a failure in the talent part leaves the other emails sent.
 - Submitted between queueing and sending → `skipped`.
 - Retries: temporary → sent by a later attempt under the same key; 3 attempts at most, at about 10 minutes, 2 hours and 12 hours and at no other run; rows waiting never hold up new ones; permanent → no retry; bounced, complained or submitted since → `skipped`; a lost answer, a stopped run or two runs at once → never two emails.
+- Mark undone or event cancelled since queueing → nothing sent; marked again → sent, once; after a lost answer → only under the same key.
 - English hidden (`SITE_LOCALES`) → Arabic, with the `/ar` link.
 - Both templates: `dir`, the subject, the link's language; an Arabic name inside the English email is wrapped.
 

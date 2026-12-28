@@ -738,6 +738,7 @@ Local/CI: mail catcher. Previews: separate Resend key, only `EMAIL_ALLOWLIST` ad
 - Never to anyone with a `talent_submission_log` row (submitted or withdrawn). Checked when queued and again just before sending.
 - Sent even to people who unsubscribed from announcements. Not sent to an address whose `email_unsubscribes` source is `bounce` or `complaint`.
 - **Three attempts at most**, at about 10 minutes, 2 hours and 12 hours after queueing. Only a temporary failure is tried again: a rate limit, a used-up quota, or trouble at Resend, on the network or in the database. Any other failure is final. The submission log and the bounce and complaint sources are checked again before each attempt.
+- **Valid attendance, checked again before each attempt:** if the mark was undone or the event cancelled, nothing is sent (someone who also attended another event gets the email about that one). They can still get it if they are marked again. One exception, so that nobody gets two: when an earlier attempt's answer was lost, it may have gone out, so they must be marked again within those 23 hours.
 - **Never sent twice:** each attempt is counted before it is sent, and all use one idempotency key. Resend keeps a key for 24 hours, so a row already tried is given up 23 hours after it was queued.
 - Queued and sent only while the form is open (`TALENT_FORM_OPEN`, HR-8). When it opens, people who attended earlier get theirs on the next cron runs.
 - Links to `/{locale}/talent`, in the person's language.
