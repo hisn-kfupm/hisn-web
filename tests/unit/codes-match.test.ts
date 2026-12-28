@@ -73,9 +73,8 @@ describe('allowed codes in the migrations equal data/*.json', () => {
     expect(codeMismatches(PROD_MIGRATIONS, ['major_code', 'academic_level_code', 'department_code'], { required: true })).toEqual([])
   })
 
-  // Until A-10 adds talent/migrations, there is nothing to compare; once a list exists it must match.
   it('talent/migrations: major_code, academic_level_code', () => {
-    expect(codeMismatches(TALENT_MIGRATIONS, ['major_code', 'academic_level_code'], { required: false })).toEqual([])
+    expect(codeMismatches(TALENT_MIGRATIONS, ['major_code', 'academic_level_code'], { required: true })).toEqual([])
   })
 })
 
