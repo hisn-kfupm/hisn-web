@@ -5,6 +5,8 @@ const nextConfig: NextConfig = {
   /* config options here */
   cacheComponents: true,
   partialPrefetching: true,
+  // lib/talent/consent.ts reads these on the server, so they must be deployed with every route that uses it
+  outputFileTracingIncludes: { "/**": ["./content/talent-consent/*.md"] },
   // app/global-not-found.tsx: the 404 page for addresses that match no route, now that the root
   // layout sits under app/[locale] (Next docs: not-found, "global-not-found.js")
   experimental: { globalNotFound: true },
