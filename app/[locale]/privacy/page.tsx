@@ -9,13 +9,12 @@ import { fmtNum } from '@/lib/i18n/number'
 import { alternatesFor } from '@/lib/i18n/alternates'
 import { localeOf } from '@/lib/i18n/page-locale'
 import { t, type StringKey } from '@/lib/i18n/t'
+import { PRIVACY_SECTIONS, privacyArabic, type PrivacyBlock, type PrivacySection } from '@/lib/privacy/text'
 
 /*
-  /privacy, the page part of dev-1 D1-6 (the newsletter form is a separate piece). The exact text of
-  spec §7.10 is not in this repo yet, so this is the structure only: every paragraph is a «مؤقت»
-  placeholder that says the text is being prepared, and nothing here promises anything the spec has
-  not. Paste §7.10 into the privacy.* keys when it arrives. The retention paragraph follows
-  TALENT_RETENTION_MONTHS (two years; null would mean undecided).
+  /privacy (dev-1 D1-6, A-30; spec §7.10). The binding Arabic text is content/privacy/v1.ar.md. The English translation
+  isn't written yet, so /en (hidden at launch) still says that each section is being prepared. The retention sentence
+  follows TALENT_RETENTION_MONTHS (two years; null would mean undecided).
 */
 
 type Params = Promise<{ locale: string }>
@@ -24,9 +23,6 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
   const locale = await localeOf(params)
   return { title: t(locale, 'privacy.title'), alternates: alternatesFor('/privacy', locale) }
 }
-
-const SECTIONS = ['collect', 'use', 'access', 'retention', 'rights', 'contact'] as const
-type Section = (typeof SECTIONS)[number]
 
 export default async function PrivacyPage({ params }: { params: Params }) {
   const locale = await localeOf(params)
@@ -41,7 +37,7 @@ export default async function PrivacyPage({ params }: { params: Params }) {
           <nav aria-label={t(locale, 'privacy.index')} className="lg:sticky lg:top-[calc(var(--header-h)+2rem)] lg:self-start">
             <p className="text-label text-muted">{t(locale, 'privacy.index')}</p>
             <ol className="m-0 mt-4 list-none border-s-2 border-line p-0">
-              {SECTIONS.map((s) => (
+              {PRIVACY_SECTIONS.map((s) => (
                 <li key={s}>
                   <a href={`#privacy-${s}`} className="-ms-0.5 block border-s-2 border-transparent py-2 ps-4 text-deep no-underline hover:border-teal hover:text-teal">
                     {t(locale, `privacy.${s}.title` as StringKey)}
@@ -51,7 +47,7 @@ export default async function PrivacyPage({ params }: { params: Params }) {
             </ol>
           </nav>
           <article className="max-w-[44em]">
-            {SECTIONS.map((s) => (
+            {PRIVACY_SECTIONS.map((s) => (
               <section key={s} id={`privacy-${s}`} aria-labelledby={`privacy-${s}-title`} className="scroll-mt-[calc(var(--header-h)+1.5rem)] border-t border-line py-8 first:border-t-0 first:pt-0">
                 <h2 id={`privacy-${s}-title`} className="text-h2 text-deep">
                   {t(locale, `privacy.${s}.title` as StringKey)}
@@ -68,21 +64,56 @@ export default async function PrivacyPage({ params }: { params: Params }) {
   )
 }
 
-function SectionBody({ section, locale }: { section: Section; locale: Locale }) {
+function SectionBody({ section, locale }: { section: PrivacySection; locale: Locale }) {
+  const text = locale === 'ar' ? <Blocks blocks={privacyArabic[section]} /> : null
   if (section === 'retention') {
-    return <p>{TALENT_RETENTION_MONTHS === null ? t(locale, 'privacy.retention.unset') : t(locale, 'privacy.retention.set', { months: fmtNum(TALENT_RETENTION_MONTHS, locale) })}</p>
+    return (
+      <>
+        <p>{TALENT_RETENTION_MONTHS === null ? t(locale, 'privacy.retention.unset') : t(locale, 'privacy.retention.set', { months: fmtNum(TALENT_RETENTION_MONTHS, locale) })}</p>
+        {text}
+      </>
+    )
   }
   if (section === 'contact') {
     return (
-      <p>
-        {t(locale, 'privacy.contact.body')}{' '}
-        <Bdi lang="en">
-          <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold text-teal">
-            {CONTACT_EMAIL}
-          </a>
-        </Bdi>
-      </p>
+      <>
+        {text}
+        <p className="mt-4 first:mt-0">
+          {t(locale, 'privacy.contact.body')}{' '}
+          <Bdi lang="en">
+            <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold text-teal">
+              {CONTACT_EMAIL}
+            </a>
+          </Bdi>
+        </p>
+      </>
     )
   }
-  return <p className="text-muted">{t(locale, 'privacy.pending')}</p>
+  return text ?? <p className="text-muted">{t(locale, 'privacy.pending')}</p>
+}
+
+function Blocks({ blocks }: { blocks: PrivacyBlock[] }) {
+  return blocks.map((block, i) => {
+    if (block.kind === 'heading') {
+      return (
+        <h3 key={i} className="mt-8 text-h3 text-deep first:mt-0">
+          {block.text}
+        </h3>
+      )
+    }
+    if (block.kind === 'list') {
+      return (
+        <ul key={i} className="mt-4 list-disc space-y-2 ps-6 first:mt-0">
+          {block.items.map((item) => (
+            <li key={item}>{item}</li>
+          ))}
+        </ul>
+      )
+    }
+    return (
+      <p key={i} className="mt-4 first:mt-0">
+        {block.text}
+      </p>
+    )
+  })
 }

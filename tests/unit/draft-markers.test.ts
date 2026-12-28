@@ -2,6 +2,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import { stripDraft, t } from '@/lib/i18n/t'
 import { latestRecordings, upcomingEvents } from '@/lib/events/queries'
 import ar from '@/lib/i18n/ar.json'
+import en from '@/lib/i18n/en.json'
 
 // no database in unit tests: the stand-in events (tests/fixtures), as the queries' own db test reads the seed
 vi.mock('@/lib/events/queries', () => import('@/tests/fixtures/event-queries'))
@@ -9,16 +10,22 @@ vi.mock('@/lib/events/seats', () => import('@/tests/fixtures/event-seats'))
 
 afterEach(() => vi.unstubAllEnvs())
 
+// the Arabic is final (A-30), so the English drafts show how the marker behaves
 describe('draft markers', () => {
+  it('has none left in the Arabic', () => {
+    expect(Object.entries(ar).filter(([, text]) => text.includes('«مؤقت»'))).toEqual([])
+  })
+
   it('keeps « «مؤقت» » by default', () => {
-    expect(t('ar', 'nav.menuOpen')).toBe(ar['nav.menuOpen'])
-    expect(t('ar', 'nav.menuOpen')).toContain('«مؤقت»')
+    expect(t('en', 'nav.menuOpen')).toBe(en['nav.menuOpen'])
+    expect(t('en', 'nav.menuOpen')).toContain('«مؤقت»')
   })
 
   it('strips the marker and its leading space when NEXT_PUBLIC_HIDE_DRAFT_MARKERS=1', () => {
     vi.stubEnv('NEXT_PUBLIC_HIDE_DRAFT_MARKERS', '1')
-    expect(t('ar', 'nav.menuOpen')).toBe('فتح القائمة')
-    expect(t('ar', 'seats.left', { n: 3 })).toBe('تبقّى 3 مقعدًا')
+    expect(t('en', 'nav.menuOpen')).toBe(en['nav.menuOpen'].replace(' «مؤقت»', ''))
+    expect(t('en', 'nav.menuOpen')).not.toContain('مؤقت')
+    expect(t('en', 'seats.left', { n: 3 })).not.toContain('مؤقت')
   })
 
   it('leaves approved lines alone', () => {
@@ -29,7 +36,7 @@ describe('draft markers', () => {
 
   it('only reacts to the value 1', () => {
     vi.stubEnv('NEXT_PUBLIC_HIDE_DRAFT_MARKERS', '0')
-    expect(t('ar', 'nav.menuOpen')).toContain('«مؤقت»')
+    expect(t('en', 'nav.menuOpen')).toContain('«مؤقت»')
   })
 
   it('strips the marker from stand-in event titles and descriptions when the flag is on', async () => {
