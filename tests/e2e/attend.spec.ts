@@ -128,8 +128,12 @@ test('the code changes when the minute turns', async ({ page }) => {
 })
 
 test('real 404s: a bad link, an in-person event, and an unknown event', async ({ request }) => {
-  const inPerson = await newEvent({ startsIn: '-10 minutes' })
-  for (const path of ['/ar/attend/screen', `${screenPath(await running())}x`, screenPath(inPerson), `/ar/events/${inPerson}/attend`, '/en/events/999999999/attend']) {
+  const [online, inPerson] = [await running(), await newEvent({ startsIn: '-10 minutes' })]
+  // the real ones first: without them, a site with neither page would pass
+  for (const path of [screenPath(online), `/ar/events/${online}/attend`]) {
+    expect((await request.get(path)).status(), path).toBe(200)
+  }
+  for (const path of ['/ar/attend/screen', `${screenPath(online)}x`, screenPath(inPerson), `/ar/events/${inPerson}/attend`, '/en/events/999999999/attend']) {
     expect((await request.get(path)).status(), path).toBe(404)
   }
 })

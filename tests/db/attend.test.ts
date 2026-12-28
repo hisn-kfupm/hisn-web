@@ -22,7 +22,7 @@ vi.mock('next/headers', () => ({
 import { GET as scan } from '@/app/api/attend/route'
 import { confirmAttendance } from '@/app/events/[id]/attend-actions'
 import { attendanceCode } from '@/lib/attendance/code'
-import { PASS_COOKIE } from '@/lib/attendance/online'
+import { attendPass, PASS_COOKIE } from '@/lib/attendance/online'
 import { myAttendance } from '@/lib/events/mine'
 
 async function query<T>(sql: string, params: unknown[] = []): Promise<T[]> {
@@ -142,6 +142,17 @@ describe('confirming', () => {
     const ended = await newEvent({ startsIn: '-3 hours' })
     as.user = await newPerson(ended)
     expect(await confirmAttendance(ended, attendanceCode(ended, new Date()))).toEqual({ result: 'not_open' })
+  })
+})
+
+describe('just after the end, while the database still accepts a scan', () => {
+  it('a typed code no longer counts; a scan made during the event does', async () => {
+    const event = await newEvent({ startsIn: '-2 hours -5 minutes' })
+    as.user = await newPerson(event)
+    expect(await confirmAttendance(event, attendanceCode(event, new Date()))).toEqual({ result: 'not_open' })
+    expect(await row(event, as.user)).toMatchObject({ attended_at: null })
+    as.cookies.set(PASS_COOKIE, attendPass(event, minutesAgo(6)))
+    expect(await confirmAttendance(event, null)).toEqual({ result: 'checked_in' })
   })
 })
 
