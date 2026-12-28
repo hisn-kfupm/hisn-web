@@ -354,7 +354,8 @@ function checkField(f: TalentField, answers: Answers): Checked {
 
 const PATTERN_ERRORS: Partial<Record<string, StringKey>> = { phone: 'talent.error.phone', linkedin: 'talent.error.linkedin' }
 
-const choseOther = (f: TalentField, value: unknown) => !!f.allowOther && (value === OTHER_CODE || (Array.isArray(value) && value.includes(OTHER_CODE)))
+/** the answer includes OTHER, so it needs the free text under otherKey() */
+export const choseOther = (f: TalentField, value: unknown) => !!f.allowOther && (value === OTHER_CODE || (Array.isArray(value) && value.includes(OTHER_CODE)))
 
 const isAnswers = (value: unknown): value is Answers => typeof value === 'object' && value !== null && !Array.isArray(value)
 

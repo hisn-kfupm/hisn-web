@@ -1,3 +1,4 @@
+import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { PageHead } from '@/components/brand/PageHead'
 import { SectionHead } from '@/components/brand/SectionHead'
@@ -9,12 +10,13 @@ import { alternatesFor } from '@/lib/i18n/alternates'
 import { localeOf } from '@/lib/i18n/page-locale'
 import { t, type StringKey } from '@/lib/i18n/t'
 import { localePath } from '@/lib/i18n/paths'
+import { TALENT_FORM_OPEN } from '@/lib/config/flags'
+import { TalentArea } from './TalentArea'
 
 /*
-  /talent, the public half of dev-1 D1-17: what the talent base is, how to join, where the data
-  rules live, and the «يفتح قريبًا» state. The form (TalentForm, SuccessScreen, resubmit and
-  withdraw) waits for A-11 (fields, consent, TALENT_FORM_OPEN) and D2-7 (profile gate); this page
-  renders no form element until then, which is dev-1's "flag off" case.
+  /talent (A-28, spec §7.7): what the talent base is, how to join and where the data rules live, then either the
+  «يفتح قريبًا» state or, once the form is open, the visitor's own part (TalentArea). TALENT_FORM_OPEN is true only with
+  the final consent text in both languages (HR-8); until then no form element is rendered.
 */
 
 type Params = Promise<{ locale: string }>
@@ -25,6 +27,8 @@ export async function generateMetadata({ params }: { params: Params }): Promise<
 }
 
 const STEPS = [1, 2, 3] as const
+/** the Google Form's own introduction */
+const INTRO = [1, 2, 3, 4] as const
 
 export default async function TalentPage({ params }: { params: Params }) {
   const locale = await localeOf(params)
@@ -70,22 +74,44 @@ export default async function TalentPage({ params }: { params: Params }) {
         </div>
       </section>
 
-      {/* D1-17: when A-11's TALENT_FORM_OPEN is true (and the consent text is final), TalentForm renders here instead */}
-      <section aria-labelledby="talent-soon-title" data-band="dark" className="on-dark bg-deep py-14 text-white lg:py-20">
-        <div className="wrap @container grid items-center gap-10 md:grid-cols-[minmax(0,1fr)_auto]">
-          <div>
-            <p className="text-label text-mint">{t(locale, 'nav.talent')}</p>
-            <h2 id="talent-soon-title" className="mt-3 text-h1">
-              {t(locale, 'talent.opensSoon')}
-            </h2>
-            <p className="mt-4 max-w-[36em] text-on-dark">{t(locale, 'talent.opensSoon.body')}</p>
-            <LinkButton href={localePath(locale, '/events')} tone="dark" arrow className="mt-8">
-              {t(locale, 'talent.opensSoon.cta')}
-            </LinkButton>
+      {TALENT_FORM_OPEN ? (
+        <section aria-labelledby="talent-join-title" className="bg-page py-14 lg:py-20">
+          <div className="wrap">
+            <SectionHead locale={locale} number={3} id="talent-join-title" title={t(locale, 'talent.form.title')} />
+            <div className="mb-8 grid max-w-3xl gap-3">
+              {INTRO.map((n) => (
+                <p key={n}>{t(locale, `talent.form.intro.${n}` as StringKey)}</p>
+              ))}
+            </div>
+            {/* the visitor's own part reads the request; the explanation above stays prerendered */}
+            <Suspense>
+              <TalentArea locale={locale} open />
+            </Suspense>
           </div>
-          <SocketWall />
-        </div>
-      </section>
+        </section>
+      ) : (
+        <>
+          <section aria-labelledby="talent-soon-title" data-band="dark" className="on-dark bg-deep py-14 text-white lg:py-20">
+            <div className="wrap @container grid items-center gap-10 md:grid-cols-[minmax(0,1fr)_auto]">
+              <div>
+                <p className="text-label text-mint">{t(locale, 'nav.talent')}</p>
+                <h2 id="talent-soon-title" className="mt-3 text-h1">
+                  {t(locale, 'talent.opensSoon')}
+                </h2>
+                <p className="mt-4 max-w-[36em] text-on-dark">{t(locale, 'talent.opensSoon.body')}</p>
+                <LinkButton href={localePath(locale, '/events')} tone="dark" arrow className="mt-8">
+                  {t(locale, 'talent.opensSoon.cta')}
+                </LinkButton>
+              </div>
+              <SocketWall />
+            </div>
+          </section>
+          {/* withdrawing never needs an open form (spec §7.7): someone who already sent it still sees their status */}
+          <Suspense>
+            <TalentArea locale={locale} open={false} />
+          </Suspense>
+        </>
+      )}
     </>
   )
 }

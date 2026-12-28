@@ -20,8 +20,8 @@ const MARKER = '«مؤقت»'
 const strip = (s: string) => s.replace(/\s?«مؤقت»/g, '')
 
 const STUDENT_ONLY = [
-  'meta.description', 'brand.about', 'signin.personalHint', 'signin.institutionalWarning', 'talent.what.body',
-  'home.talent.body', 'home.verbs.1.line', 'home.verbs.3.line', 'dept.SECTOR_AWARENESS.summary',
+  'meta.description', 'brand.about', 'signin.personalHint', 'signin.institutionalWarning',
+  'home.verbs.1.line', 'dept.SECTOR_AWARENESS.summary',
   'dept.SECTOR_AWARENESS.description', 'dept.CAREER_READINESS.description', 'dept.DATA_ANALYSIS.description',
 ]
 
@@ -89,6 +89,18 @@ describe('the sheet (export)', () => {
     for (const key of STUDENT_ONLY) expect(byKey.get(key)?.note, key).toMatch(/open to everyone/)
     expect(byKey.get('dept.CAREER_READINESS.role4')?.note).toMatch(/empty/i)
     expect(byKey.get('nav.events')?.note ?? '').not.toMatch(/open to everyone/)
+  })
+
+  it('describes the talent pool on the home page as it is: for anyone who attended, and we nominate (HR-3, HR-9)', () => {
+    for (const key of ['home.verbs.3.line', 'home.talent.body']) {
+      expect(AR[key], key).not.toMatch(/طلاب|الطالب|تعرّف/)
+      expect(AR[key], key).toMatch(/حضر/)
+      expect(AR[key], key).toMatch(/رشّح/)
+      expect(EN[key], key).not.toMatch(/student|universit|introduc/i)
+      expect(EN[key], key).toMatch(/attended/)
+      expect(EN[key], key).toMatch(/nominate/)
+      expect(byKey.get(key)?.note ?? '', key).not.toMatch(/please rewrite/)
+    }
   })
 
   it('notes placeholders, plural forms, fixed wording and copy that is already approved', () => {
