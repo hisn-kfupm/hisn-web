@@ -8,12 +8,14 @@ vi.mock('@supabase/ssr', () => ({
   createServerClient: () => ({ auth: { getClaims: async () => ({ data: null, error: null }) } }),
 }))
 
+vi.mock('server-only', () => ({}))
+vi.mock('@/lib/env', () => ({ serverEnv: () => ({ TOKEN_SECRET: 'unit-test-secret-0123456789abcdef', SITE_URL: 'http://localhost' }) }))
 // no database in unit tests: eventExists answers from the stand-in events (tests/fixtures)
 vi.mock('@/lib/events/queries', () => import('@/tests/fixtures/event-queries'))
 import { config, proxy } from '@/proxy'
 import { departments } from '@/lib/data/labels'
 import { STAND_IN_IDS } from '@/tests/fixtures/stand-in'
-import { isMissingPage, notFoundPath } from '@/lib/routing/missing'
+import { isMissingAttendance, isMissingPage, notFoundPath } from '@/lib/routing/missing'
 
 /*
   Unknown department and event pages must answer 404, not 200 (Abdullah, 22 Nov). With Cache
@@ -49,6 +51,26 @@ describe('isMissingPage', () => {
   })
 })
 
+/* A-26: only an online event has an attendance page, and only a signed link has a QR screen */
+describe('isMissingAttendance', () => {
+  const lookups = { onlineEventExists: async (id: number) => id === 9003, screenWorks: async (token: string | null) => token === 'good' }
+  const missing = (path: string) => isMissingAttendance(new URL(path, 'http://localhost'), lookups)
+
+  it('flags the attendance page of an unknown, in-person or badly named event', async () => {
+    expect(await missing('/ar/events/9003/attend')).toBe(false)
+    for (const p of ['/ar/events/9001/attend', '/en/events/999999/attend', '/en/events/abc/attend']) expect(await missing(p), p).toBe(true)
+  })
+
+  it('flags a QR screen whose link does not work', async () => {
+    expect(await missing('/ar/attend/screen?t=good')).toBe(false)
+    for (const p of ['/ar/attend/screen', '/en/attend/screen?t=bad', '/ar/attend/screen/?t=']) expect(await missing(p), p).toBe(true)
+  })
+
+  it('leaves every other path alone', async () => {
+    for (const p of ['/ar/events/9001', '/ar/events/9001/attend/extra', '/ar/events', '/api/attend', '/api/attend/screen']) expect(await missing(p), p).toBe(false)
+  })
+})
+
 describe('proxy', () => {
   const run = (path: string) => proxy(new NextRequest(`http://localhost${path}`))
 
@@ -60,6 +82,14 @@ describe('proxy', () => {
     for (const p of ['/en/events/999999', `/en/events/${STAND_IN_IDS.draft}`, '/en/departments/nope']) {
       expect((await run(p)).headers.get('x-middleware-rewrite'), p).toBe('http://localhost/en/_not-found-page')
     }
+  })
+
+  it('does the same for an attendance page or a QR screen that is not there (A-26)', async () => {
+    for (const p of ['/ar/events/9001/attend', '/ar/events/999999/attend', '/ar/attend/screen', '/ar/attend/screen?t=x.y']) {
+      expect((await run(p)).headers.get('x-middleware-rewrite'), p).toBe('http://localhost/ar/_not-found-page')
+    }
+    // 9003 is online
+    expect((await run('/en/events/9003/attend')).headers.get('x-middleware-next')).toBe('1')
   })
 
   it('targets a path under a real locale that no page claims, which app/[locale]/[...rest] answers with notFound()', () => {

@@ -199,6 +199,7 @@ const VIEW = (over: Partial<AccountEventView> = {}): AccountEventView => ({
   state: 'registered',
   position: null,
   recording: false,
+  attend: false,
   qr: null,
   ...over,
 })
@@ -360,6 +361,13 @@ describe('MyEvents', () => {
     expect(screen.getByText(t('ar', 'account.events.none'))).toBeInTheDocument()
     expect(screen.getByRole('link', { name: t('ar', 'account.events.browse') })).toHaveAttribute('href', '/ar/events')
     expect(screen.queryByRole('heading', { name: t('ar', 'account.events.past') })).toBeNull()
+  })
+
+  it('links a running online event to its attendance page (A-26)', () => {
+    render(<MyEvents locale="en" upcoming={[VIEW({ state: 'under_way', attend: true }), VIEW({ id: 8, state: 'under_way' })]} past={[]} />)
+    const links = screen.getAllByRole('link', { name: t('en', 'attend.link') })
+    expect(links).toHaveLength(1)
+    expect(links[0]).toHaveAttribute('href', '/en/events/7/attend')
   })
 
   it('lists past events, linking an ended one with a recording to it in the library', () => {
