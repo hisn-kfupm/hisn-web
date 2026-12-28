@@ -9,6 +9,7 @@ export const DELIVERY_KINDS = [
   'cancel_confirmation',
   'event_cancelled',
   'event_changed',
+  'talent_open',
 ] as const
 
 export type DeliveryKind = (typeof DELIVERY_KINDS)[number]
@@ -46,4 +47,6 @@ export type CancelConfirmationProps = { name: string; event: EventEmailData; was
 export type EventCancelledProps = { name: string; event: EventEmailData }
 /** shows the full updated details */
 export type EventChangedProps = { name: string; event: EventEmailData; cancelUrl: string }
+/** the event the person attended; talentUrl: `${SITE_URL}/${locale}/talent` (A-27) */
+export type TalentOpenProps = { name: string; event: EventEmailData; talentUrl: string }
 export type AnnouncementProps = { event: EventEmailData; unsubscribeUrl: string }

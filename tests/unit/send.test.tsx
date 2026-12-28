@@ -128,6 +128,15 @@ describe('sendEmail', () => {
     ])
   })
 
+  // A-27: a retried email repeats its key, so Resend never sends it twice
+  it('passes an idempotency key on to Resend, and none when there is none', async () => {
+    const { sendEmail } = await load({ EMAIL_TRANSPORT: 'resend', RESEND_API_KEY: 're_test' })
+    await sendEmail(email('a@x.com'), 'the-key')
+    expect(mail.emailsSend.mock.calls[0][1]).toStrictEqual({ idempotencyKey: 'the-key' })
+    await sendEmail(email('a@x.com'))
+    expect(mail.emailsSend.mock.calls[1][1]).toBeUndefined()
+  })
+
   it('throws when Resend answers with an error', async () => {
     const { sendEmail } = await load({ EMAIL_TRANSPORT: 'resend', RESEND_API_KEY: 're_test' })
     mail.emailsSend.mockResolvedValue({ data: null, error: { name: 'validation_error', message: 'bad address' } })
