@@ -61,7 +61,7 @@ Then launch (A-17).
 
 ### Rules for every task
 
-- Write the listed tests first, see them fail, implement, see them pass, open a PR. You review your own PRs at the next window, after a second look by Abdulrahman or Abdullah for anything security-related (A-4, A-5, A-10, A-11).
+- Write the listed tests first, see them fail, implement, see them pass, open a PR. You review your own PRs at the next window, after a second look at anything security-related (A-4, A-5, A-10, A-11). The second look is an independent review session, separate from the one that wrote the code; not Abdulrahman or Abdullah.
 - All constraints in plan "Global Constraints" apply.
 - **Arabic and English at launch** (spec revision 2.3, D-1 = Yes): every interface string is a key in both `lib/i18n/ar.json` and `lib/i18n/en.json` (identical keys; CI fails if they differ), read with `t(locale, key, vars)`. Developers draft the English; you approve it (unapproved English keeps «مؤقت»). Public pages live under `/ar` and `/en`. **The admin area stays Arabic only** (`/admin`, `t('ar', …)`).
 - Production and talent credentials never go into the repo, GitHub repository secrets or Vercel preview env. They live in Vercel production env, the GitHub `production` environment, or your `.env.owner.local` (git-ignored).
