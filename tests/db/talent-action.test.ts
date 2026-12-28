@@ -253,6 +253,23 @@ describe('submitTalent', () => {
     expect(await submit(null)).toEqual(missing)
   })
 
+  it('a new CV replaces the earlier one', async () => {
+    const user = await person()
+    const [first, second] = [cvFor(user), cvFor(user)]
+    await submit(first)
+    expect(await submit(second)).toEqual({ ok: true })
+    expect((await rows(user)).map((row) => row.cv_path)).toEqual([first, second])
+  })
+
+  it('joining again after a withdrawal clears it from the log', async () => {
+    const user = await person()
+    await submit(cvFor(user))
+    await withdrawTalent()
+    expect((await log(user)).withdrawn_at).not.toBeNull()
+    expect(await submit(cvFor(user))).toEqual({ ok: true })
+    expect((await log(user)).withdrawn_at).toBeNull()
+  })
+
   it('the read of the earlier CV fails → failed, nothing inserted, no answers in the report', async () => {
     await person()
     vi.mocked(readOwnTalentEntry).mockRejectedValueOnce(Object.assign(new Error('row: Test Person'), { code: 'PGRST001', details: 'Test Person' }))
@@ -288,6 +305,9 @@ describe('submitTalent', () => {
     const long = { job_title: 200, employer: 200, major_exact: 200, university_other: 200, tools: 200, certifications: 200, other_languages: 200, experience_summary: 1500, top_project: 1500, career_goal: 1500 }
     const answers = { ...graduateAnswers, ...Object.fromEntries(Object.entries(long).map(([key, n]) => [key, 'ع'.repeat(n)])), top_project: '😀'.repeat(1500), career_goal: '😀'.repeat(1100) }
     expect(await submit(cvFor(user), answers)).toEqual({ ok: true })
+    // a little more is refused with a message, before the database would refuse it without one
+    const tooBig = { ...answers, experience_summary: '😀'.repeat(1500), career_goal: '😀'.repeat(1500) }
+    expect(await submit(cvFor(user), tooBig)).toEqual({ ok: false, reason: 'invalid', errors: { experience_summary: 'talent.error.tooLong' } })
   })
 })
 
@@ -308,6 +328,15 @@ describe('loadOwnTalent', () => {
 
     await withdrawTalent()
     expect(await loadOwnTalent()).toEqual({ ok: true, entry: null })
+  })
+
+  it('old answers come back ready for the form: without unknown keys or options that no longer exist', async () => {
+    const user = await person()
+    await submit(cvFor(user))
+    await db.query(`update public.talent_entries set answers = answers || '{"city": "ATLANTIS", "retired_question": "x"}' where user_id = $1`, [user.id])
+    const kept: Record<string, unknown> = { ...studentAnswers }
+    delete kept.city
+    expect(await loadOwnTalent()).toEqual({ ok: true, entry: { answers: kept, hasCv: true } })
   })
 
   it("another person never gets them, whatever they pass", async () => {
@@ -353,5 +382,22 @@ describe('withdrawTalent', () => {
     expect(await withdrawTalent()).toEqual({ ok: false })
     expect(await log(user)).toMatchObject({ withdrawn_at: null })
     expect(reportError).toHaveBeenCalledTimes(1)
+  })
+})
+
+// lib/db/talent.ts itself: supabase-js returns errors instead of throwing them, so each function has to pass them on
+describe('the talent client reports what the database refuses', () => {
+  it('an entry that breaks a check', async () => {
+    const user_id = randomUUID()
+    await expect(insertTalentEntry({ user_id, kind: 'submission' })).rejects.toMatchObject({ code: '23514' })
+    expect(await rows({ id: user_id, email: '' })).toEqual([])
+  })
+
+  it('a read that fails', async () => {
+    await expect(readOwnTalentEntry('not-a-uuid')).rejects.toMatchObject({ code: '22P02' })
+  })
+
+  it('an upload link outside <uuid>/<uuid>.pdf', async () => {
+    await expect(createCvUpload('cv.pdf')).rejects.toThrow()
   })
 })
