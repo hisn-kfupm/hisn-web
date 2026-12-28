@@ -45,3 +45,7 @@ next-env.d.ts
 /test-results/
 /playwright-report/
 /blob-report/
+
+# the owner's scripts (A-12): settings that read all talent data, and the exports themselves
+.env.owner.local
+talent-export-*/

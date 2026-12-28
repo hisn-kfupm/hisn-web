@@ -64,13 +64,31 @@ describe('talent isolation (HR-1)', () => {
     expect(importers).toEqual(['app/talent/actions.ts'])
   })
 
-  it('no code file other than lib/db/talent.ts mentions the talent env variables', () => {
-    const needle = 'TALENT_SUPABASE_'
-    const offenders = walk(ROOT, CODE_FILE)
-      .filter((file) => file !== THIS_FILE && rel(file) !== 'lib/db/talent.ts')
-      .filter((file) => readFileSync(file, 'utf8').includes(needle))
+  /** code files that contain `needle`, this one aside */
+  const mentions = (needle: string) =>
+    walk(ROOT, CODE_FILE)
+      .filter((file) => file !== THIS_FILE && readFileSync(file, 'utf8').includes(needle))
       .map(rel)
-    expect(offenders).toEqual([])
+      .sort()
+
+  // The owner's scripts (A-12) run on the owner's machine only, with their own key; the site never holds it
+  const OWNER_SCRIPTS = ['scripts/lib/connect.ts', 'tests/scripts/export.test.ts']
+
+  it('only lib/db/talent.ts and the owner scripts mention the talent env variables', () => {
+    expect(mentions('TALENT_SUPABASE_')).toEqual(['lib/db/talent.ts', ...OWNER_SCRIPTS])
+  })
+
+  it('only the owner scripts mention the key and connection string that can read everyone', () => {
+    expect(mentions('TALENT_SERVICE_ROLE_KEY')).toEqual(OWNER_SCRIPTS)
+    expect(mentions('TALENT_DB_URL')).toEqual(OWNER_SCRIPTS)
+  })
+
+  it('nothing in the site imports a script', () => {
+    const importers = ['app', 'components', 'lib']
+      .flatMap((d) => walk(join(ROOT, d), CODE_FILE))
+      .filter((file) => specifiers(readFileSync(file, 'utf8')).some((s) => /(^@|\.\.)\/scripts\//.test(s)))
+      .map(rel)
+    expect(importers).toEqual([])
   })
 
   it('lib/db/talent.ts selects nothing, and its only read is own_talent_entry', () => {
