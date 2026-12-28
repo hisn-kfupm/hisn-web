@@ -487,6 +487,7 @@ Withdrawal: insert a `withdrawal` row into `hisn-talent` first, then set `withdr
 ### 8.7 i18n: Arabic and English
 
 - English ships at launch with Arabic (D-1, revision 2.3). Locales `ar` (default, RTL) and `en` (LTR), defined once in `lib/i18n/locale.ts`.
+- **English hidden at launch:** `SITE_LOCALES` (build time; default `ar`) lists the languages the site shows. With `ar`, `/en` addresses redirect to the same `/ar` page (307), the switcher, the `/en` hreflang and the email-language choice are gone, and sign-in and every email are in Arabic whatever `profiles.locale` says; saved choices are kept. `check:content` skips `en.json`. `ar,en` shows English again. The English checks of §12 and §17 apply when it is switched on. An account whose sign-in metadata already says `en` still gets the English code until `scripts/launch/arabic-sign-in-codes.sql` has run (once, on production).
 - **Strings:** every interface string in `lib/i18n/ar.json` and `lib/i18n/en.json`, flat dotted keys, **identical key sets**; data-file labels are the one exception (§9.4).
 - **Lookup:** `t(locale, key, vars)`; the locale is always the first argument. Public pages pass the page's locale; admin passes `'ar'`.
 - **Key parity:** a unit test compares the sorted keys of both files and names every missing key per file; it runs in CI, so a key added to one file only fails the build.

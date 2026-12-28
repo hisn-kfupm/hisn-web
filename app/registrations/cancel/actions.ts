@@ -3,7 +3,7 @@ import { revalidatePath } from 'next/cache'
 import { redirect, RedirectType } from 'next/navigation'
 import { supabaseProdService } from '@/lib/db/prod'
 import { flushQueuedForEvent } from '@/lib/email/outbox'
-import { DEFAULT_LOCALE, isLocale } from '@/lib/i18n/locale'
+import { siteLocale } from '@/lib/i18n/site-locales'
 import { reportError } from '@/lib/monitoring/report'
 import { verifyTokenDetailed } from '@/lib/tokens/sign'
 
@@ -87,5 +87,5 @@ export async function confirmCancelForm(formData: FormData): Promise<void> {
   const back = new URLSearchParams()
   if (typeof token === 'string' && token.length <= MAX_TOKEN) back.set('t', token)
   back.set('result', result)
-  redirect(`/${typeof locale === 'string' && isLocale(locale) ? locale : DEFAULT_LOCALE}/registrations/cancel?${back}`, RedirectType.replace)
+  redirect(`/${siteLocale(locale)}/registrations/cancel?${back}`, RedirectType.replace)
 }

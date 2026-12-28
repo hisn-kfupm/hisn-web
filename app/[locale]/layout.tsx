@@ -7,8 +7,9 @@ import { Footer } from '@/components/Footer'
 import { ProgressHairline } from '@/components/ProgressHairline'
 import { SkipLink } from '@/components/ui/SkipLink'
 import { siteUrl } from '@/lib/config/site-url'
-import { dirFor, isLocale, LOCALES } from '@/lib/i18n/locale'
+import { dirFor, isLocale } from '@/lib/i18n/locale'
 import { localeOf } from '@/lib/i18n/page-locale'
+import { siteLocales } from '@/lib/i18n/site-locales'
 import { t } from '@/lib/i18n/t'
 import { ProfileGateProvider } from '@/lib/profile/gate'
 import '../globals.css'
@@ -25,9 +26,9 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 
 export const viewport: Viewport = { themeColor: '#022C33', colorScheme: 'light' }
 
-/** /ar and /en are prerendered; any other first segment is not a page (dev-1 D1-1) */
+/** /ar and /en are prerendered (/ar alone while SITE_LOCALES hides English, whose addresses proxy.ts redirects); any other first segment is not a page (dev-1 D1-1) */
 export function generateStaticParams() {
-  return LOCALES.map((locale) => ({ locale }))
+  return siteLocales().map((locale) => ({ locale }))
 }
 
 /*

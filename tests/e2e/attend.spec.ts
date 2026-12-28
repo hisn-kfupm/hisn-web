@@ -89,7 +89,7 @@ test('scan the shared screen, sign in with an emailed code, confirm', async ({ b
   await expect(phone.getByText(t('ar', 'attend.already')).filter({ visible: true })).toBeVisible()
 })
 
-test('in English: from the event page, a wrong code changes nothing, the code on the screen confirms', async ({ browser }) => {
+test('in English: from the event page, a wrong code changes nothing, the code on the screen confirms', { tag: '@english' }, async ({ browser }) => {
   const eventId = await running()
   const email = await registered(eventId, 'attend-type')
 
