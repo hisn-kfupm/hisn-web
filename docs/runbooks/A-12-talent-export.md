@@ -106,6 +106,7 @@ It leaves no folder behind, and never prints a setting's value.
 | `<NAME> is not in .env.owner.local` | Add that line |
 | `<NAME> must end with ?sslmode=…` | Add the ending shown above to that connection string |
 | `<NAME> is not a connection string …` | Usually an unencoded special character in the password |
+| `TALENT_SERVICE_ROLE_KEY has a space …` | Copy the key again, on one line, between plain `"` quotes |
 | `ENOENT: no such file …` | The certificate's path is wrong; on Windows, check for backslashes |
 | `cannot open talent-cvs …` | The key is not hisn-talent's service key, or the URL is another project's |
 | `cannot download a CV (row N) …` | Storage or the network failed; run it again |

@@ -16,9 +16,8 @@ import { labelEn } from '@/lib/data/labels'
 import { riyadhDateKey } from '@/lib/time/riyadh'
 import { cvProblem } from '@/lib/talent/cv'
 import { branchOf, OTHER_CODE, otherKey, sectionsFor, talentSections, type TalentField } from '@/lib/talent/fields'
-import { connectProd, connectTalent, talentFiles } from './lib/connect'
+import { checkBucket, connectProd, connectTalent, CV_BUCKET, talentFiles } from './lib/connect'
 
-const BUCKET = 'talent-cvs'
 const FOLDER_START = 'talent-export-' // what .gitignore ignores
 
 const PROFILE_HEADERS = ['Email', 'Name (Arabic)', 'Major', 'Academic level', 'Gender'] // then one per question
@@ -79,7 +78,7 @@ function cell(field: TalentField, answers: Answers): string | number | null {
 
 /** The file, or why it can't be saved. Any failure but "not found" throws: an outage must not look like a missing CV. */
 async function download(files: SupabaseClient, cvPath: string, row: number): Promise<Uint8Array | 'missing' | 'not a PDF'> {
-  const { data, error } = await files.storage.from(BUCKET).download(cvPath)
+  const { data, error } = await files.storage.from(CV_BUCKET).download(cvPath)
   if (error) {
     if ('statusCode' in error && String(error.statusCode) === '404') return 'missing'
     throw new Error(`cannot download a CV (row ${row}): ${error.message}`)
@@ -95,9 +94,7 @@ export async function exportTalent(
 ): Promise<{ rows: number; cvs: number; problems: number }> {
   // An older export may hold the CV of someone who has withdrawn since
   if (existsSync(outDir)) throw new Error(`${path.basename(outDir)} already exists: delete it, or choose another name with --out`)
-  // With a key that can't read the bucket every CV would look missing
-  const { error } = await files.storage.getBucket(BUCKET)
-  if (error) throw new Error(`cannot open ${BUCKET}, check the hisn-talent URL and service key: ${error.message}`)
+  await checkBucket(files)
 
   const entries = await readOnly<Entry>(talent, ENTRIES)
   const known = await readOnly<FromProd & { id: string }>(prod, FROM_PROD, [entries.map((e) => e.user_id), entries.map((e) => e.email)])

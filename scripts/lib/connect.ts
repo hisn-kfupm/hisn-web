@@ -9,6 +9,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import pg from 'pg'
 
 const FILE = '.env.owner.local'
+export const CV_BUCKET = 'talent-cvs'
 
 /** from the environment (tests), otherwise from the file in the current folder */
 function setting(name: string): string {
@@ -44,5 +45,13 @@ export function talentFiles(): SupabaseClient {
   const url = setting('TALENT_SUPABASE_URL')
   const key = setting('TALENT_SERVICE_ROLE_KEY')
   if (!URL.canParse(url) || (new URL(url).protocol !== 'https:' && !isLocal(new URL(url)))) throw new Error('TALENT_SUPABASE_URL must start with https://')
+  // the library's own error for such a key repeats the whole key
+  if (!/^[\x21-\x7e]+$/.test(key)) throw new Error('TALENT_SERVICE_ROLE_KEY has a space, a line break or another character that no key has: copy it again, on one line')
   return createClient(url, key, { auth: { persistSession: false, autoRefreshToken: false } })
+}
+
+/** With a key that can't read the bucket, every file would look missing, or deleted. */
+export async function checkBucket(files: SupabaseClient): Promise<void> {
+  const { error } = await files.storage.getBucket(CV_BUCKET)
+  if (error) throw new Error(`cannot open ${CV_BUCKET}, check the hisn-talent URL and service key: ${error.message}`)
 }

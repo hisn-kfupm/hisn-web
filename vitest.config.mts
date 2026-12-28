@@ -20,7 +20,9 @@ export default defineConfig({
     projects: [
       { extends: true, test: { name: 'unit', include: ['tests/unit/**/*.test.{ts,tsx}'], environment: 'jsdom', setupFiles: ['./vitest.setup.ts'] } },
       { extends: true, test: { name: 'db', include: ['tests/db/**/*.test.ts'], environment: 'node', setupFiles: ['./tests/db/setup.ts'] } },
-      { extends: true, test: { name: 'scripts', include: ['tests/scripts/**/*.test.ts'], environment: 'node', setupFiles: ['./tests/db/setup.ts'] } },
+      { extends: true, test: { name: 'scripts', include: ['tests/scripts/**/*.test.ts'], environment: 'node', setupFiles: ['./tests/db/setup.ts'],
+        // one file at a time: the export test counts the whole talent table, the purge test deletes from it
+        fileParallelism: false } },
     ],
   },
 })

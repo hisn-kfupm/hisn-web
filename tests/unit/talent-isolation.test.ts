@@ -71,8 +71,8 @@ describe('talent isolation (HR-1)', () => {
       .map(rel)
       .sort()
 
-  // The owner's scripts (A-12) run on the owner's machine only, with their own key; the site never holds it
-  const OWNER_SCRIPTS = ['scripts/lib/connect.ts', 'tests/scripts/export.test.ts']
+  // The owner's scripts (A-12, A-13) run on the owner's machine only, with their own key; the site never holds it
+  const OWNER_SCRIPTS = ['scripts/lib/connect.ts', 'tests/scripts/export.test.ts', 'tests/scripts/purge.test.ts']
 
   it('only lib/db/talent.ts and the owner scripts mention the talent env variables', () => {
     expect(mentions('TALENT_SUPABASE_')).toEqual(['lib/db/talent.ts', ...OWNER_SCRIPTS])

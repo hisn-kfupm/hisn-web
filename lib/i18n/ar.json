@@ -502,7 +502,7 @@
   "privacy.access.title": "من يطّلع عليها «مؤقت»",
   "privacy.retention.title": "مدة الاحتفاظ «مؤقت»",
   "privacy.retention.unset": "لم تُحدَّد بعد مدة الاحتفاظ ببيانات قاعدة المواهب. «مؤقت»",
-  "privacy.retention.set": "نحتفظ ببيانات قاعدة المواهب {months} شهرًا. «مؤقت»",
+  "privacy.retention.set": "نحتفظ ببيانات قاعدة المواهب {months} شهرًا من آخر تحديث لها. «مؤقت»",
   "privacy.rights.title": "حقوقك «مؤقت»",
   "privacy.contact.title": "للتواصل «مؤقت»",
   "privacy.contact.body": "لأي سؤال عن بياناتك، راسلنا على «مؤقت»",
