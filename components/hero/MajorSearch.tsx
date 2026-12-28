@@ -14,6 +14,7 @@ import {
 import { Search, X } from 'lucide-react'
 import { Icon } from '@/components/ui/Icon'
 import { SectionMarks } from '@/components/brand/SectionMarks'
+import { normalise } from '@/lib/i18n/fold'
 import { pickPlural, type PluralCategory } from '@/lib/i18n/plural'
 import { prefersReducedMotion } from '@/lib/motion/useReducedMotion'
 import { dirFor, type Locale } from '@/lib/i18n/locale'
@@ -52,18 +53,6 @@ function subscribePhone(onChange: () => void) {
   return () => mq.removeEventListener('change', onChange)
 }
 const isPhone = () => window.matchMedia(PHONE).matches
-
-/** Arabic-insensitive matching: no diacritics or tatweel, one alef, ة = ه, ى = ي */
-export function normalise(s: string): string {
-  return s
-    .toLowerCase()
-    .replace(/[ً-ْٰـ]/g, '')
-    .replace(/[أإآ]/g, 'ا')
-    .replace(/ة/g, 'ه')
-    .replace(/ى/g, 'ي')
-    .replace(/\s+/g, ' ')
-    .trim()
-}
 
 export function matchMajors(majors: SearchMajor[], query: string): SearchMajor[] {
   const q = normalise(query)
