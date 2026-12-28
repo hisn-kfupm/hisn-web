@@ -48,7 +48,9 @@ npx tsx scripts/purge-talent.ts --orphans --apply
 
 ## Expired
 
-Everyone whose latest submission, edit or withdrawal is older than `TALENT_RETENTION_MONTHS` in `lib/config/retention.ts`. Until that period is set, it prints `retention not set` and stops. Count:
+Everyone whose last update was more than two years ago. An update is a submission, an edit or a withdrawal; signing in or attending an event doesn't count. Once a month is enough: nothing runs by itself, and the privacy page promises this period. The period is `TALENT_RETENTION_MONTHS` (24) in `lib/config/retention.ts`.
+
+Nobody can be expired before two years after the first submission, so until then this prints zeros. Count:
 
 ```bash
 npx tsx scripts/purge-talent.ts --expired
@@ -75,6 +77,6 @@ Run the same command again: it finds whatever is left. Counts can be lower the s
 |---|---|
 | `usage: …` | Give exactly one of `--user <email>`, `--orphans`, `--expired` |
 | `--user needs an email address` | The address has no `@` |
-| `retention not set` | Expected until the retention period is decided |
+| `retention not set` | `TALENT_RETENTION_MONTHS` is `null` in your checkout: update `main` |
 | `cannot delete the CV files …` | Storage or the network failed; run it again |
 | `the CV files are still there …` | `TALENT_DB_URL` and `TALENT_SUPABASE_URL` are different projects. No row was deleted |

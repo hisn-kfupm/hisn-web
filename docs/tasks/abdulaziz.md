@@ -1144,8 +1144,9 @@ export async function exportTalent(talent: pg.Client, prod: pg.Client, files: Su
 ## A-13 · Talent purge script (plan T21)
 
 **Changed 27 Dec:** also deletes CV files, and files never submitted.
+**Changed 28 Dec:** the retention period is set: 24 months after a person's last update.
 
-**Build:** Deletion of talent records and their CV files: per person on request, periodic expiry once the retention period is set, and leftover uploads. Dry run by default.
+**Build:** Deletion of talent records and their CV files: per person on request, periodic expiry after the retention period, and leftover uploads. Dry run by default.
 
 **Files:**
 - `scripts/purge-talent.ts`
@@ -1163,7 +1164,7 @@ export async function purgeExpired(t: pg.Client, p: pg.Client, f: SupabaseClient
 export async function purgeUser(t: pg.Client, p: pg.Client, f: SupabaseClient, opts: { email: string; apply: boolean }): Promise<Purged>
 export async function purgeOrphans(t: pg.Client, f: SupabaseClient, opts: { apply: boolean }): Promise<{ files: number }>
 ```
-- `--expired` reads `TALENT_RETENTION_MONTHS` from `lib/config/retention.ts`; when `null` → print `retention not set` and exit with code `2`.
+- `--expired` reads `TALENT_RETENTION_MONTHS` from `lib/config/retention.ts` (`24`); when `null` → print `retention not set` and exit with code `2`.
 - Expired = people whose **latest** `talent_entries.created_at < now() - <months> months`. Delete everything in their CV folder (`<user id>/`), all their `talent_entries` rows, then their `talent_submission_log` rows in `hisn-prod`.
 - `--user`: `user_id`s with any submission where `lower(email) = normalized`, or the account with that email (it may have uploads and no submission); delete their folder, rows and log rows.
 - `--orphans`: files older than 24 hours whose path is in no `talent_entries.cv_path`.

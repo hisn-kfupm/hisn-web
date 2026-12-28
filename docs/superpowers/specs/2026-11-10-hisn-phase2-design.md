@@ -2,10 +2,14 @@
 
 | | |
 |---|---|
-| Revision | 2.5 (2026-12-27). Revision 2.4: 2026-12-27. Revision 2.3: 2026-11-22. Revision 2: 2026-11-12. Revision 1: 2026-11-10 |
+| Revision | 2.6 (2026-12-28). Revision 2.5: 2026-12-27. Revision 2.4: 2026-12-27. Revision 2.3: 2026-11-22. Revision 2: 2026-11-12. Revision 1: 2026-11-10 |
 | Owner | Abdulaziz Alessa, head of the technical committee (accountable for delivery) |
-| Status | Revision 2 applies the founder's decisions of 2026-11-12. Revision 2.3 closes D-1 (English at launch). Revisions 2.4 and 2.5 set the final قاعدة المواهب decisions. Open decisions are listed in §20 |
+| Status | Revision 2 applies the founder's decisions of 2026-11-12. Revision 2.3 closes D-1 (English at launch). Revisions 2.4 and 2.5 set the final قاعدة المواهب decisions; 2.6 sets the retention period. Open decisions are listed in §20 |
 | Plan | `docs/superpowers/plans/2026-11-12-hisn-phase2.md` |
+
+### Changes in revision 2.6 (2026-12-28)
+
+1. **Retention is two years** after a person's last update: their latest submission, edit or withdrawal (§7.10, §9.5). Revision 2 had left it open (its item 7).
 
 ### Changes in revision 2.5 (2026-12-27)
 
@@ -61,7 +65,7 @@ Decided by the owner (Abdulaziz Alessa). Where an older revision note below disa
 4. قاعدة المواهب is **open to everyone**: any university, any organization, or none. The KFUPM gate is removed everywhere.
 5. Talent form fields and consent text are **provisional** until the specialized committee and the founder supply them. Answers are stored as one validated JSON object so the late field list changes one file, not the database.
 6. **Waitlist is in scope**, with automatic promotion and a «المقاعد شارفت على الاكتمال!» badge.
-7. Retention has **no fixed period yet**. One constant; the purge script refuses to run "expired" deletion until it is set.
+7. Retention is **two years after the person's last update** (revision 2.6). One constant; the purge script refuses to run "expired" deletion if it is `null`.
 8. New governing principle P-1: protection wins over convenience (§3).
 9. Exports carry academic level and gender. Admin gains an "all accounts" export. The reporting dashboard is **deferred**.
 10. Event requests from the programs committee are **deferred** (sent to the owner directly this phase).
@@ -366,7 +370,7 @@ In Arabic and English. The Arabic text is binding: the English page is a transla
 - Collected: profile (email, Arabic name, major, academic level, gender, announcements choice, email language), registrations and waitlist places, newsletter emails, قاعدة المواهب answers and CV with consent time, version and language, and which events the person attended.
 - **Use for reporting:** counts by academic level, major and gender are reported to the Deanship and partner organizations as **aggregate figures only**; individual records are not shared.
 - قاعدة المواهب (answers, CV and attended events): kept and sorted by Hisn. The database is never shared. A person's file, including their CV and attended events, is shared with a company or organization only when Hisn nominates them for an opportunity that suits them; a file already shared cannot be recalled. Withdrawal removes the person from future exports; the original submission is kept as a record.
-- Retention: talent entries are kept as a record and deleted periodically. While `TALENT_RETENTION_MONTHS` is unset, the page says the schedule is set by Hisn; once set, it states the period.
+- Retention: talent entries are kept as a record and deleted two years after the person's last update. The page states the period from `TALENT_RETENTION_MONTHS`.
 - Deletion requests at any time: `hisn@kfupm.edu.sa`.
 
 ### 7.11 Admin (`/admin`, owner only)
@@ -647,7 +651,7 @@ Access: `anon` (the site's write-only key) INSERT only. Nothing else for `anon`/
 
 ### 9.5 Retention and purge
 
-- `TALENT_RETENTION_MONTHS` in `lib/config/retention.ts`, `null` until the founder and owner set it.
+- `TALENT_RETENTION_MONTHS = 24` in `lib/config/retention.ts`: two years after a person's last update, which is their latest row (a submission, an edit or a withdrawal). Signing in or attending an event isn't an update.
 - `scripts/purge-talent` (owner's machine):
   - `--expired`: refuses while the constant is `null`; otherwise deletes all rows of people whose latest row is older than the period, and their log rows.
   - `--user <email>`: deletes one person's talent rows, CV files and log row.
@@ -843,7 +847,7 @@ Tokens; announcement rules table (§10.2); audience dedup and language; Riyadh f
 ### Scripts
 
 - `export-talent`: a UTF-8 `.csv` with a byte order mark; columns = profile columns + one per field in `lib/talent/fields.ts` + consent version, consent language (Arabic / English) and consented at, plus attended events, contact permission and CV file; row count = latest-per-person minus withdrawals; Arabic and English round-trip; labels from data files.
-- `purge-talent`: dry run changes nothing; `--expired` refuses while retention is null; `--apply` deletes only expired; `--user` only that person.
+- `purge-talent`: dry run changes nothing; `--expired` refuses if retention is null; `--apply` deletes only expired; `--user` only that person.
 
 ### Lint and build
 
@@ -917,7 +921,7 @@ Launch checklist (§17).
 | Talent field list: the Google Form's content | Owner | Received 2026-12-27, in A-11 |
 | Talent consent text («الشروط والأحكام») | Founder | **No date yet.** Needed for A-30, and so for launch. Must cover the CV, the attended events, and sharing a person's file only when they are nominated (wording in A-11, question 43) |
 | English translation of the talent consent | Owner drafts; founder approves | After the founder's Arabic text; both are needed before the form can open (HR-8) |
-| Retention period | Founder + owner | No date; one constant |
+| Retention period | Owner | Decided 2026-12-28: two years after the person's last update; one constant |
 | Library access (D-3) | Founder, after consulting programs head and Deanship | Before launch; one flag |
 
 ## 20. Open decisions

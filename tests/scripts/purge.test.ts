@@ -1,7 +1,7 @@
 // A-13 · The owner's purge (spec §9.5): talent rows, CV files and log rows, in local Supabase with talent/seed.sql.
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
-import { mkdtempSync, readFileSync, rmSync } from 'node:fs'
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
@@ -277,15 +277,29 @@ describe('the command', () => {
   afterAll(() => rmSync(cwd, { recursive: true, force: true }))
 
   /** runs the script in an empty folder, so the owner's real .env.owner.local is never read; through node, as Windows can't run .bin/tsx */
-  const run = (args: string[], env: Record<string, string> = {}) =>
+  const run = (args: string[], env: Record<string, string> = {}, tsconfig = resolve(root, 'tsconfig.json')) =>
     new Promise<{ code: number; stdout: string; stderr: string }>((done) => {
-      execFile(process.execPath, [resolve(root, 'node_modules/tsx/dist/cli.mjs'), '--tsconfig', resolve(root, 'tsconfig.json'), resolve(root, 'scripts/purge-talent.ts'), ...args],
+      execFile(process.execPath, [resolve(root, 'node_modules/tsx/dist/cli.mjs'), '--tsconfig', tsconfig, resolve(root, 'scripts/purge-talent.ts'), ...args],
         { cwd, env: { ...process.env, TALENT_DB_URL: '', PROD_DB_URL: '', TALENT_SUPABASE_URL: '', TALENT_SERVICE_ROLE_KEY: '', ...env } },
         (error, stdout, stderr) => done({ code: error ? Number(error.code) : 0, stdout, stderr }))
     })
 
-  it('--expired while no period is set: exit 2, before it needs any setting', async () => {
-    expect(await run(['--expired', '--apply'])).toEqual({ code: 2, stdout: 'retention not set\n', stderr: '' })
+  it('--expired deletes people two years after their last update, and nobody before', async () => {
+    await db.query(`update public.talent_entries set created_at = now() - interval '24 months' + interval '1 day' where user_id = $1`, [u1.id])
+    await db.query(`update public.talent_entries set created_at = now() - interval '24 months' - interval '1 day' where user_id = $1`, [u3.id])
+    // first submitted long ago, updated since
+    await db.query(`update public.talent_entries set created_at = now() - interval '3 years' where cv_path = $1`, [seedCv(u1, 'c101')])
+    expect(await run(['--expired'], local)).toEqual({ code: 0, stdout: 'would delete 1 people, 1 rows, 1 files (dry run: add --apply to delete)\n', stderr: '' })
+    expect(await run(['--expired', '--apply'], local)).toEqual({ code: 0, stdout: 'deleted 1 people, 1 rows, 1 files\n', stderr: '' })
+    expect([await state(u1), await state(u2), await state(u3)]).toEqual([{ rows: 2, log: 1 }, { rows: 2, log: 1 }, { rows: 0, log: 0 }])
+    expect(await existing(SEED_FILES)).toEqual(SEED_FILES.slice(0, 3))
+  })
+
+  it('--expired with the period set back to null: exit 2, before it needs any setting', async () => {
+    writeFileSync(join(cwd, 'retention.ts'), 'export const TALENT_RETENTION_MONTHS: number | null = null\n')
+    const tsconfig = join(cwd, 'tsconfig.json')
+    writeFileSync(tsconfig, JSON.stringify({ compilerOptions: { paths: { '@/lib/config/retention': [join(cwd, 'retention.ts')], '@/*': [resolve(root, '*')] } } }))
+    expect(await run(['--expired', '--apply'], {}, tsconfig)).toEqual({ code: 2, stdout: 'retention not set\n', stderr: '' })
   })
 
   it('needs exactly one of the three, so nothing is deleted by a slip', async () => {

@@ -15,7 +15,7 @@ import { t, type StringKey } from '@/lib/i18n/t'
   spec §7.10 is not in this repo yet, so this is the structure only: every paragraph is a «مؤقت»
   placeholder that says the text is being prepared, and nothing here promises anything the spec has
   not. Paste §7.10 into the privacy.* keys when it arrives. The retention paragraph follows
-  TALENT_RETENTION_MONTHS (null until the retention period is decided).
+  TALENT_RETENTION_MONTHS (two years; null would mean undecided).
 */
 
 type Params = Promise<{ locale: string }>
