@@ -42,6 +42,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 25
     steps:
+      # First, before any download: these ports are in Linux's range for outgoing connections, so one of the runner's own
+      # connections can hold the database's port when `supabase start` needs it (tests/unit/ci-ports.test.ts)
+      - name: Reserve the local Supabase ports
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+
       - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v7
@@ -69,6 +74,11 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 30
     steps:
+      # First, before any download: these ports are in Linux's range for outgoing connections, so one of the runner's own
+      # connections can hold the database's port when `supabase start` needs it (tests/unit/ci-ports.test.ts)
+      - name: Reserve the local Supabase ports
+        run: sudo sysctl -w net.ipv4.ip_local_reserved_ports=54320-54329
+
       - uses: actions/checkout@v7
 
       - uses: actions/setup-node@v7
