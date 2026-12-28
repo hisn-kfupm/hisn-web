@@ -1,13 +1,14 @@
 import 'server-only'
 import { createElement, type ReactElement } from 'react'
 import { render } from '@react-email/render'
+import { qrPng } from '@/lib/attendance/qr'
 import { supabaseProdService } from '@/lib/db/prod'
 import { unsubscribeHeaders } from '@/lib/email/headers'
 import { buildIcs } from '@/lib/email/ics'
 import { normalizeEmail } from '@/lib/email/normalize'
 import type { NoticeKind } from '@/lib/email/announce'
 import type { DeliveryRow } from '@/lib/email/outbox'
-import type { OutgoingEmail } from '@/lib/email/send'
+import type { Attachment, OutgoingEmail } from '@/lib/email/send'
 import { subject } from '@/lib/email/subject'
 import ArAnnouncement from '@/lib/email/templates/ar/Announcement'
 import ArCancelConfirmation from '@/lib/email/templates/ar/CancelConfirmation'
@@ -23,7 +24,7 @@ import EnEventCancelled from '@/lib/email/templates/en/EventCancelled'
 import EnEventChanged from '@/lib/email/templates/en/EventChanged'
 import EnPromoted from '@/lib/email/templates/en/Promoted'
 import EnWaitlistJoined from '@/lib/email/templates/en/WaitlistJoined'
-import type { DeliveryKind, EventEmailData } from '@/lib/email/types'
+import type { CheckInEmail, DeliveryKind, EventEmailData } from '@/lib/email/types'
 import { serverEnv } from '@/lib/env'
 import { PUBLIC_EVENT_COLUMNS, toPublicEvent } from '@/lib/events/queries'
 import type { PublicEvent } from '@/lib/events/types'
@@ -60,6 +61,11 @@ const TEMPLATES = {
 
 /** the kinds that carry the meeting link (of an online event) and the calendar file */
 const WITH_EVENT_FILE = new Set<DeliveryKind>(['confirmation', 'promoted', 'event_changed'])
+
+/** the kinds that carry the check-in QR of an in-person event (A-25, spec §7.12) */
+const WITH_CHECK_IN = new Set<DeliveryKind>(['confirmation', 'promoted'])
+/** names the QR's image inside its email: <img src="cid:check-in-qr"> */
+const QR_CONTENT_ID = 'check-in-qr'
 
 const site = () => serverEnv().SITE_URL.replace(/\/+$/, '')
 
@@ -148,13 +154,25 @@ export async function renderDelivery(d: DeliveryRow): Promise<OutgoingEmail> {
   const token = signToken({ kind: 'cancel', sub: String(registration.id), ver: registration.registration_version, exp: Math.floor(Date.parse(event.startsAt) / 1000) })
   const cancelUrl = `${site()}/${locale}/registrations/cancel?t=${token}`
 
+  const attachments: Attachment[] = []
+  if (WITH_EVENT_FILE.has(d.kind)) {
+    attachments.push({ filename: `hisn-event-${event.id}.ics`, content: buildIcs({ id: event.id, title: event.title, startsAt: event.startsAt, endsAt: event.endsAt, location: event.location, url: event.url }) })
+  }
+  let checkIn: CheckInEmail | null = null
+  if (WITH_CHECK_IN.has(d.kind) && event.format === 'in_person') {
+    // only the registration and its version: no name, no email
+    const content = await qrPng(signToken({ kind: 'checkin', sub: String(registration.id), ver: registration.registration_version }))
+    attachments.push({ filename: 'hisn-check-in.png', content, contentId: QR_CONTENT_ID })
+    checkIn = { qrSrc: `cid:${QR_CONTENT_ID}`, accountUrl: `${site()}/${locale}/account` }
+  }
+
   let react: ReactElement
   switch (d.kind) {
     case 'confirmation':
-      react = createElement(T.Confirmation, { name, event, cancelUrl })
+      react = createElement(T.Confirmation, { name, event, cancelUrl, checkIn })
       break
     case 'promoted':
-      react = createElement(T.Promoted, { name, event, cancelUrl })
+      react = createElement(T.Promoted, { name, event, cancelUrl, checkIn })
       break
     case 'waitlist_joined':
       react = createElement(T.WaitlistJoined, { name, event, position: await waitlistPosition(registration), leaveUrl: cancelUrl })
@@ -174,9 +192,7 @@ export async function renderDelivery(d: DeliveryRow): Promise<OutgoingEmail> {
     to: d.email,
     subject: subject(d.kind, locale, { title: event.title }),
     react,
-    ...(WITH_EVENT_FILE.has(d.kind)
-      ? { attachments: [{ filename: `hisn-event-${event.id}.ics`, content: buildIcs({ id: event.id, title: event.title, startsAt: event.startsAt, endsAt: event.endsAt, location: event.location, url: event.url }) }] }
-      : {}),
+    ...(attachments.length ? { attachments } : {}),
   }
 }
 

@@ -13,12 +13,15 @@ import { serverEnv } from '@/lib/env'
   those addresses get mail. Every email has an html and a plain-text body.
 */
 
+export type Attachment = { filename: string; content: string | Buffer; contentId?: string }
+
 export type OutgoingEmail = {
   to: string
   subject: string
   react: ReactElement
   headers?: Record<string, string>
-  attachments?: { filename: string; content: string }[]
+  /** with a contentId, an image shown inside the email: its html has <img src="cid:<contentId>"> */
+  attachments?: Attachment[]
 }
 
 export const FROM = 'حصن <noreply@hisn-sa.org>'
@@ -37,8 +40,11 @@ export class SendError extends Error {
   }
 }
 
-/** an .ics file is a calendar entry, so mail clients offer to add it */
-const contentType = (filename: string) => (filename.endsWith('.ics') ? { contentType: 'text/calendar; charset=utf-8; method=PUBLISH' } : {})
+/** an .ics file is a calendar entry, so mail clients offer to add it; a .png is the inline check-in QR */
+function contentType(filename: string): { contentType?: string } {
+  if (filename.endsWith('.ics')) return { contentType: 'text/calendar; charset=utf-8; method=PUBLISH' }
+  return filename.endsWith('.png') ? { contentType: 'image/png' } : {}
+}
 
 /** EMAIL_ALLOWLIST: comma-separated addresses, compared normalized; unset → everyone */
 function allowed(to: string): boolean {
@@ -78,7 +84,7 @@ async function viaSmtp(m: OutgoingEmail): Promise<string> {
     html,
     text,
     headers: m.headers,
-    attachments: m.attachments?.map((a) => ({ filename: a.filename, content: a.content, ...contentType(a.filename) })),
+    attachments: m.attachments?.map((a) => ({ filename: a.filename, content: a.content, ...contentType(a.filename), ...(a.contentId ? { cid: a.contentId } : {}) })),
   })
   return info.messageId
 }
@@ -95,7 +101,14 @@ async function resendPayload(m: OutgoingEmail) {
     headers: m.headers,
     // Resend reads a string attachment as base64, so the text goes as bytes
     ...(m.attachments?.length
-      ? { attachments: m.attachments.map((a) => ({ filename: a.filename, content: Buffer.from(a.content, 'utf8'), ...contentType(a.filename) })) }
+      ? {
+          attachments: m.attachments.map((a) => ({
+            filename: a.filename,
+            content: typeof a.content === 'string' ? Buffer.from(a.content, 'utf8') : a.content,
+            ...contentType(a.filename),
+            ...(a.contentId ? { contentId: a.contentId } : {}),
+          })),
+        }
       : {}),
   }
 }
