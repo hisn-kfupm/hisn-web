@@ -768,6 +768,56 @@ describe('TalentJoin (a returning person)', () => {
     expect(editButton()).toBeEnabled()
   })
 
+  it.each([
+    ['is saved', { ok: true }],
+    ['fails', { ok: false, reason: 'failed' }],
+  ])('editing, leaving while a new CV uploads, and the edit %s: coming back shows the status, never an empty form', async (_, outcome) => {
+    FakeXhr.answer = null
+    state.load.mockResolvedValue(loaded(studentAnswers))
+    state.submit.mockResolvedValue(outcome)
+    const user = people()
+    const page = (mode: 'visible' | 'hidden') => <Activity mode={mode}>{joinView()}</Activity>
+    const { rerender } = render(page('visible'))
+    await user.click(editButton())
+    await waitFor(() => expect(document.querySelector('form')).not.toBeNull())
+    await toLinks(user)
+    await user.upload(fileInput(), pdf())
+    await next(user)
+    await user.click(agree())
+    await user.click(button('talent.submit'))
+    await waitFor(() => expect(FakeXhr.puts).toHaveLength(1))
+    rerender(page('hidden'))
+    await act(async () => FakeXhr.puts[0].finish(200))
+    await waitFor(() => expect(state.submit).toHaveBeenCalledTimes(1))
+    rerender(page('visible'))
+    await waitFor(() => expect(editButton()).toBeEnabled())
+    expect(button('talent.withdraw')).toBeEnabled()
+    expect(document.querySelector('form')).toBeNull()
+  })
+
+  it('a first submission, leaving and coming back while the CV uploads: the success screen still stays', async () => {
+    FakeXhr.answer = null
+    const user = people()
+    const page = (mode: 'visible' | 'hidden', log: typeof SUBMITTED | null = null) => <Activity mode={mode}>{joinView({ log })}</Activity>
+    const { rerender } = render(page('visible'))
+    state.submit.mockImplementation(async () => {
+      rerender(page('visible', SUBMITTED))
+      return { ok: true }
+    })
+    for (const section of sectionsFor('student')) {
+      await answerSection(user, section.key, studentAnswers)
+      if (section.key === 'links') await user.upload(fileInput(), pdf())
+      await next(user)
+    }
+    await user.click(agree())
+    await user.click(button('talent.submit'))
+    await waitFor(() => expect(FakeXhr.puts).toHaveLength(1))
+    rerender(page('hidden'))
+    rerender(page('visible'))
+    await act(async () => FakeXhr.puts[0].finish(200))
+    expect(await success()).toBeInTheDocument()
+  }, 30_000)
+
   it('a first submission keeps its success screen when the refreshed page already has the log row', async () => {
     // submitTalent revalidates /talent, so the new log row can arrive with its answer
     const user = people()

@@ -37,7 +37,7 @@ type Props = {
   initial?: Record<string, unknown>
   /** their last submission has a CV: a new one is optional */
   hasCv?: boolean
-  /** the answers are about to be sent */
+  /** the answers are about to be sent; not called when the page was left while the CV was uploading */
   onSending?: () => void
   /** the form was sent */
   onSent?: () => void
@@ -97,6 +97,8 @@ export function TalentForm({ locale, consent, profile, initial, hasCv = false, o
   /** what takes focus after the next render: the step's heading, or its first problem */
   const focus = useRef<'heading' | 'error' | null>(null)
   const wasSent = useRef(false)
+  /** false once the page is hidden, or this form is gone, while a send may still be running */
+  const shown = useRef(true)
   const heading = useRef<HTMLHeadingElement>(null)
 
   const branch = branchOf(values)
@@ -122,6 +124,13 @@ export function TalentForm({ locale, consent, profile, initial, hasCv = false, o
       if (first) document.getElementById(ids.control(first))?.focus()
     }
   })
+
+  useLayoutEffect(() => {
+    shown.current = true
+    return () => {
+      shown.current = false
+    }
+  }, [])
 
   // Hidden (another page in the tab) after a send: the answers were shown once, so start over. A draft not yet sent
   // stays for when the person comes back.
@@ -288,7 +297,8 @@ export function TalentForm({ locale, consent, profile, initial, hasCv = false, o
       const path = cv && (await pathOf(cv, retry))
       // the server can't see whether the file arrived (HR-1), so without it nothing is submitted
       if (cv && !path) return
-      onSending?.()
+      // Left while the CV was uploading: the page has gone back to the status, and must not open an empty form there.
+      if (shown.current) onSending?.()
       const result = await submitTalent(answers, path, true, locale)
       if (result.ok) {
         wasSent.current = true
