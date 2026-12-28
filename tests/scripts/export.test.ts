@@ -1,13 +1,13 @@
-// A-12 · The owner's export (spec §7.7, §8.9): the workbook and the CV folder, from local Supabase with talent/seed.sql.
+// A-12 · The owner's export (spec §7.7, §8.9): the CSV and the CV folder, from local Supabase with talent/seed.sql.
 import { execFile } from 'node:child_process'
 import { randomUUID } from 'node:crypto'
 import { existsSync, mkdirSync, mkdtempSync, readdirSync, readFileSync, rmSync, statSync, writeFileSync } from 'node:fs'
 import { tmpdir } from 'node:os'
 import { join, resolve } from 'node:path'
 import { createClient, type SupabaseClient } from '@supabase/supabase-js'
-import ExcelJS from 'exceljs'
 import type pg from 'pg'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { parseCsv } from '@/scripts/copy-sheet'
 import { exportTalent } from '@/scripts/export-talent'
 import { connectProd, connectTalent, talentFiles } from '@/scripts/lib/connect'
 import { addRegistration, createEvent, createUser, pgAdmin } from '@/tests/db/helpers'
@@ -53,19 +53,16 @@ async function upload(path: string, content: string) {
   uploaded.push(path)
 }
 
-type Row = Record<string, ExcelJS.CellValue>
+type Row = Record<string, string>
 
-/** the workbook as Excel would open it: the header row, and each person's row by column name */
-async function read(dir: string) {
-  const book = new ExcelJS.Workbook()
-  await book.xlsx.readFile(join(dir, 'talent.xlsx'))
-  expect(book.worksheets.map((s) => s.name)).toEqual(['Talent'])
-  const sheet = book.worksheets[0]
-  const headers = (sheet.getRow(1).values as string[]).slice(1)
-  const rows: Row[] = []
-  for (let n = 2; n <= sheet.rowCount; n++) rows.push(Object.fromEntries(headers.map((h, i) => [h, sheet.getRow(n).getCell(i + 1).value])))
+/** talent.csv as Excel would read it: the header row, and each person's row by column name */
+function read(dir: string) {
+  const raw = readFileSync(join(dir, 'talent.csv'))
+  const [headers, ...cells] = parseCsv(raw.toString('utf8'))
+  for (const row of cells) expect(row).toHaveLength(headers.length)
+  const rows: Row[] = cells.map((row) => Object.fromEntries(headers.map((h, i) => [h, row[i]])))
   const by = (email: string) => rows.find((row) => row.Email === email)!
-  return { sheet, headers, rows, by }
+  return { raw, headers, rows, by }
 }
 
 /** everything the script printed */
@@ -100,7 +97,7 @@ afterAll(async () => {
 describe('the seed: one student with a CV, one graduate whose file is missing, one withdrawn', () => {
   let out: string
   let result: Awaited<ReturnType<typeof exportTalent>>
-  let book: Awaited<ReturnType<typeof read>>
+  let book: ReturnType<typeof read>
   let output: string
 
   beforeAll(async () => {
@@ -108,7 +105,7 @@ describe('the seed: one student with a CV, one graduate whose file is missing, o
     const log = vi.spyOn(console, 'log').mockImplementation(() => {})
     result = await exportTalent(db, db, files, out)
     output = log.mock.calls.flat().join('\n')
-    book = await read(out)
+    book = read(out)
   })
 
   it('has the expected header row', () => {
@@ -121,6 +118,12 @@ describe('the seed: one student with a CV, one graduate whose file is missing, o
     expect(HEADERS.slice(5, -6)).toEqual(asked)
   })
 
+  it('is UTF-8 with a byte order mark, which Excel needs to show Arabic', () => {
+    expect([...book.raw.subarray(0, 3)]).toEqual([0xef, 0xbb, 0xbf])
+    expect(book.raw.subarray(3).includes(Buffer.from([0xef, 0xbb, 0xbf]))).toBe(false)
+    expect(book.raw.includes(Buffer.from('مستخدم 01', 'utf8'))).toBe(true)
+  })
+
   it('has one row per person: the latest answers, nobody who withdrew', () => {
     expect(result).toEqual({ rows: 2, cvs: 1, problems: 1 })
     expect(book.rows.map((row) => row.Email).sort()).toEqual([u1.email, u3.email])
@@ -130,7 +133,7 @@ describe('the seed: one student with a CV, one graduate whose file is missing, o
   it('shows labels, not codes', () => {
     expect(book.by(u1.email)).toMatchObject({
       'Name (Arabic)': 'مستخدم 01', Major: 'Electrical and Electronics Engineering', 'Academic level': "Bachelor's", Gender: 'Male',
-      'Full name (English)': 'Test Student', Mobile: '0550000001', 'Current status': "Diploma or bachelor's student", GPA: 3.45,
+      'Full name (English)': 'Test Student', Mobile: '0550000001', 'Current status': "Diploma or bachelor's student", GPA: '3.45',
       'Strongest skills': 'Circuit design and electronics, Embedded systems', 'Cities they accept': 'Dhahran, Riyadh',
       'Consent version': 'v1', 'Consent language': 'Arabic',
     })
@@ -140,12 +143,12 @@ describe('the seed: one student with a CV, one graduate whose file is missing, o
   it("leaves the other branch's columns empty", () => {
     const [student, graduate] = [book.by(u1.email), book.by(u3.email)]
     for (const column of GRADUATE_COLUMNS) {
-      expect(student[column], column).toBeNull()
+      expect(student[column], column).toBe('')
       expect(graduate[column], column).toBeTruthy()
     }
     for (const column of STUDENT_COLUMNS) {
       expect(student[column], column).toBeTruthy()
-      expect(graduate[column], column).toBeNull()
+      expect(graduate[column], column).toBe('')
     }
   })
 
@@ -153,7 +156,7 @@ describe('the seed: one student with a CV, one graduate whose file is missing, o
     const { rows } = await db.query<{ id: string; day: string }>(`select id, to_char(starts_at + interval '3 hours', 'YYYY-MM-DD') as day from public.events where id in (101, 103, 109)`)
     const day = Object.fromEntries(rows.map((row) => [row.id, row.day]))
     expect(book.by(u1.email)['Attended events']).toBe(`فعالية تجريبية 109 (${day[109]}); Test event 101 (${day[101]}); فعالية تجريبية 103 (${day[103]})`)
-    expect(book.by(u3.email)['Attended events']).toBeNull()
+    expect(book.by(u3.email)['Attended events']).toBe('')
   })
 
   it('says who can be contacted', () => {
@@ -176,13 +179,13 @@ describe('the seed: one student with a CV, one graduate whose file is missing, o
   it('only the owner of the computer account can open the files', () => {
     const mode = (path: string) => statSync(path).mode & 0o777
     expect(mode(out)).toBe(0o700)
-    expect(mode(join(out, 'talent.xlsx'))).toBe(0o600)
+    expect(mode(join(out, 'talent.csv'))).toBe(0o600)
     expect(mode(join(out, 'cvs', `${u1.id}.pdf`))).toBe(0o600)
   })
 })
 
 describe('other people', () => {
-  let book: Awaited<ReturnType<typeof read>>
+  let book: ReturnType<typeof read>
   let out: string
   let result: Awaited<ReturnType<typeof exportTalent>>
   let output: string
@@ -207,8 +210,8 @@ describe('other people', () => {
 
   beforeAll(async () => {
     const texts = await person('texts', {
-      ...studentAnswers, full_name_en: 'Noura Al-Otaibi', tools: '=1+1', certifications: '+1', other_languages: '-1', career_goal: '@x\u0001', phone: '+966551234567',
-      heard_from: 'OTHER', heard_from_other: 'A poster', opportunity_types: ['FULL_TIME', 'OTHER'], opportunity_types_other: 'Mentoring',
+      ...studentAnswers, full_name_en: 'Noura Al-Otaibi', tools: '=1+1', certifications: '+1', other_languages: '-1', career_goal: '@x', phone: '+966551234567',
+      experience_summary: 'سطر أول، "مقتبس"\nsecond line, with a comma', heard_from: 'OTHER', heard_from_other: 'A poster', opportunity_types: ['FULL_TIME', 'OTHER'], opportunity_types_other: 'Mentoring',
       job_title: 'left over from the other branch',
     }, { major: 'OTHER', major_other: 'Nuclear Physics', cv: 'plain text, declared as a PDF', at: '2026-12-31T21:30:00Z' })
 
@@ -234,7 +237,7 @@ describe('other people', () => {
     const log = vi.spyOn(console, 'log').mockImplementation(() => {})
     result = await exportTalent(db, db, files, out)
     output = log.mock.calls.flat().join('\n')
-    book = await read(out)
+    book = read(out)
   })
   afterAll(async () => {
     await db.query('delete from public.email_unsubscribes where email = $1', [who.moved.email])
@@ -261,18 +264,20 @@ describe('other people', () => {
     })
   })
 
-  it('what looks like a formula is text, and stays text when the cell is edited in Excel', () => {
-    const row = book.by(who.texts.email)
-    expect(row).toMatchObject({ 'Software and tools': '=1+1', 'Professional certifications': '+1', 'Other languages': '-1', 'Career goal': '@x', Mobile: '+966551234567' })
-    const n = book.rows.indexOf(row) + 2
-    const cell = book.sheet.getRow(n).getCell(HEADERS.indexOf('Software and tools') + 1)
-    expect(cell.type).toBe(ExcelJS.ValueType.String)
-    expect(cell.numFmt).toBe('@')
+  it("what looks like a formula gets a ' in front, so Excel reads it as text", () => {
+    expect(book.by(who.texts.email)).toMatchObject({
+      'Software and tools': "'=1+1", 'Professional certifications': "'+1", 'Other languages': "'-1", 'Career goal': "'@x", Mobile: "'+966551234567",
+    })
+  })
+
+  it('commas, quotes and line breaks stay inside their cell', () => {
+    expect(book.by(who.texts.email)['Main experience']).toBe('سطر أول، "مقتبس"\nsecond line, with a comma')
+    expect(book.headers).toEqual(HEADERS)
   })
 
   it('leaves out answers left over from the other branch', () => {
-    for (const column of GRADUATE_COLUMNS) expect(book.by(who.texts.email)[column], column).toBeNull()
-    for (const column of STUDENT_COLUMNS) expect(book.by(who.graduate.email)[column], column).toBeNull()
+    for (const column of GRADUATE_COLUMNS) expect(book.by(who.texts.email)[column], column).toBe('')
+    for (const column of STUDENT_COLUMNS) expect(book.by(who.graduate.email)[column], column).toBe('')
   })
 
   it('shows a code it does not know instead of failing', () => {
@@ -361,6 +366,12 @@ describe('the command', () => {
     expect(readdirSync(cwd)).toEqual([])
   })
 
+  it('reads the first setting of a file that Windows saved with a byte order mark and CRLF', async () => {
+    const cwd = folder('cli-windows')
+    writeFileSync(join(cwd, '.env.owner.local'), '\uFEFF' + Object.entries(local()).map(([name, value]) => `${name}="${value}"`).join('\r\n'))
+    expect((await run(cwd, [], {})).code).toBe(0)
+  })
+
   it('names a setting the file lacks, and none of its values', async () => {
     const cwd = folder('cli-partial')
     writeFileSync(join(cwd, '.env.owner.local'), `TALENT_SUPABASE_URL=${API_URL}\nTALENT_SERVICE_ROLE_KEY=\n`)
@@ -375,7 +386,7 @@ describe('the command', () => {
     expect(code).toBe(0)
     for (const secret of [SERVICE_KEY, local().TALENT_DB_URL, u1.email]) expect(output).not.toContain(secret)
     const [out] = readdirSync(cwd).filter((name) => name.startsWith('talent-export-'))
-    expect(readdirSync(join(cwd, out)).sort()).toEqual(['cvs', 'talent.xlsx'])
+    expect(readdirSync(join(cwd, out)).sort()).toEqual(['cvs', 'talent.csv'])
   })
 
   it('--out must be a name git ignores', async () => {

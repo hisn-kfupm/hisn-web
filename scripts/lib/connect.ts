@@ -15,7 +15,8 @@ function setting(name: string): string {
   const override = process.env[name]
   if (override) return override
   if (!existsSync(FILE)) throw new Error(`missing ${FILE}`)
-  const value = parseEnv(readFileSync(FILE, 'utf8'))[name]
+  // some Windows editors start the file with a byte order mark, which would become part of the first name
+  const value = parseEnv(readFileSync(FILE, 'utf8').replace(/^\uFEFF/, ''))[name]
   if (!value) throw new Error(`${name} is not in ${FILE}`)
   return value
 }

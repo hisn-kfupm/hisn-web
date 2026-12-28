@@ -1,5 +1,5 @@
 /**
- * Everyone in قاعدة المواهب, for the owner only (A-12, spec §7.7, §8.9): talent.xlsx and one CV per person in cvs/.
+ * Everyone in قاعدة المواهب, for the owner only (A-12, spec §7.7, §8.9): talent.csv and one CV per person in cvs/.
  *
  *   npx tsx scripts/export-talent.ts [--out talent-export-YYYY-MM-DD]
  *
@@ -10,8 +10,8 @@ import { existsSync, mkdirSync, rmSync, writeFileSync } from 'node:fs'
 import path from 'node:path'
 import { parseArgs } from 'node:util'
 import type { SupabaseClient } from '@supabase/supabase-js'
-import ExcelJS from 'exceljs'
 import type pg from 'pg'
+import { toCsv } from '@/lib/csv/to-csv'
 import { labelEn } from '@/lib/data/labels'
 import { riyadhDateKey } from '@/lib/time/riyadh'
 import { cvProblem } from '@/lib/talent/cv'
@@ -20,6 +20,9 @@ import { connectProd, connectTalent, talentFiles } from './lib/connect'
 
 const BUCKET = 'talent-cvs'
 const FOLDER_START = 'talent-export-' // what .gitignore ignores
+
+const PROFILE_HEADERS = ['Email', 'Name (Arabic)', 'Major', 'Academic level', 'Gender'] // then one per question
+const LAST_HEADERS = ['CV file', 'Attended events', 'Can be contacted', 'Consent version', 'Consent language', 'Consented at (Riyadh)']
 
 type Answers = Record<string, unknown>
 type Entry = {
@@ -86,7 +89,7 @@ async function download(files: SupabaseClient, cvPath: string, row: number): Pro
   return cvProblem({ size: bytes.length, type: 'application/pdf' }, bytes) ? 'not a PDF' : bytes
 }
 
-/** Writes the workbook and the CVs into `outDir`, a new folder, and prints each CV problem by its row in the sheet. */
+/** Writes the CSV and the CVs into `outDir`, a new folder, and prints each CV problem by its row in the sheet. */
 export async function exportTalent(
   talent: pg.Client, prod: pg.Client, files: SupabaseClient, outDir: string,
 ): Promise<{ rows: number; cvs: number; problems: number }> {
@@ -101,12 +104,7 @@ export async function exportTalent(
   const fromProd = new Map(known.map((person) => [person.id, person]))
 
   const fields = talentSections.flatMap((section) => section.fields)
-  const book = new ExcelJS.Workbook()
-  const sheet = book.addWorksheet('Talent', { views: [{ state: 'frozen', ySplit: 1 }] })
-  sheet.addRow([
-    'Email', 'Name (Arabic)', 'Major', 'Academic level', 'Gender', ...fields.map((field) => field.exportHeader),
-    'CV file', 'Attended events', 'Can be contacted', 'Consent version', 'Consent language', 'Consented at (Riyadh)',
-  ])
+  const people: Record<string, string | number | null>[] = []
 
   let cvs = 0
   let problems = 0
@@ -131,19 +129,24 @@ export async function exportTalent(
 
       const asked = new Set(sectionsFor(branchOf(entry.answers)).flatMap((section) => section.fields))
       const { attended, contact } = fromProd.get(entry.user_id)!
-      sheet.addRow([
-        entry.email, entry.full_name_ar,
-        entry.major_code === OTHER_CODE ? entry.major_other : labelEn('majors', entry.major_code),
-        labelEn('levels', entry.academic_level_code), entry.gender === 'male' ? 'Male' : 'Female',
-        ...fields.map((field) => (asked.has(field) ? cell(field, entry.answers) : null)),
-        cvFile, attended, contact ? 'Yes' : 'No',
-        entry.consent_version, entry.consent_locale === 'ar' ? 'Arabic' : 'English', entry.consented_at,
-      ]).eachCell((c) => {
-        // a string is already stored as text; the text format keeps =1+1 text when the cell is edited in Excel
-        if (typeof c.value === 'string') c.numFmt = '@'
+      people.push({
+        'Email': entry.email,
+        'Name (Arabic)': entry.full_name_ar,
+        'Major': entry.major_code === OTHER_CODE ? entry.major_other : labelEn('majors', entry.major_code),
+        'Academic level': labelEn('levels', entry.academic_level_code),
+        'Gender': entry.gender === 'male' ? 'Male' : 'Female',
+        ...Object.fromEntries(fields.map((field) => [field.exportHeader, asked.has(field) ? cell(field, entry.answers) : null])),
+        'CV file': cvFile,
+        'Attended events': attended,
+        'Can be contacted': contact ? 'Yes' : 'No',
+        'Consent version': entry.consent_version,
+        'Consent language': entry.consent_locale === 'ar' ? 'Arabic' : 'English',
+        'Consented at (Riyadh)': entry.consented_at,
       })
     }
-    writeFileSync(path.join(outDir, 'talent.xlsx'), new Uint8Array(await book.xlsx.writeBuffer()), { mode: 0o600 })
+    const headers = [...PROFILE_HEADERS, ...fields.map((field) => field.exportHeader), ...LAST_HEADERS]
+    // with a byte order mark, and a ' in front of anything Excel would run as a formula
+    writeFileSync(path.join(outDir, 'talent.csv'), toCsv(people, headers.map((header) => ({ key: header, header }))), { mode: 0o600 })
   } catch (error) {
     rmSync(outDir, { recursive: true, force: true }) // half an export would still be people's data
     throw error
