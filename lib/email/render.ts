@@ -28,7 +28,8 @@ import type { CheckInEmail, DeliveryKind, EventEmailData } from '@/lib/email/typ
 import { serverEnv } from '@/lib/env'
 import { PUBLIC_EVENT_COLUMNS, toPublicEvent } from '@/lib/events/queries'
 import type { PublicEvent } from '@/lib/events/types'
-import { DEFAULT_LOCALE, isLocale, type Locale } from '@/lib/i18n/locale'
+import type { Locale } from '@/lib/i18n/locale'
+import { siteLocale } from '@/lib/i18n/site-locales'
 import { signToken } from '@/lib/tokens/sign'
 
 /*
@@ -120,9 +121,9 @@ async function waitlistPosition(registration: Registration): Promise<number> {
   return 1 + (count ?? 0)
 }
 
-/** the email for a queued delivery, in the row's language */
+/** the email for a queued delivery, in the row's language, or in Arabic while SITE_LOCALES hides that language */
 export async function renderDelivery(d: DeliveryRow): Promise<OutgoingEmail> {
-  const locale = isLocale(d.locale) ? d.locale : DEFAULT_LOCALE
+  const locale = siteLocale(d.locale)
   const T = TEMPLATES[locale]
 
   // An announcement may go to an address with no account: the event only, no registration or profile.

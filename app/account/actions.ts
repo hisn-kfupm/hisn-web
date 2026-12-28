@@ -5,6 +5,7 @@ import { getSession } from '@/lib/auth/session'
 import { supabaseProdServer, supabaseProdService } from '@/lib/db/prod'
 import type { FieldErrors } from '@/lib/forms/types'
 import type { Locale } from '@/lib/i18n/locale'
+import { siteLocale } from '@/lib/i18n/site-locales'
 import { reportError } from '@/lib/monitoring/report'
 import { applyAnnouncementChoice } from '@/lib/profile/announcements'
 import { profileErrors, profileSchema, type ProfileInput } from '@/lib/profile/schema'
@@ -37,7 +38,7 @@ export async function saveProfile(input: ProfileInput): Promise<{ ok: true } | {
     throw thrown
   }
   // on every save, so a mirror that failed once is repaired by the next save
-  await mirrorLocale(session.userId, profile.locale)
+  await mirrorLocale(session.userId, siteLocale(profile.locale))
   revalidatePath('/ar/account')
   revalidatePath('/en/account')
   return { ok: true }
@@ -108,7 +109,7 @@ async function storedChoice(db: SupabaseClient, userId: string): Promise<{ annou
   return data
 }
 
-/** keeps user_metadata.locale equal to profiles.locale; a failure is reported and does not fail the save */
+/** keeps user_metadata.locale equal to profiles.locale (Arabic while SITE_LOCALES hides that language); a failure is reported and does not fail the save */
 async function mirrorLocale(userId: string, locale: Locale): Promise<void> {
   try {
     const { error } = await supabaseProdService().auth.admin.updateUserById(userId, { user_metadata: { locale } })

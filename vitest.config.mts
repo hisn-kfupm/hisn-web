@@ -15,6 +15,8 @@ export default defineConfig({
   resolve: { alias },
   test: {
     passWithNoTests: true,
+    // both languages, so the English code stays tested while the site hides it; site-locales.test.tsx covers "ar"
+    env: { SITE_LOCALES: 'ar,en' },
     projects: [
       { extends: true, test: { name: 'unit', include: ['tests/unit/**/*.test.{ts,tsx}'], environment: 'jsdom', setupFiles: ['./vitest.setup.ts'] } },
       { extends: true, test: { name: 'db', include: ['tests/db/**/*.test.ts'], environment: 'node', setupFiles: ['./tests/db/setup.ts'] } },

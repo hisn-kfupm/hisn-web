@@ -10,8 +10,9 @@ import type { ProfileInput } from '@/lib/profile/schema'
 import { getSession } from '@/lib/auth/session'
 import { academicLevels, label, majors } from '@/lib/data/labels'
 import type { FieldErrors } from '@/lib/forms/types'
-import { LOCALES, type Locale } from '@/lib/i18n/locale'
+import type { Locale } from '@/lib/i18n/locale'
 import { localePath } from '@/lib/i18n/paths'
+import { siteLocales } from '@/lib/i18n/site-locales'
 import { t, type StringKey } from '@/lib/i18n/t'
 
 type Props = {
@@ -162,6 +163,7 @@ export function ProfileForm({ locale, email, profile, justCompleted = false }: P
   // errors with no control on show: the form as a whole, a field this form doesn't have, a hidden one
   const general = Object.entries(errors).flatMap(([field, key]) => (key && !((ORDER as readonly string[]).includes(field) && shown(field as Field)) ? [key] : []))
   const hintId = `${id}-locale-hint`
+  const languages = siteLocales()
 
   return (
     <form onSubmit={submit} noValidate aria-busy={pending || undefined} className="max-w-3xl">
@@ -289,30 +291,33 @@ export function ProfileForm({ locale, email, profile, justCompleted = false }: P
           {problem('gender')}
         </fieldset>
 
-        <fieldset className="min-w-0" aria-describedby={described('locale', hintId)}>
-          <legend className={labelClass}>{t(locale, 'account.emailLanguage')}</legend>
-          <div className="flex flex-wrap gap-3">
-            {LOCALES.map((language) => (
-              <label key={language} className={choiceClass}>
-                <input
-                  id={`${id}-locale-${language}`}
-                  type="radio"
-                  name="locale"
-                  value={language}
-                  checked={fields.locale === language}
-                  onChange={() => update('locale', language)}
-                  aria-describedby={described('locale', hintId)}
-                  className="size-4 accent-teal"
-                />
-                <Bdi lang={language}>{languageName(language)}</Bdi>
-              </label>
-            ))}
-          </div>
-          <p id={hintId} className={hintClass}>
-            {t(locale, 'account.emailLanguage.hint')}
-          </p>
-          {problem('locale')}
-        </fieldset>
+        {/* no choice while the site shows one language; the saved one is kept */}
+        {languages.length > 1 && (
+          <fieldset className="min-w-0" aria-describedby={described('locale', hintId)}>
+            <legend className={labelClass}>{t(locale, 'account.emailLanguage')}</legend>
+            <div className="flex flex-wrap gap-3">
+              {languages.map((language) => (
+                <label key={language} className={choiceClass}>
+                  <input
+                    id={`${id}-locale-${language}`}
+                    type="radio"
+                    name="locale"
+                    value={language}
+                    checked={fields.locale === language}
+                    onChange={() => update('locale', language)}
+                    aria-describedby={described('locale', hintId)}
+                    className="size-4 accent-teal"
+                  />
+                  <Bdi lang={language}>{languageName(language)}</Bdi>
+                </label>
+              ))}
+            </div>
+            <p id={hintId} className={hintClass}>
+              {t(locale, 'account.emailLanguage.hint')}
+            </p>
+            {problem('locale')}
+          </fieldset>
+        )}
 
         <div>
           <label className="flex cursor-pointer items-start gap-3 text-body text-deep">
