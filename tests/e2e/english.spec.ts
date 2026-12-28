@@ -6,7 +6,7 @@ import { cleanUp, fillProfile, linkIn, newEmail, signIn, subjectStart } from './
 
 /*
   The English site (dev-2 D2-16, spec revision 2.3): the register journey on /en with English emails, the language
-  switcher, and the root redirect. Runs in run 1.
+  switcher, and the root redirect. The @english tests need a build with SITE_LOCALES=ar,en: run 2.
 */
 
 test.afterAll(cleanUp)
@@ -16,7 +16,7 @@ async function expectLanguage(page: Page, lang: 'ar' | 'en'): Promise<void> {
   await expect(page.locator('html')).toHaveAttribute('dir', lang === 'ar' ? 'rtl' : 'ltr')
 }
 
-test('the English journey: sign-in code, profile step and confirmation in English', async ({ page }) => {
+test('the English journey: sign-in code, profile step and confirmation in English', { tag: '@english' }, async ({ page }) => {
   const email = newEmail('english')
   const eventPath = `/en/events/${SEED.events.open}`
 
@@ -45,7 +45,7 @@ test('the English journey: sign-in code, profile step and confirmation in Englis
   await expect(page.locator('input[name="locale"][value="en"]')).toBeChecked()
 })
 
-test('the language switcher keeps the page and its query', async ({ page }) => {
+test('the language switcher keeps the page and its query', { tag: '@english' }, async ({ page }) => {
   const switcher = page.getByTestId('language-switcher').filter({ visible: true })
 
   // the page is prerendered, so the link gets its query once the page is interactive; the click comes after that

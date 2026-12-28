@@ -3,7 +3,7 @@ import { t } from '@/lib/i18n/t'
 import { cleanUp, fillProfile, newEmail, signIn } from './helpers/people'
 
 /*
-  Run 2 of the e2e job (dev-2 D2-16): TALENT_FORM_OPEN=true with the final consent fixtures copied in (A-7). On /ar,
+  Run 3 of the e2e job (dev-2 D2-16): TALENT_FORM_OPEN=true with the final consent fixtures copied in (A-7). On /ar,
   a new person with a non-university address (so there is no email-domain gate) signs in, completes the profile, and
   /ar/talent answers 200. Filling and submitting the form is A-29's journey.
 */

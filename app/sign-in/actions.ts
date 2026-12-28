@@ -4,8 +4,9 @@ import { z } from 'zod'
 import { safeReturnTo } from '@/lib/auth/return-to'
 import { supabaseProdServer } from '@/lib/db/prod'
 import { normalizeEmail } from '@/lib/email/normalize'
-import { DEFAULT_LOCALE, isLocale, type Locale } from '@/lib/i18n/locale'
+import type { Locale } from '@/lib/i18n/locale'
 import { latinDigits } from '@/lib/i18n/number'
+import { siteLocale } from '@/lib/i18n/site-locales'
 import { reportError } from '@/lib/monitoring/report'
 
 /*
@@ -38,7 +39,7 @@ export async function sendCode(email: string, locale: Locale): Promise<{ ok: tru
     const { error } = await db.auth.signInWithOtp({
       email: normalizeEmail(parsed.data),
       // the code email's language: A-19's template switches on user_metadata.locale
-      options: { shouldCreateUser: true, data: { locale: isLocale(locale) ? locale : DEFAULT_LOCALE } },
+      options: { shouldCreateUser: true, data: { locale: siteLocale(locale) } },
     })
     if (!error) return { ok: true }
     if (error.status === 429) {
