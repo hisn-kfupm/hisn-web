@@ -341,6 +341,13 @@ describe('the connections', () => {
     vi.stubEnv('TALENT_SERVICE_ROLE_KEY', 'hunter2')
     expect(() => talentFiles()).toThrow(/^TALENT_SUPABASE_URL must start with https/)
   })
+
+  // the library's own error for such a key repeats the whole key
+  it.each([['a line break', 'hunter2\nhunter2'], ['a space', 'hunter2 hunter2'], ['a curly quote', '“hunter2']])('refuse a service key with %s, without repeating it', (_name, key) => {
+    vi.stubEnv('TALENT_SUPABASE_URL', 'https://talent.example.com')
+    vi.stubEnv('TALENT_SERVICE_ROLE_KEY', key)
+    expect(() => talentFiles()).toThrow(/^TALENT_SERVICE_ROLE_KEY (?!.*hunter2)/)
+  })
 })
 
 describe('the command', () => {
