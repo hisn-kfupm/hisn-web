@@ -1,7 +1,8 @@
 # حصن (Hisn) — hisn-web
 
 The phase 2 site for Hisn, a KFUPM initiative on defense industries: departments, events calendar with registration
-and waitlist, emails, recordings library, قاعدة المواهب (talent database), admin. Launches in **Arabic and English** (spec revision 2.4);
+and waitlist, emails, recordings library, قاعدة المواهب (talent database), admin. Built in **Arabic and English**; launches with
+English hidden (`SITE_LOCALES`, default `ar`);
 the admin area is Arabic only. Next.js App Router + TypeScript, Supabase, Tailwind v4, Vercel.
 
 Spec: `docs/superpowers/specs/2026-11-10-hisn-phase2-design.md` (§). Plan: `docs/superpowers/plans/2026-11-12-hisn-phase2.md` (T).
@@ -24,6 +25,8 @@ Write the task's listed tests → run them and see them fail → implement → r
 - **No literal UI text** in components (HR-7). Every string is a key in both `lib/i18n/ar.json` and `lib/i18n/en.json` (flat, dotted keys,
   identical key sets; CI fails if they differ) via `t(locale, 'key', vars)`. Developers draft the English; Abdulaziz approves it.
 - **Two languages.** Public pages live under `app/[locale]/` (`/ar`, `/en`) with `lang`/`dir` per locale; `/` redirects to `/ar`.
+  `SITE_LOCALES` (build time, `lib/i18n/site-locales.ts`): unset or `ar` hides English (`/en` → `/ar`, no switcher or hreflang, Arabic
+  emails); `ar,en` shows it. Keep writing both languages. Check a language from outside with `siteLocale()`, not `isLocale()`.
   Admin (`/admin`) is Arabic only. Server-action files stay outside `app/[locale]`. A person's email language is `profiles.locale`.
 - **No physical left/right CSS.** Logical only: `ms-* me-* ps-* pe-* start-* end-* text-start text-end`, `margin-inline-start`.
   Never `ml-/mr-/pl-/pr-/left-/right-/text-left/text-right`, `margin-left`, etc.
@@ -55,7 +58,8 @@ Write the task's listed tests → run them and see them fail → implement → r
 - Contact `hisn@kfupm.edu.sa`. Sender `حصن <noreply@hisn-sa.org>`.
 - Verbatim copy, never paraphrase: announcements checkbox «لقاءات مع قادة القطاع، وورش تقرّبك من دورك فيه، تصلك أولًا بأول على بريدك.»;
   almost-full badge «المقاعد شارفت على الاكتمال!».
-- Placeholder copy carries «مؤقت» (in `ar.json`, `en.json` and `content/`); `check:content` fails while any remain.
+- Placeholder copy carries «مؤقت» (in `ar.json`, `en.json` and `content/`); `check:content` fails while any remain
+  (it skips `en.json` while English is hidden).
 - No production or talent credentials in the repo, repo secrets or preview env.
 
 ## npm scripts

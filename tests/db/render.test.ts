@@ -1,7 +1,7 @@
 import { render } from '@react-email/render'
 import jsQR from 'jsqr'
 import { PNG } from 'pngjs'
-import { afterAll, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, describe, expect, it, vi } from 'vitest'
 import { SEED } from '../fixtures/seed'
 import { addRegistration, createEvent, createUser, pgAdmin } from './helpers'
 
@@ -75,6 +75,7 @@ async function rendered(row: DeliveryRow) {
 const tokenIn = (html: string) => /\/registrations\/cancel\?t=([^"&<\s]+)/.exec(html)?.[1]
 const titleOf = async (id: number) => (await query<{ title: string; title_en: string | null }>('select title, title_en from events where id = $1', [id]))[0]
 
+afterEach(() => vi.unstubAllEnvs())
 afterAll(async () => {
   await query('delete from email_deliveries where id = any($1)', [deliveries])
   await query('delete from auth.users where id = any($1)', [users])
@@ -164,6 +165,21 @@ describe('renderDelivery', () => {
   })
 
   /* The rest of D2-8's rules */
+  it('Arabic for every row while SITE_LOCALES hides English, whatever language it was queued in', async () => {
+    vi.stubEnv('SITE_LOCALES', 'ar')
+    const event = SEED.events.open
+    const { title } = await titleOf(event)
+    const { row } = await registered(event, 'confirmation', 'en')
+    const { email, html } = await rendered(row)
+    expect(email.subject).toBe(subject('confirmation', 'ar', { title }))
+    expect(html).toMatch(/<html\b[^>]*\bdir="rtl"/)
+    expect(html).toContain(`${SITE_URL}/ar/registrations/cancel?t=`)
+    expect(html).not.toContain(`${SITE_URL}/en/`)
+
+    const announcement = await delivery({ kind: 'announcement', email: 'nobody-here@test.local', eventId: event, locale: 'en' })
+    expect((await rendered(announcement)).html).toContain(`${SITE_URL}/ar/unsubscribe?t=`)
+  })
+
   it('sends to the address the row was queued for', async () => {
     const { row, user } = await registered(await newEvent())
     expect((await rendered(row)).email.to).toBe(user.email)

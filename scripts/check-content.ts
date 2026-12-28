@@ -3,12 +3,14 @@
  *
  *   npm run check:content
  *
- * Scans both string files (lib/i18n/ar.json and en.json) and content/**\/*.md, prints each hit, and
- * exits 1 if there are any. The English drafts carry the marker too until Abdulaziz approves them.
+ * Scans the string files (lib/i18n/ar.json and en.json) and content/**\/*.md, prints each hit, and
+ * exits 1 if there are any. The English drafts carry the marker too until Abdulaziz approves them; en.json is
+ * skipped while SITE_LOCALES hides English (the default). With it: SITE_LOCALES=ar,en npm run check:content
  * In CI it runs with `continue-on-error` until the approved copy is in.
  */
 import { existsSync, readdirSync, readFileSync } from 'node:fs'
 import path from 'node:path'
+import { siteLocales } from '../lib/i18n/site-locales'
 
 const MARKER = /«\s*مؤقت\s*»/
 
@@ -33,7 +35,7 @@ function keysWithMarker(value: unknown, at: string[] = []): string[] {
   return []
 }
 
-/** the files the CLI checks: both string files, then every Markdown file under content/ */
+/** the files the CLI checks: the string file of each language the site shows (SITE_LOCALES), then every Markdown file under content/ */
 export function contentFiles(root = process.cwd()): string[] {
   const contentDir = path.join(root, 'content')
   const markdown = existsSync(contentDir)
@@ -42,7 +44,7 @@ export function contentFiles(root = process.cwd()): string[] {
         .map((f) => path.posix.join('content', f.split(path.sep).join('/')))
         .sort()
     : []
-  return ['lib/i18n/ar.json', 'lib/i18n/en.json', ...markdown]
+  return [...siteLocales().map((locale) => `lib/i18n/${locale}.json`), ...markdown]
 }
 
 function main() {
