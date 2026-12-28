@@ -199,6 +199,7 @@ The build plan is identical under every branch. Only the switch date and the tal
 | Talent write key (`hisn-talent` anon key: inserts rows, uploads CVs, and reads one person's own answers through `own_talent_entry`, §9.2) | Vercel production env, stored as Sensitive | Owner only |
 | Token signing secret, Resend API key, `SITE_URL`, `CRON_SECRET`, `RESEND_WEBHOOK_SECRET` (prod) | Vercel production env | Owner |
 | `TALENT_FORM_OPEN` (prod) | Vercel production env | Owner |
+| Sentry auth token (uploads source maps during the production build; not stored as Sensitive, because `vercel pull` in the deploy job can't read those) | Vercel production env | Owner |
 | Dev Supabase keys, dev token secret, preview Resend key, `EMAIL_ALLOWLIST` | Vercel preview env | All 3 |
 | Prod migration credentials, Vercel deploy token | GitHub `production` environment | Owner (runs from `main` only) |
 | `hisn-dev` migration credentials | GitHub repository secret | Workflows (fake data only) |
