@@ -2,6 +2,7 @@ import { expect, test } from '@playwright/test'
 import { t } from '@/lib/i18n/t'
 import { SEED } from '../fixtures/seed'
 import { waitForEmail } from './helpers/mail'
+import { payloadOf, readQr } from './helpers/qr'
 import { cleanUp, fillProfile, linkIn, newEmail, signIn, subjectStart } from './helpers/people'
 
 /*
@@ -32,6 +33,14 @@ test('register through sign-in and the profile step, then cancel from the email 
 
   const confirmation = await waitForEmail(email, subjectStart('confirmation', 'ar'))
   const cancelLink = linkIn(confirmation.html, '/ar/registrations/cancel')
+
+  // the event is in person: the email and the account page carry the same check-in QR (A-25, spec §7.12)
+  const inEmail = readQr(await confirmation.image(/src="cid:([^"]+)"/.exec(confirmation.html)![1]))
+  expect(payloadOf(inEmail)).toEqual({ kind: 'checkin', sub: expect.stringMatching(/^\d+$/), ver: 1 })
+  await page.goto(linkIn(confirmation.html, '/ar/account'))
+  const qr = page.getByRole('img', { name: t('ar', 'account.qr.label') }).filter({ visible: true })
+  await expect(qr).toBeVisible()
+  expect(readQr(await qr.screenshot())).toBe(inEmail)
 
   // opening the link shows what would be cancelled, and cancels nothing
   await page.goto(cancelLink)

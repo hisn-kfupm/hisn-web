@@ -1,8 +1,9 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { Button, Heading, Hr, Link, Section, Text } from '@react-email/components'
+import { Button, Heading, Hr, Img, Link, Section, Text } from '@react-email/components'
 import type {
   AnnouncementProps,
   CancelConfirmationProps,
+  CheckInEmail,
   ConfirmationProps,
   EventCancelledProps,
   EventChangedProps,
@@ -40,6 +41,8 @@ export const styles = {
   link: { color: TEAL, textDecoration: 'underline' },
   button: { backgroundColor: TEAL, color: '#FFFFFF', fontWeight: 700, padding: '12px 22px', borderRadius: '6px', textDecoration: 'none' },
   rule: { borderColor: '#DCE9EB', margin: '24px 0 16px' },
+  // shown when images are off: the alt text takes these colours
+  qr: { backgroundColor: '#FFFFFF', color: INK, display: 'block', margin: '0 0 16px' },
   small: { color: '#3D5A60', fontSize: '13px', lineHeight: '1.6', margin: '0' },
 } satisfies Record<string, CSSProperties>
 
@@ -144,14 +147,26 @@ function CancelLink({ locale, href }: { locale: Locale; href: string }) {
   )
 }
 
+/** the check-in QR, attached to the email as an inline image: many mail apps block data: images (A-25) */
+function CheckIn({ locale, qrSrc, accountUrl }: CheckInEmail & { locale: Locale }) {
+  return (
+    <>
+      <Paragraph>{t(locale, 'email.checkIn.body')}</Paragraph>
+      <Img src={qrSrc} width={240} height={240} alt={t(locale, 'email.checkIn.alt')} style={styles.qr} />
+      <ActionLink href={accountUrl}>{t(locale, 'email.checkIn.account')}</ActionLink>
+    </>
+  )
+}
+
 /** Confirmation and Promoted: the same content (spec §7.5), each with its own heading and first line */
-export function RegisteredBody({ locale, kind, name, event, cancelUrl }: ConfirmationProps & { locale: Locale; kind: 'confirmation' | 'promoted' }) {
+export function RegisteredBody({ locale, kind, name, event, cancelUrl, checkIn }: ConfirmationProps & { locale: Locale; kind: 'confirmation' | 'promoted' }) {
   return (
     <>
       <Heading style={styles.heading}>{t(locale, `email.${kind}.heading`)}</Heading>
       <Greeting locale={locale} name={name} />
       <Paragraph>{t(locale, `email.${kind}.body`)}</Paragraph>
       <EventDetails locale={locale} event={event} meeting />
+      {checkIn && <CheckIn locale={locale} {...checkIn} />}
       <Paragraph>{t(locale, 'email.calendar')}</Paragraph>
       <CancelLink locale={locale} href={cancelUrl} />
     </>

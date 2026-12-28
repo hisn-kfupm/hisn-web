@@ -3,6 +3,7 @@ import { useEffect, useId, useLayoutEffect, useRef, useState, useTransition, typ
 import Link from 'next/link'
 import { Ban, Check, CircleDot, Hourglass } from 'lucide-react'
 import type { LucideIcon } from 'lucide-react'
+import { CheckInQr } from '@/components/account/CheckInQr'
 import { Bdi } from '@/components/Bdi'
 import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { ArrowLink } from '@/components/ui/ArrowLink'
@@ -179,6 +180,12 @@ function Row({ locale, item, titleId, quiet = false, children }: { locale: Local
         <State locale={locale} item={item} />
         {children}
       </div>
+      {/* its own row, across the whole width, so 256 px fits a phone; above the title link too, so a tap on it stays here */}
+      {item.qr && (
+        <div className="relative z-10 col-span-full mt-2 sm:col-start-2 sm:col-end-[-1]">
+          <CheckInQr locale={locale} svg={item.qr} describedBy={titleId} />
+        </div>
+      )}
     </li>
   )
 }

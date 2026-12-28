@@ -1,9 +1,11 @@
 import 'server-only'
-import type { AccountEvent, MyRegistration } from './my-events'
+import { checkInOf, type AccountEvent, type MyRegistration } from './my-events'
 import type { ProfileInput } from '@/lib/profile/schema'
+import { qrSvg } from '@/lib/attendance/qr'
 import { supabaseProdServer } from '@/lib/db/prod'
 import { myWaitlistPosition } from '@/lib/events/mine'
 import { PUBLIC_EVENT_COLUMNS, toPublicEvent } from '@/lib/events/rows'
+import { signToken } from '@/lib/tokens/sign'
 
 /*
   What the account page reads (dev-1 D1-16), all through the person's own session and client, so
@@ -23,6 +25,8 @@ export type Account = { profile: AccountProfile | null; registrations: MyRegistr
 
 const PROFILE_COLUMNS = 'email,full_name_ar,major_code,major_other,academic_level_code,gender,announcements_opt_in,locale'
 
+type RegistrationRow = { id: number; registration_version: number; status: MyRegistration['status']; events: Record<string, unknown> | null }
+
 type Result<T> = { data: T | null; error: { code?: string; message?: string } | null }
 
 /** a query's rows, or a thrown error: the page must not show an empty account when a read fails */
@@ -37,13 +41,13 @@ export async function loadAccount(userId: string): Promise<Account> {
   const [profile, registrations, talent] = await Promise.all([
     db.from('profiles').select(PROFILE_COLUMNS).eq('id', userId).maybeSingle(),
     // each registration with its event; an event the person can no longer see (a draft) comes back null
-    db.from('registrations').select(`status,events(${PUBLIC_EVENT_COLUMNS})`).eq('user_id', userId).in('status', ['registered', 'waitlisted']),
+    db.from('registrations').select(`id,registration_version,status,events(${PUBLIC_EVENT_COLUMNS})`).eq('user_id', userId).in('status', ['registered', 'waitlisted']),
     db.from('talent_submission_log').select('submitted_at,withdrawn_at').eq('user_id', userId).maybeSingle(),
   ])
-  const rows = read(registrations as Result<{ status: MyRegistration['status']; events: Record<string, unknown> | null }[]>, 'registrations') ?? []
+  const rows = read(registrations as Result<RegistrationRow[]>, 'registrations') ?? []
   return {
     profile: read(profile as Result<AccountProfile>, 'profile'),
-    registrations: rows.flatMap((row) => (row.events ? [{ event: toPublicEvent(row.events), status: row.status }] : [])),
+    registrations: rows.flatMap((row) => (row.events ? [{ id: row.id, version: row.registration_version, event: toPublicEvent(row.events), status: row.status }] : [])),
     talent: read(talent as Result<TalentLog>, 'talent log'),
   }
 }
@@ -51,4 +55,17 @@ export async function loadAccount(userId: string): Promise<Account> {
 /** each waitlisted event's place (D1-11's myWaitlistPosition, through the database's waitlist_position) */
 export async function withWaitlistPositions(items: AccountEvent[]): Promise<AccountEvent[]> {
   return Promise.all(items.map(async (item) => (item.state === 'waitlisted' ? { ...item, position: await myWaitlistPosition(item.event.id) } : item)))
+}
+
+/**
+ * Each registration's own check-in QR, where one shows (A-25, spec §7.12). It holds only the signed registration id
+ * and version: no name, no email. Cancelling and registering again makes a new version, so an older one stops working.
+ */
+export async function withCheckInQrs(items: AccountEvent[]): Promise<AccountEvent[]> {
+  return Promise.all(
+    items.map(async (item) => {
+      const registration = checkInOf(item)
+      return registration ? { ...item, qr: await qrSvg(signToken({ kind: 'checkin', sub: String(registration.id), ver: registration.version })) } : item
+    }),
+  )
 }

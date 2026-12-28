@@ -37,6 +37,8 @@ vi.mock('@/lib/account/queries', () => ({
   // each waitlisted event's place, as the database would answer
   withWaitlistPositions: async (items: { state: string; position: number | null }[]) =>
     items.map((item) => (item.state === 'waitlisted' ? { ...item, position: 2 } : item)),
+  // which ones get a QR is tested with the real function (account-queries.test.ts)
+  withCheckInQrs: async (items: { state: string }[]) => items.map((item) => ({ ...item, qr: item.state === 'registered' ? '<svg></svg>' : null })),
 }))
 vi.mock('@/app/account/actions', () => ({ saveProfile: vi.fn() }))
 vi.mock('@/app/events/[id]/actions', () => ({ cancelAction: vi.fn(async () => 'cancelled') }))
@@ -107,7 +109,7 @@ describe('account page', () => {
 
   it('signed in: the person’s events, profile and talent status, under one h1', async () => {
     mocks.session = { userId: 'u1', email: 'sara@example.com' }
-    const account: Account = { profile: PROFILE, registrations: [{ event: LATER, status: 'registered' }], talent: null }
+    const account: Account = { profile: PROFILE, registrations: [{ id: 501, version: 1, event: LATER, status: 'registered' }], talent: null }
     mocks.account = account
     render(await AccountPage(inLocale('ar')))
     expect(mocks.loaded).toEqual(['u1'])
@@ -118,6 +120,7 @@ describe('account page', () => {
       expect(screen.getByRole('heading', { level: 2, name: new RegExp(t('ar', title)) })).toBeInTheDocument()
     }
     expect(screen.getByRole('link', { name: 'لقاء مع قادة القطاع' })).toHaveAttribute('href', '/ar/events/41')
+    expect(screen.getByRole('img', { name: t('ar', 'account.qr.label') })).toBeInTheDocument()
     expect(screen.getByText('sara@example.com').tagName).toBe('BDI')
     expect(screen.getByRole('button', { name: t('ar', 'account.save') })).toBeInTheDocument()
     expect(screen.getByText(t('ar', 'talent.status.none'))).toBeInTheDocument()
@@ -135,7 +138,7 @@ describe('account page', () => {
 
   it('shows a waitlisted event’s place, as the database gives it', async () => {
     mocks.session = { userId: 'u1', email: 'sara@example.com' }
-    mocks.account = { profile: PROFILE, registrations: [{ event: LATER, status: 'waitlisted' }], talent: null } satisfies Account
+    mocks.account = { profile: PROFILE, registrations: [{ id: 501, version: 1, event: LATER, status: 'waitlisted' }], talent: null } satisfies Account
     render(await AccountPage(inLocale('ar')))
     expect(screen.getByText(t('ar', 'waitlist.position', { n: fmtNum(2, 'ar') }))).toBeInTheDocument()
   })
@@ -143,7 +146,7 @@ describe('account page', () => {
   it('the next person in the same tab never sees what the previous one typed, cancelled or was told (P-1)', async () => {
     const user = userEvent.setup()
     mocks.session = { userId: 'u1', email: 'sara@example.com' }
-    mocks.account = { profile: PROFILE, registrations: [{ event: LATER, status: 'registered' }], talent: null } satisfies Account
+    mocks.account = { profile: PROFILE, registrations: [{ id: 501, version: 1, event: LATER, status: 'registered' }], talent: null } satisfies Account
     const { rerender } = render(await AccountPage(inLocale('ar')))
     await user.type(screen.getByLabelText(t('ar', 'account.name')), ' ب')
     await user.click(screen.getByRole('button', { name: t('ar', 'register.cancel') }))
@@ -154,7 +157,7 @@ describe('account page', () => {
     mocks.session = { userId: 'u2', email: 'khalid@example.com' }
     mocks.account = {
       profile: { ...PROFILE, email: 'khalid@example.com', full_name_ar: 'خالد الحربي', gender: 'male' },
-      registrations: [{ event: LATER, status: 'registered' }],
+      registrations: [{ id: 501, version: 1, event: LATER, status: 'registered' }],
       talent: null,
     } satisfies Account
     rerender(await AccountPage(inLocale('ar')))

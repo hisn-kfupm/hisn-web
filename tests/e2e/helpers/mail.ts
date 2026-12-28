@@ -6,7 +6,7 @@
 */
 
 type Summary = { ID: string; Subject: string; Created: string }
-type Message = { HTML: string; Text: string; Subject: string }
+type Message = { HTML: string; Text: string; Subject: string; Inline: { PartID: string; ContentID: string }[] | null }
 
 function catcher(): string {
   const url = process.env.MAIL_CATCHER_URL
@@ -49,12 +49,21 @@ export async function latestCodeFor(email: string, timeoutMs = 15_000): Promise<
   })
 }
 
+/** an inline image's bytes, by the contentId its html names (`cid:…`) */
+async function inlineImage(messageId: string, inline: Message['Inline'], contentId: string): Promise<Buffer> {
+  const part = inline?.find((p) => p.ContentID === contentId)
+  if (!part) throw new Error(`no inline image «${contentId}» in the email`)
+  const res = await fetch(`${catcher()}/api/v1/message/${messageId}/part/${part.PartID}`)
+  if (!res.ok) throw new Error(`mail catcher: part ${part.PartID} answered ${res.status}`)
+  return Buffer.from(await res.arrayBuffer())
+}
+
 /** the newest message to `email` whose subject contains `subjectIncludes`, once it has arrived */
-export async function waitForEmail(email: string, subjectIncludes: string, timeoutMs = 15_000): Promise<{ html: string; text: string }> {
+export async function waitForEmail(email: string, subjectIncludes: string, timeoutMs = 15_000): Promise<{ html: string; text: string; image: (contentId: string) => Promise<Buffer> }> {
   return poll(`email to ${email} with «${subjectIncludes}» in its subject`, timeoutMs, async () => {
     const match = (await messagesTo(email)).find((m) => m.Subject.includes(subjectIncludes))
     if (!match) return null
     const message = await read(match.ID)
-    return { html: message.HTML, text: message.Text }
+    return { html: message.HTML, text: message.Text, image: (contentId) => inlineImage(match.ID, message.Inline, contentId) }
   })
 }

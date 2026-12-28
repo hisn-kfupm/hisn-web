@@ -18,7 +18,7 @@ import EnEventCancelled from '@/lib/email/templates/en/EventCancelled'
 import EnEventChanged from '@/lib/email/templates/en/EventChanged'
 import EnPromoted from '@/lib/email/templates/en/Promoted'
 import EnWaitlistJoined from '@/lib/email/templates/en/WaitlistJoined'
-import { DELIVERY_KINDS, type DeliveryKind, type EventEmailData } from '@/lib/email/types'
+import { DELIVERY_KINDS, type CheckInEmail, type DeliveryKind, type EventEmailData } from '@/lib/email/types'
 import type { Locale } from '@/lib/i18n/locale'
 import { fmtNum } from '@/lib/i18n/number'
 import { t, type StringKey } from '@/lib/i18n/t'
@@ -67,14 +67,14 @@ const TEMPLATES = {
 }
 
 /** one email of each kind, with sample props, for any event */
-function email(kind: DeliveryKind, locale: Locale, e: EventEmailData = LINKS[locale].event): ReactElement {
+function email(kind: DeliveryKind, locale: Locale, e: EventEmailData = LINKS[locale].event, checkIn: CheckInEmail | null = null): ReactElement {
   const T = TEMPLATES[locale]
   const { cancelUrl, unsubscribeUrl } = LINKS[locale]
   switch (kind) {
     case 'confirmation':
-      return <T.confirmation name={NAME} event={e} cancelUrl={cancelUrl} />
+      return <T.confirmation name={NAME} event={e} cancelUrl={cancelUrl} checkIn={checkIn} />
     case 'promoted':
-      return <T.promoted name={NAME} event={e} cancelUrl={cancelUrl} />
+      return <T.promoted name={NAME} event={e} cancelUrl={cancelUrl} checkIn={checkIn} />
     case 'waitlist_joined':
       return <T.waitlist_joined name={NAME} event={e} position={3} leaveUrl={cancelUrl} />
     case 'cancel_confirmation':
@@ -102,18 +102,18 @@ function tagAround(html: string, text: string): string | undefined {
 /* dev-2 D2-3, spec §10.1 and §10.6. Arabic templates unless stated. */
 describe('email templates', () => {
   it('Confirmation for an online event shows the meeting link, right to left', async () => {
-    const html = await render(<ArConfirmation name={NAME} event={{ ...event, ...online }} cancelUrl={LINKS.ar.cancelUrl} />)
+    const html = await render(<ArConfirmation name={NAME} event={{ ...event, ...online }} cancelUrl={LINKS.ar.cancelUrl} checkIn={null} />)
     expect(html).toContain('dir="rtl"')
     expect(html).toContain('https://meet.example/abc')
   })
 
   it('Confirmation for an in-person event never shows a meeting link, even when one is set', async () => {
-    const html = await render(<ArConfirmation name={NAME} event={{ ...event, meetingUrl: 'https://meet.example/abc' }} cancelUrl={LINKS.ar.cancelUrl} />)
+    const html = await render(<ArConfirmation name={NAME} event={{ ...event, meetingUrl: 'https://meet.example/abc' }} cancelUrl={LINKS.ar.cancelUrl} checkIn={null} />)
     expect(html).not.toContain('meet.example')
   })
 
   it('Confirmation isolates a Latin name inside the Arabic text', async () => {
-    const html = await render(<ArConfirmation name="Ali Ahmed" event={event} cancelUrl={LINKS.ar.cancelUrl} />)
+    const html = await render(<ArConfirmation name="Ali Ahmed" event={event} cancelUrl={LINKS.ar.cancelUrl} checkIn={null} />)
     expect(html).toMatch(/<bdi[^>]*>Ali Ahmed<\/bdi>/)
   })
 
@@ -136,6 +136,31 @@ describe('email templates', () => {
     expect(await render(<EnAnnouncement event={enEvent} unsubscribeUrl={LINKS.en.unsubscribeUrl} />)).toContain(LINKS.en.unsubscribeUrl)
   })
 
+  /* A-25, spec §7.12 */
+  describe.each(['ar', 'en'] as const)('the check-in QR (%s)', (locale) => {
+    const checkIn = { qrSrc: 'cid:the-qr', accountUrl: `https://x.test/${locale}/account` }
+
+    it.each(['confirmation', 'promoted'] as const)('%s: the image at 240 px with a text label, and the account link for when images are off', async (kind) => {
+      const element = email(kind, locale, undefined, checkIn)
+      const html = await render(element)
+      const img = /<img[^>]*src="cid:the-qr"[^>]*>/.exec(html)?.[0]
+      expect(img).toContain('width="240"')
+      expect(img).toContain('height="240"')
+      expect(img).toContain(`alt="${shown(locale, 'email.checkIn.alt')}"`)
+      expect(html).toContain(shown(locale, 'email.checkIn.body'))
+      expect(html).toContain(`href="${checkIn.accountUrl}"`)
+      expect(html).not.toContain('data:image')
+      // the plain-text body has no image, so the link is all it has
+      expect(await render(element, { plainText: true })).toContain(checkIn.accountUrl)
+    })
+
+    it.each(['confirmation', 'promoted'] as const)('%s without one: no image and no account link', async (kind) => {
+      const html = await render(email(kind, locale))
+      expect(html).not.toContain('<img')
+      expect(html).not.toContain(`/${locale}/account`)
+    })
+  })
+
   it('subject: the title shown in each language, and a different subject per language', () => {
     const arabic = subject('confirmation', 'ar', { title: 'ورشة الأمن السيبراني' })
     const english = subject('confirmation', 'en', { title: 'Cyber workshop' })
@@ -155,19 +180,19 @@ describe('email templates', () => {
   )
 
   it('en/Confirmation links to the pages it is given, with their language', async () => {
-    const html = await render(<EnConfirmation name={NAME} event={enEvent} cancelUrl="https://x.test/en/registrations/cancel?t=abc" />)
+    const html = await render(<EnConfirmation name={NAME} event={enEvent} cancelUrl="https://x.test/en/registrations/cancel?t=abc" checkIn={null} />)
     expect(html).toContain('https://x.test/en/events/7')
     expect(html).toContain('https://x.test/en/registrations/cancel?t=abc')
   })
 
   it('en/Confirmation isolates an Arabic name inside the English text', async () => {
     // no presenter, so only the name can match
-    const html = await render(<EnConfirmation name="علي أحمد" event={{ ...enEvent, presenter: null }} cancelUrl={LINKS.en.cancelUrl} />)
+    const html = await render(<EnConfirmation name="علي أحمد" event={{ ...enEvent, presenter: null }} cancelUrl={LINKS.en.cancelUrl} checkIn={null} />)
     expect(html).toMatch(/<bdi[^>]*>علي أحمد<\/bdi>/)
   })
 
   it('en/Confirmation shows a fallback Arabic title as Arabic, right to left', async () => {
-    const html = await render(<EnConfirmation name={NAME} event={{ ...enEvent, title: 'ورشة الأمن السيبراني', titleLang: 'ar' }} cancelUrl={LINKS.en.cancelUrl} />)
+    const html = await render(<EnConfirmation name={NAME} event={{ ...enEvent, title: 'ورشة الأمن السيبراني', titleLang: 'ar' }} cancelUrl={LINKS.en.cancelUrl} checkIn={null} />)
     const tag = tagAround(html, 'ورشة الأمن السيبراني')
     expect(tag).toContain('lang="ar"')
     expect(tag).toContain('dir="rtl"')

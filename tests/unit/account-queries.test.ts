@@ -1,5 +1,6 @@
 // @vitest-environment node
 import { beforeEach, describe, expect, it, vi } from 'vitest'
+import type { AccountEvent } from '@/lib/account/my-events'
 import { PUBLIC_EVENT_COLUMNS } from '@/lib/events/rows'
 
 vi.mock('server-only', () => ({}))
@@ -43,7 +44,11 @@ vi.mock('@/lib/events/mine', () => ({
   },
 }))
 
-const { loadAccount, withWaitlistPositions } = await import('@/lib/account/queries')
+// the QR is tested in tests/unit/qr.test.ts; here only which token goes into it
+vi.mock('@/lib/attendance/qr', () => ({ qrSvg: async (text: string) => `<svg>${text}</svg>` }))
+vi.mock('@/lib/tokens/sign', () => ({ signToken: (payload: unknown) => JSON.stringify(payload) }))
+
+const { loadAccount, withCheckInQrs, withWaitlistPositions } = await import('@/lib/account/queries')
 
 const USER = '00000000-0000-4000-8000-000000000001'
 
@@ -119,16 +124,16 @@ describe('loadAccount', () => {
 
   it('takes each registration’s event with the public columns only, and skips events the person can no longer see', async () => {
     db.data.registrations = [
-      { status: 'registered', events: eventRow(1) },
-      { status: 'waitlisted', events: eventRow(2, { title_en: 'Workshop' }) },
+      { id: 501, registration_version: 1, status: 'registered', events: eventRow(1) },
+      { id: 502, registration_version: 3, status: 'waitlisted', events: eventRow(2, { title_en: 'Workshop' }) },
       // a draft (unpublished after the registration): row-level security hides the event
-      { status: 'registered', events: null },
+      { id: 503, registration_version: 1, status: 'registered', events: null },
     ]
     const { registrations } = await loadAccount(USER)
-    expect(callFor('registrations')?.select).toBe(`status,events(${PUBLIC_EVENT_COLUMNS})`)
-    expect(registrations.map((r) => [r.event.id, r.status])).toEqual([
-      [1, 'registered'],
-      [2, 'waitlisted'],
+    expect(callFor('registrations')?.select).toBe(`id,registration_version,status,events(${PUBLIC_EVENT_COLUMNS})`)
+    expect(registrations.map((r) => [r.id, r.version, r.event.id, r.status])).toEqual([
+      [501, 1, 1, 'registered'],
+      [502, 3, 2, 'waitlisted'],
     ])
     expect(registrations[1].event.titleEn).toBe('Workshop')
     expect(registrations[0].event).not.toHaveProperty('meeting_url')
@@ -149,7 +154,7 @@ describe('loadAccount', () => {
 describe('withWaitlistPositions', () => {
   it('asks for the place of each waitlisted event, and only those', async () => {
     positions.byEvent = { 2: 3 }
-    const base = { event: { id: 0 } as never, position: null }
+    const base = { event: { id: 0 } as never, position: null, registration: { id: 0, version: 1 }, qr: null }
     const items = [
       { ...base, event: { id: 1 } as never, state: 'registered' as const },
       { ...base, event: { id: 2 } as never, state: 'waitlisted' as const },
@@ -158,5 +163,27 @@ describe('withWaitlistPositions', () => {
     const withPlaces = await withWaitlistPositions(items)
     expect(positions.asked).toEqual([2])
     expect(withPlaces.map((item) => item.position)).toEqual([null, 3, null])
+  })
+})
+
+/* A-25, spec §7.12 */
+describe('withCheckInQrs', () => {
+  const item = (state: AccountEvent['state'], format: 'in_person' | 'online' = 'in_person'): AccountEvent => ({
+    event: { id: 1, format } as AccountEvent['event'],
+    state,
+    position: null,
+    registration: { id: 501, version: 3 },
+    qr: null,
+  })
+
+  it('gives each in-person registration its own QR: the registration id and version, and nothing else', async () => {
+    const items = await withCheckInQrs([item('registered'), item('under_way')])
+    const svg = '<svg>{"kind":"checkin","sub":"501","ver":3}</svg>'
+    expect(items.map((i) => i.qr)).toEqual([svg, svg])
+  })
+
+  it('gives none to an online, waitlisted, cancelled or ended one', async () => {
+    const items = await withCheckInQrs([item('registered', 'online'), item('waitlisted'), item('cancelled'), item('ended')])
+    expect(items.map((i) => i.qr)).toEqual([null, null, null, null])
   })
 })
