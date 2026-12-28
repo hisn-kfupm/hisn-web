@@ -85,7 +85,6 @@ const NOTES: Record<string, string> = {
   'signin.personalHint': `${STUDENTS} ("after graduation")`,
   'signin.institutionalWarning': `${STUDENTS} ("after you graduate"). Shown when the address ends in .edu or .edu.sa.`,
   'home.verbs.1.line': STUDENTS,
-  'home.verbs.3.line': `${KFUPM} ("the university's students")`,
   'dept.SECTOR_AWARENESS.summary': STUDENTS,
   'dept.SECTOR_AWARENESS.description': STUDENTS,
   'dept.CAREER_READINESS.description': STUDENTS,
