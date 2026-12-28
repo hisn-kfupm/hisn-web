@@ -9,7 +9,7 @@ import { formatRiyadh, formatRiyadhTimeRange } from '@/lib/time/riyadh'
 */
 
 /** a live registration (registered or waitlisted) with its event, as the person's session reads it */
-export type MyRegistration = { event: PublicEvent; status: 'registered' | 'waitlisted' }
+export type MyRegistration = { id: number; version: number; event: PublicEvent; status: 'registered' | 'waitlisted' }
 
 /**
  * - registered: before the start; can be cancelled
@@ -20,7 +20,14 @@ export type MyRegistration = { event: PublicEvent; status: 'registered' | 'waitl
  */
 export type AccountEventState = 'registered' | 'waitlisted' | 'under_way' | 'cancelled' | 'ended'
 
-export type AccountEvent = { event: PublicEvent; state: AccountEventState; position: number | null }
+export type AccountEvent = {
+  event: PublicEvent
+  state: AccountEventState
+  position: number | null
+  registration: { id: number; version: number }
+  /** the check-in QR as an <svg>, once withCheckInQrs (lib/account/queries.ts) has made it */
+  qr: string | null
+}
 
 /**
  * Splits the registrations into upcoming (soonest first) and past (latest first). A waitlist place
@@ -29,20 +36,29 @@ export type AccountEvent = { event: PublicEvent; state: AccountEventState; posit
 export function accountEvents(rows: MyRegistration[], now: number): { upcoming: AccountEvent[]; past: AccountEvent[] } {
   const upcoming: AccountEvent[] = []
   const past: AccountEvent[] = []
-  for (const { event, status } of rows) {
+  for (const { id, version, event, status } of rows) {
+    const item = { event, position: null, registration: { id, version }, qr: null }
     const cancelled = event.status === 'cancelled'
     if (now >= Date.parse(event.endsAt)) {
-      if (status === 'registered') past.push({ event, state: cancelled ? 'cancelled' : 'ended', position: null })
+      if (status === 'registered') past.push({ ...item, state: cancelled ? 'cancelled' : 'ended' })
     } else if (now >= Date.parse(event.startsAt)) {
-      if (status === 'registered') upcoming.push({ event, state: cancelled ? 'cancelled' : 'under_way', position: null })
+      if (status === 'registered') upcoming.push({ ...item, state: cancelled ? 'cancelled' : 'under_way' })
     } else {
-      upcoming.push({ event, state: cancelled ? 'cancelled' : status, position: null })
+      upcoming.push({ ...item, state: cancelled ? 'cancelled' : status })
     }
   }
   const byStart = (a: AccountEvent, b: AccountEvent) => Date.parse(a.event.startsAt) - Date.parse(b.event.startsAt) || a.event.id - b.event.id
   upcoming.sort(byStart)
   past.sort((a, b) => byStart(b, a))
   return { upcoming, past }
+}
+
+/**
+ * The registration whose check-in QR shows (A-25, spec §7.12), or null: registered, in person, and not over.
+ * Never a waitlist place, and an online event has no door.
+ */
+export function checkInOf({ event, state, registration }: AccountEvent): { id: number; version: number } | null {
+  return event.format === 'in_person' && (state === 'registered' || state === 'under_way') ? registration : null
 }
 
 /** one event as the account list shows it: text formatted on the server, nothing the list doesn't show */
@@ -63,13 +79,15 @@ export type AccountEventView = {
   state: AccountEventState
   position: number | null
   recording: boolean
+  /** the check-in QR as an <svg>, where there is one to show */
+  qr: string | null
 }
 
 /**
  * Formats one event for the list in the page's language. Dates are formatted here, on the server,
  * so the browser's own date formatting can't differ from the server's when the list hydrates.
  */
-export function accountEventView({ event, state, position }: AccountEvent, locale: Locale): AccountEventView {
+export function accountEventView({ event, state, position, qr }: AccountEvent, locale: Locale): AccountEventView {
   const { title, titleLang } = eventText(event, locale)
   return {
     id: event.id,
@@ -83,5 +101,6 @@ export function accountEventView({ event, state, position }: AccountEvent, local
     state,
     position,
     recording: event.recordingUrl !== null,
+    qr,
   }
 }

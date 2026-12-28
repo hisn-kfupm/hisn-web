@@ -7,7 +7,7 @@ import { TalentStatus } from '@/components/account/TalentStatus'
 import { PageHead } from '@/components/brand/PageHead'
 import { SectionHead } from '@/components/brand/SectionHead'
 import { accountEvents, accountEventView } from '@/lib/account/my-events'
-import { loadAccount, withWaitlistPositions, type AccountProfile } from '@/lib/account/queries'
+import { loadAccount, withCheckInQrs, withWaitlistPositions, type AccountProfile } from '@/lib/account/queries'
 import type { ProfileInput } from '@/lib/profile/schema'
 import { getSession } from '@/lib/auth/session'
 import { alternatesFor } from '@/lib/i18n/alternates'
@@ -46,7 +46,7 @@ export default async function AccountPage({ params }: { params: Params }) {
   // "now" for this request (after connection(), so never part of a prerender)
   const now = new Date()
   const lists = accountEvents(account.registrations, now.getTime())
-  const upcoming = (await withWaitlistPositions(lists.upcoming)).map((item) => accountEventView(item, locale))
+  const upcoming = (await withCheckInQrs(await withWaitlistPositions(lists.upcoming))).map((item) => accountEventView(item, locale))
   const past = lists.past.map((item) => accountEventView(item, locale))
 
   return (
