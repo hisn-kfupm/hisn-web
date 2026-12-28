@@ -2,7 +2,7 @@ import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
-import { ArrowRight, Users } from 'lucide-react'
+import { ArrowRight, ScanLine, Users } from 'lucide-react'
 import { EventForm } from '@/components/admin/EventForm'
 import { NoticesSection } from '@/components/admin/NoticesSection'
 import { StatusControls } from '@/components/admin/StatusControls'
@@ -56,11 +56,17 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
       registered={event.registered}
       controls={
         <>
-          <p className="mt-4">
+          <p className="mt-4 flex flex-wrap gap-3">
             <LinkButton href={`/admin/events/${number}/registrations`} variant="secondary" size="sm">
               <Icon icon={Users} size={16} />
               {t('ar', 'admin.registrations.link')}
             </LinkButton>
+            {event.input.format === 'in_person' && (
+              <LinkButton href={`/admin/events/${number}/check-in`} variant="secondary" size="sm">
+                <Icon icon={ScanLine} size={16} />
+                {t('ar', 'admin.checkin.link')}
+              </LinkButton>
+            )}
           </p>
           <StatusControls id={number} status={event.status} />
           <NoticesSection id={number} status={event.status} registered={event.registered} />
