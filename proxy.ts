@@ -2,12 +2,16 @@ import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
 import { eventExists, onlineEventExists } from '@/lib/events/queries'
 import { DEFAULT_LOCALE, isLocale } from '@/lib/i18n/locale'
+import { switchLocalePath } from '@/lib/i18n/paths'
+import { siteLocales } from '@/lib/i18n/site-locales'
 import { isMissingAttendance, isMissingPage, notFoundPath } from '@/lib/routing/missing'
 
 /*
   Every request, in this order (dev-2 D2-4):
   1. Locale redirect: '/' and every path without /ar or /en go to their Arabic address, query kept.
      /admin, /api, /_next and public files (the last segment has a '.') keep their address.
+     A language the site hides (SITE_LOCALES) goes to the same Arabic page. The redirect is temporary (307), so
+     browsers don't remember it once English is shown.
   2. Real 404s for department and event pages that don't exist (dev-1 D1-9 and D1-11), and for attendance pages
      and QR screens that don't (A-26). A page under
      Cache Components starts its 200 response before notFound() can run, so this answers first: a
@@ -18,10 +22,15 @@ import { isMissingAttendance, isMissingPage, notFoundPath } from '@/lib/routing/
 
 const NO_LOCALE = new Set(['admin', 'api', '_next'])
 
-/** the Arabic address for a path without a locale, or null when the path keeps its address */
+/** the Arabic address for a path without a locale or in a hidden one, or null when the path keeps its address */
 function localeRedirect(request: NextRequest): URL | null {
   const { pathname } = request.nextUrl
   const segments = pathname.split('/')
+  if (isLocale(segments[1]) && !siteLocales().includes(segments[1])) {
+    const url = request.nextUrl.clone()
+    url.pathname = switchLocalePath(pathname, DEFAULT_LOCALE)
+    return url
+  }
   if (isLocale(segments[1]) || NO_LOCALE.has(segments[1]) || segments[segments.length - 1].includes('.')) return null
   const url = request.nextUrl.clone()
   url.pathname = pathname === '/' ? `/${DEFAULT_LOCALE}` : `/${DEFAULT_LOCALE}${pathname}`

@@ -1,7 +1,7 @@
 'use server'
 import { redirect, RedirectType } from 'next/navigation'
 import { unsubscribe } from '@/lib/email/audience'
-import { DEFAULT_LOCALE, isLocale } from '@/lib/i18n/locale'
+import { siteLocale } from '@/lib/i18n/site-locales'
 import { reportError } from '@/lib/monitoring/report'
 import { verifyTokenDetailed } from '@/lib/tokens/sign'
 
@@ -46,5 +46,5 @@ export async function confirmUnsubscribeForm(formData: FormData): Promise<void> 
   const back = new URLSearchParams()
   if (typeof token === 'string' && token.length <= MAX_TOKEN) back.set('t', token)
   back.set('result', result)
-  redirect(`/${typeof locale === 'string' && isLocale(locale) ? locale : DEFAULT_LOCALE}/unsubscribe?${back}`, RedirectType.replace)
+  redirect(`/${siteLocale(locale)}/unsubscribe?${back}`, RedirectType.replace)
 }

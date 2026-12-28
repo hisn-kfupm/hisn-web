@@ -7,7 +7,7 @@ import { defineConfig } from '@playwright/test'
 
   The journeys (dev-2 D2-16) run against a production build and local Supabase (`supabase start`,
   `npm run db:reset`, `npm run env:local`). .env.local gives the specs MAIL_CATCHER_URL and the database settings
-  that tests/db/helpers.ts reads; a variable already set (CI's run 2 sets TALENT_FORM_OPEN=true) is kept.
+  that tests/db/helpers.ts reads; a variable already set (CI's run 2 sets SITE_LOCALES=ar,en, run 3 TALENT_FORM_OPEN=true) is kept.
 */
 if (existsSync('.env.local')) process.loadEnvFile('.env.local')
 

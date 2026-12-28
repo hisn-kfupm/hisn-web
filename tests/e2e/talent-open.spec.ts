@@ -2,6 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import { expect, test, type Page } from '@playwright/test'
 import { t, type StringKey } from '@/lib/i18n/t'
 import type { Locale } from '@/lib/i18n/locale'
+import { siteLocales } from '@/lib/i18n/site-locales'
 import { formatRiyadh } from '@/lib/time/riyadh'
 import { sectionsFor, type Branch } from '@/lib/talent/fields'
 import { addRegistration, pgAdmin } from '../db/helpers'
@@ -9,9 +10,10 @@ import { graduateAnswers, studentAnswers } from '../fixtures/talent-answers'
 import { cleanUp, fillProfile, newEmail, newEvent, signIn } from './helpers/people'
 
 /*
-  Run 2 of the e2e job (dev-2 D2-16): TALENT_FORM_OPEN=true with the final consent fixtures copied in (A-7). A new
-  person with a non-university address (so there is no email-domain gate) signs in and completes the profile; the form
-  opens once they are marked as attended (HR-9). They fill it, upload a CV to real storage, send it, and edit it (A-28).
+  Run 3 of the e2e job (dev-2 D2-16): TALENT_FORM_OPEN=true with the final consent fixtures copied in (A-7), in each
+  language the site shows (CI shows both). A new person with a non-university address (so there is no email-domain gate)
+  signs in and completes the profile; the form opens once they are marked as attended (HR-9). They fill it, upload a CV
+  to real storage, send it, and edit it (A-28).
   The whole journey from registering to submitting is A-29's.
 */
 
@@ -95,6 +97,7 @@ test.describe('the talent form is open', { tag: '@talent-open' }, () => {
     { locale: 'ar', branch: 'student', answers: studentAnswers, viewport: { width: 320, height: 700 } },
     { locale: 'en', branch: 'graduate', answers: graduateAnswers, viewport: { width: 1280, height: 900 } },
   ] as const) {
+    if (!siteLocales().includes(locale)) continue
     test(`/${locale} at ${viewport.width} px: opens after attending, sends with a CV, and edits without one`, async ({ page }) => {
       await page.setViewportSize(viewport)
       const email = newEmail(`talent-${locale}`, 'gmail.test')

@@ -15,7 +15,7 @@ import { ConfirmDialog } from '@/components/ConfirmDialog'
 import { Button } from '@/components/ui/Buttons'
 import { Icon } from '@/components/ui/Icon'
 import type { NoticeKind } from '@/lib/email/announce'
-import { LOCALES, type Locale } from '@/lib/i18n/locale'
+import { siteLocales } from '@/lib/i18n/site-locales'
 import { fmtNum } from '@/lib/i18n/number'
 import { t, type StringKey } from '@/lib/i18n/t'
 
@@ -177,7 +177,7 @@ export function NoticePanel({ eventId, kind, progress = null, canStart, pauseMs 
         <div className="mt-5">
           <p className="text-small font-semibold text-deep">{t('ar', 'admin.notice.recipients', { n: digits(preview.recipients) })}</p>
           <div className="mt-4 grid gap-5 lg:grid-cols-2">
-            {LOCALES.map((locale: Locale) => (
+            {siteLocales().map((locale) => (
               <figure key={locale} className="m-0 min-w-0">
                 <figcaption className="mb-2 text-small text-muted">
                   <span className="block font-semibold text-deep">{t('ar', locale === 'ar' ? 'admin.notice.previewAr' : 'admin.notice.previewEn')}</span>

@@ -2,7 +2,9 @@
   CLAUDE.md: `returnTo` accepts only same-site relative paths. Used by /sign-in now and by the auth
   task (D2-4) after a successful sign-in.
 */
-import { isLocale, type Locale } from '@/lib/i18n/locale'
+import { DEFAULT_LOCALE, isLocale, type Locale } from '@/lib/i18n/locale'
+import { switchLocalePath } from '@/lib/i18n/paths'
+import { siteLocales } from '@/lib/i18n/site-locales'
 
 const ORIGIN = 'https://hisn.invalid'
 const MAX_LENGTH = 512
@@ -33,12 +35,13 @@ export function safeReturnTo(input: string | string[] | null | undefined): strin
 /**
  * Where sign-in returns to (D2-5): a same-site path, kept in the sign-in page's language. Nothing
  * usable → that language's homepage; a path without a locale (an old link) gets the page's;
- * /admin and /api have none.
+ * /admin and /api have none. A page in a language the site hides → the same page in Arabic.
  */
 export function signInReturnTo(input: string | string[] | null | undefined, locale: Locale): string {
   const target = safeReturnTo(input)
   if (target === '/') return `/${locale}`
   const first = target.split(/[/?#]/)[1]
+  if (isLocale(first) && !siteLocales().includes(first)) return switchLocalePath(target, DEFAULT_LOCALE)
   return isLocale(first) || first === 'admin' || first === 'api' ? target : `/${locale}${target}`
 }
 

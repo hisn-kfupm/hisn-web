@@ -2,8 +2,8 @@ import { NextResponse } from 'next/server'
 import { isCurrentCode } from '@/lib/attendance/code'
 import { attendPass, attendPath, eventIdOf, onlineState, PASS_COOKIE, PASS_SECONDS } from '@/lib/attendance/online'
 import { getPublicEvent } from '@/lib/events/queries'
-import { DEFAULT_LOCALE, isLocale } from '@/lib/i18n/locale'
 import { localePath } from '@/lib/i18n/paths'
+import { siteLocale } from '@/lib/i18n/site-locales'
 
 /*
   GET /api/attend?e=<event>&c=<code>&l=<language>: what the QR on an online event's screen opens (A-26, spec §7.12).
@@ -13,8 +13,7 @@ import { localePath } from '@/lib/i18n/paths'
 */
 export async function GET(req: Request): Promise<Response> {
   const query = new URL(req.url).searchParams
-  const l = query.get('l') ?? DEFAULT_LOCALE
-  const locale = isLocale(l) ? l : DEFAULT_LOCALE
+  const locale = siteLocale(query.get('l'))
   const eventId = eventIdOf(query.get('e'))
   const now = new Date()
 

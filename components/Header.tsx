@@ -9,6 +9,7 @@ import { LanguageSwitcher } from '@/components/LanguageSwitcher'
 import { departmentNav, primaryNav } from '@/components/nav-items'
 import type { Locale } from '@/lib/i18n/locale'
 import { localePath } from '@/lib/i18n/paths'
+import { siteLocales } from '@/lib/i18n/site-locales'
 import { t } from '@/lib/i18n/t'
 
 /**
@@ -48,7 +49,7 @@ export function Header(props: { locale: Locale; session?: { email: string } | nu
             labels={{ open: t(locale, 'nav.menuOpen'), close: t(locale, 'nav.menuClose'), nav: t(locale, 'header.nav'), departments: t(locale, 'nav.departments'), university: t(locale, 'brand.university') }}
             departments={departments}
             items={items}
-            switcher={<LanguageSwitcher locale={locale} variant="menu" />}
+            switcher={siteLocales().length > 1 && <LanguageSwitcher locale={locale} variant="menu" />}
           />
         </div>
       </div>
