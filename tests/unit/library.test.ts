@@ -1,4 +1,6 @@
 import { describe, expect, it, vi } from 'vitest'
+// the library reads the talent flag's module, which loads the consent text on the server (A-11)
+vi.mock('server-only', () => ({}))
 // the library reads the real session (D2-4) when it requires signing in; signed out here
 vi.mock('@/lib/auth/session', () => ({ getSession: vi.fn(async () => null) }))
 import { libraryDepartment } from '@/components/library/LibraryBody'

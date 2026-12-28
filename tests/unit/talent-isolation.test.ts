@@ -61,7 +61,7 @@ describe('talent isolation (HR-1)', () => {
     const importers = files
       .filter((file) => specifiers(readFileSync(file, 'utf8')).some((s) => resolvesToTalentModule(file, s)))
       .map(rel)
-    expect(importers.filter((f) => f !== 'app/talent/actions.ts')).toEqual([])
+    expect(importers).toEqual(['app/talent/actions.ts'])
   })
 
   it('no code file other than lib/db/talent.ts mentions the talent env variables', () => {
@@ -71,6 +71,14 @@ describe('talent isolation (HR-1)', () => {
       .filter((file) => readFileSync(file, 'utf8').includes(needle))
       .map(rel)
     expect(offenders).toEqual([])
+  })
+
+  it('lib/db/talent.ts selects nothing, and its only read is own_talent_entry', () => {
+    const source = readFileSync(`${TALENT_MODULE}.ts`, 'utf8').replace(/\/\/.*$/gm, '')
+    expect(source).not.toMatch(/\.select\b/)
+    expect([...source.matchAll(/\.rpc\(\s*([^,)]*)/g)].map((m) => m[1])).toEqual(["'own_talent_entry'"])
+    // storage: only the upload link, never download, list, createSignedUrl(s), getPublicUrl, move, copy, remove or update
+    expect([...source.matchAll(/\.(\w*(?:[uU]rls?|download|list|move|copy|remove|update|upsert|delete))\(/g)].map((m) => m[1])).toEqual(['createSignedUploadUrl'])
   })
 
   describe('insertTalentEntry', () => {
