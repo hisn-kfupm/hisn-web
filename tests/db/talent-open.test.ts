@@ -412,6 +412,19 @@ describe('never twice', () => {
     expect(second).toBe(first)
   })
 
+  // e.g. the form was closed for the first 3 hours: by then the second attempt is due as well
+  it('a late first attempt: another run just after it waits, as the first may still be sending', async () => {
+    const person = await attendee()
+    failFor(person, outage())
+    await queue()
+    await runAt('3 hours', person)
+    await cron()
+    expect(await row(person.email)).toMatchObject({ status: 'queued', attempts: 1 })
+    expect(tries(person.email)).toHaveLength(1)
+    await runAt('3 hours 10 minutes', person)
+    expect(await row(person.email)).toMatchObject({ status: 'sent', attempts: 2 })
+  })
+
   it('stopped three times: failed without a fourth attempt', async () => {
     const person = await attendee()
     await queue()
