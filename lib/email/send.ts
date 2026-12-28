@@ -120,10 +120,13 @@ async function viaResend(m: OutgoingEmail, idempotencyKey?: string): Promise<str
   return data.id
 }
 
-/** One email, from حصن, replying to the contact address; { skipped: true } when the allowlist holds it back. */
-export async function sendEmail(m: OutgoingEmail): Promise<{ id: string } | { skipped: true }> {
+/**
+ * One email, from حصن, replying to the contact address; { skipped: true } when the allowlist holds it back. Under an
+ * idempotencyKey Resend sends it once, however often it is asked within 24 hours; SMTP has no such keys.
+ */
+export async function sendEmail(m: OutgoingEmail, idempotencyKey?: string): Promise<{ id: string } | { skipped: true }> {
   if (!allowed(m.to)) return { skipped: true }
-  return { id: serverEnv().EMAIL_TRANSPORT === 'smtp' ? await viaSmtp(m) : await viaResend(m) }
+  return { id: serverEnv().EMAIL_TRANSPORT === 'smtp' ? await viaSmtp(m) : await viaResend(m, idempotencyKey) }
 }
 
 /** an email of a batch the provider refused on its own: its place in sendBatch's input, and why */

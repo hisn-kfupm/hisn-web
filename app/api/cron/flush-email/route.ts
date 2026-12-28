@@ -1,6 +1,7 @@
 import { createHash, timingSafeEqual } from 'node:crypto'
 import { TALENT_FORM_OPEN } from '@/lib/config/flags'
-import { flushStale, sendTalentOpen } from '@/lib/email/outbox'
+import { flushStale } from '@/lib/email/outbox'
+import { sendTalentOpen } from '@/lib/email/talent-open'
 import { serverEnv } from '@/lib/env'
 import { reportError } from '@/lib/monitoring/report'
 

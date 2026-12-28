@@ -2,7 +2,7 @@
 -- event has ended. Ids are kept in transaction-local settings (t.*). Addresses end in @talentopen.test, so the checks
 -- never count people other database tests left behind; so does the large limit.
 begin;
-select plan(31);
+select plan(32);
 
 create function pg_temp.id(p_name text) returns text language sql as $$ select current_setting('t.' || p_name) $$;
 
@@ -182,6 +182,8 @@ select results_eq(
   'security definer with search_path public, answering registration ids');
 select is((select count(*)::int from pg_indexes where schemaname = 'public' and tablename = 'email_deliveries' and indexdef like 'CREATE UNIQUE INDEX%talent_open%'), 1,
   'one unique index holds the rule');
+
+select col_default_is('public', 'email_deliveries', 'attempts', '0', 'a new row has had no attempts');
 
 select * from finish();
 rollback;

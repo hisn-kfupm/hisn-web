@@ -598,6 +598,7 @@ Unique (`event_id`, `user_id`); re-joining reuses the row. Access: user reads ow
 | `status` | text not null | `queued` / `sent` / `failed` / `skipped` (unsubscribed between snapshot and send) |
 | `provider_message_id`, `batch_key`, `error` | text null | |
 | `created_at`, `attempted_at` | timestamptz | |
+| `attempts` | int not null default 0 | `talent_open` only: attempts so far, 3 at most (§10.7) |
 
 Server only; admin sees it through admin pages.
 
@@ -736,7 +737,9 @@ Local/CI: mail catcher. Previews: separate Resend key, only `EMAIL_ALLOWLIST` ad
 - **Once per person, ever**, after the first event they attended has ended. The cron queues and sends it, so it arrives within about 10 minutes of the end, or of the mark if that comes later.
 - Never to anyone with a `talent_submission_log` row (submitted or withdrawn). Checked when queued and again just before sending.
 - Sent even to people who unsubscribed from announcements. Not sent to an address whose `email_unsubscribes` source is `bounce` or `complaint`.
-- Queued only while the form is open (`TALENT_FORM_OPEN`, HR-8). When it opens, people who attended earlier get theirs on the next cron runs.
+- **A temporary failure is tried again** by later cron runs, 3 attempts in all: a rate limit, a used-up quota, or trouble at Resend, on the network or in the database. Any other failure is final. The submission log and the bounce and complaint sources are checked again before each attempt.
+- **Never sent twice:** each attempt is counted before it is sent, and all use one idempotency key. Resend keeps a key for 24 hours, so a row already tried is given up 23 hours after it was queued.
+- Queued and sent only while the form is open (`TALENT_FORM_OPEN`, HR-8). When it opens, people who attended earlier get theirs on the next cron runs.
 - Links to `/{locale}/talent`, in the person's language.
 
 ## 11. Edge cases and error handling

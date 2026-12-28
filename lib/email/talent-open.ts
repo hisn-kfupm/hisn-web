@@ -1,0 +1,130 @@
+import 'server-only'
+import { createHash } from 'node:crypto'
+import { supabaseProdService } from '@/lib/db/prod'
+import { normalizeEmail } from '@/lib/email/normalize'
+import { errorText, type DeliveryRow } from '@/lib/email/outbox'
+import { renderDelivery } from '@/lib/email/render'
+import { SendError, sendEmail } from '@/lib/email/send'
+import { reportError } from '@/lib/monitoring/report'
+
+/*
+  "Your talent form is open" (A-27, spec §10.7): once per person, ever. The cron calls sendTalentOpen while the form is
+  open. These rows are not among the outbox's transactional kinds, so nothing else sends them: they never go out while
+  the form is closed, and never ahead of an email someone is waiting for.
+
+  A temporary failure leaves the row queued, and a later run tries it again, 3 attempts in all. An attempt whose answer
+  was lost may have gone out, so never sending twice rests on two things. Each attempt is counted before it sends, and
+  only one run can count it. And every attempt has the same idempotency key, which Resend honours for 24 hours: it
+  answers a repeat without sending. So a row already tried is given up rather than tried after that.
+*/
+
+type TalentRow = DeliveryRow & { attempts: number; error: string | null }
+
+/** the most rows one run sends; the next takes the rest */
+const LIMIT = 100
+const MAX_ATTEMPTS = 3
+/** a row tried less than this long ago may still be sending; the cron comes every 10 */
+const CLAIM_MINUTES = 5
+/** how long after it was queued a row may be tried again: within the 24 hours Resend keeps a key */
+const RETRY_HOURS = 23
+
+/** Resend's error names for a refusal that can pass: too many requests, a used-up quota, or trouble on its side or on the way */
+const TEMPORARY = new Set([
+  'rate_limit_exceeded',
+  'daily_quota_exceeded',
+  'monthly_quota_exceeded',
+  'internal_server_error',
+  'application_error',
+  'concurrent_idempotent_requests',
+])
+/** the database's codes for the same: no answer (''), and Postgres's and PostgREST's connection, resource and shutdown errors */
+const DATABASE_BUSY = /^$|^(08|53|57)|^PGRST00\d$/
+
+function isTemporary(thrown: unknown): boolean {
+  if (thrown instanceof SendError) return thrown.code !== undefined && TEMPORARY.has(thrown.code)
+  const code = (thrown as { code?: unknown } | null)?.code
+  return typeof code === 'string' && DATABASE_BUSY.test(code)
+}
+
+/** the same for every attempt; with the address, so another database's row of the same number never shares it */
+const keyFor = (row: TalentRow) => `talent_open-${row.id}-${createHash('sha256').update(normalizeEmail(row.email)).digest('hex').slice(0, 16)}`
+
+/** whether the person has submitted or withdrawn since the row was queued, or the address bounced or complained */
+async function noLongerWanted(row: TalentRow): Promise<boolean> {
+  const db = supabaseProdService()
+  const { data: registration, error } = await db.from('registrations').select('user_id').eq('id', row.registration_id).single()
+  if (error) throw error
+  const { data: log, error: logError } = await db.from('talent_submission_log').select('user_id').eq('user_id', registration.user_id).maybeSingle()
+  if (logError) throw logError
+  if (log) return true
+  const { data: suppressed, error: suppressedError } = await db
+    .from('email_unsubscribes')
+    .select('email')
+    .eq('email', normalizeEmail(row.email))
+    .in('source', ['bounce', 'complaint'])
+    .maybeSingle()
+  if (suppressedError) throw suppressedError
+  return suppressed !== null
+}
+
+type Result =
+  | { status: 'sent'; provider_message_id: string | null; error: null }
+  | { status: 'skipped' }
+  | { status: 'queued' | 'failed'; error: string }
+
+/** one attempt, already counted: `attempt` is 1, 2 or 3 */
+async function tryToSend(row: TalentRow, attempt: number): Promise<Result> {
+  try {
+    if (await noLongerWanted(row)) return { status: 'skipped' }
+    const outcome = await sendEmail(await renderDelivery(row), keyFor(row))
+    return 'id' in outcome ? { status: 'sent', provider_message_id: outcome.id, error: null } : { status: 'skipped' }
+  } catch (thrown) {
+    // Resend holds the key for other content: an earlier attempt went out, and a name or the event has changed since
+    if (attempt > 1 && thrown instanceof SendError && thrown.code === 'invalid_idempotent_request') {
+      return { status: 'sent', provider_message_id: null, error: null }
+    }
+    if (attempt < MAX_ATTEMPTS && isTemporary(thrown)) return { status: 'queued', error: errorText(thrown) }
+    report(thrown instanceof SendError ? (thrown.code ?? 'refused') : 'error')
+    return { status: 'failed', error: errorText(thrown) }
+  }
+}
+
+/** the code only: a provider's message may hold the address (the row keeps the message) */
+function report(why: string) {
+  reportError(new Error(`talent email not sent: ${why}`), { level: 'error', tags: { kind: 'talent_open' } })
+}
+
+/** Queues the email for up to 100 people, then sends what is queued, oldest first: new rows and those to try again. */
+export async function sendTalentOpen(): Promise<void> {
+  const db = supabaseProdService()
+  const { error: queueError } = await db.rpc('queue_talent_open', { p_limit: LIMIT })
+  if (queueError) throw queueError
+
+  const free = () => `attempted_at.is.null,attempted_at.lt."${new Date(Date.now() - CLAIM_MINUTES * 60_000).toISOString()}"`
+  const { data, error } = await db.from('email_deliveries').select('*').eq('kind', 'talent_open').eq('status', 'queued').or(free()).order('id').limit(LIMIT)
+  if (error) throw error
+
+  for (const row of data as TalentRow[]) {
+    /** changes the row only while it is as this run last saw it */
+    const change = (attempts: number, values: object) => db.from('email_deliveries').update(values).eq('id', row.id).eq('status', 'queued').eq('attempts', attempts)
+
+    // Stopped or failing too often, or too long ago. An earlier attempt may have gone out, so it is not tried again.
+    const expired = Date.now() - Date.parse(row.created_at) > RETRY_HOURS * 3_600_000
+    if (row.attempts >= MAX_ATTEMPTS || (row.attempts > 0 && expired)) {
+      const { error: giveUpError } = await change(row.attempts, { status: 'failed', error: row.error ?? 'stopped while sending' }).or(free())
+      if (giveUpError) throw giveUpError
+      report('gave up')
+      continue
+    }
+
+    // Count the attempt first. Two runs that read the same row both ask for the same number, and one gets it.
+    const attempt = row.attempts + 1
+    const { data: counted, error: countError } = await change(row.attempts, { attempts: attempt, attempted_at: new Date().toISOString() }).or(free()).select('id')
+    if (countError) throw countError
+    if (counted.length === 0) continue
+
+    // If this write fails the row stays queued: the next run repeats the key, and Resend doesn't send it again.
+    const { error: resultError } = await change(attempt, await tryToSend(row, attempt))
+    if (resultError) reportError(resultError, { level: 'error', tags: { kind: 'talent_open' } })
+  }
+}

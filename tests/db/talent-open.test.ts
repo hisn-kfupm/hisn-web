@@ -1,8 +1,8 @@
-// A-27 (spec §10.7): the cron queues and sends "your talent form is open". The route, the outbox, the templates and the
-// database are real; sending is watched, and the flag is a switch.
+// A-27 (spec §10.7): the cron queues and sends "your talent form is open", and tries a temporary failure again. The
+// route, the templates and the database are real; sending is watched, and the flag is a switch.
 import { render } from '@react-email/render'
 import type pg from 'pg'
-import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
 import { addRegistration, createEvent, createUser, pgAdmin } from './helpers'
 
 const flag = vi.hoisted(() => ({ open: true }))
@@ -11,8 +11,8 @@ vi.mock('@/lib/config/flags', () => ({
     return flag.open
   },
 }))
-const send = vi.hoisted(() => ({ sendEmail: vi.fn(), sendBatch: vi.fn() }))
-vi.mock('@/lib/email/send', () => send)
+const send = vi.hoisted(() => ({ sendEmail: vi.fn() }))
+vi.mock('@/lib/email/send', async (original) => ({ ...(await original<typeof import('@/lib/email/send')>()), sendEmail: send.sendEmail }))
 vi.mock('@/lib/monitoring/report', () => ({ reportError: vi.fn() }))
 // The cron's first part sends every stale row in the shared database, other test files' included, and they run at the
 // same time. Here it sends one test's own row, through the real outbox; tests/db/outbox.test.ts covers the real one.
@@ -29,8 +29,8 @@ vi.mock('@/lib/email/outbox', async (original) => {
 })
 
 import { GET } from '@/app/api/cron/flush-email/route'
-import { flushOutboxFor } from '@/lib/email/outbox'
-import type { OutgoingEmail } from '@/lib/email/send'
+import { supabaseProdService } from '@/lib/db/prod'
+import { SendError, type OutgoingEmail } from '@/lib/email/send'
 import { t } from '@/lib/i18n/t'
 import { reportError } from '@/lib/monitoring/report'
 
@@ -39,8 +39,10 @@ let db: pg.Client
 const users: string[] = []
 const events: number[] = []
 
+type Person = { id: string; email: string; eventId: number; registrationId: number }
+
 /** a new person who attended an event that has ended */
-async function attendee(locale: 'ar' | 'en' = 'ar') {
+async function attendee(locale: 'ar' | 'en' = 'ar'): Promise<Person> {
   const user = await createUser()
   users.push(user.id)
   await db.query('update profiles set locale = $2 where id = $1', [user.id, locale])
@@ -54,8 +56,33 @@ async function attendee(locale: 'ar' | 'en' = 'ar') {
 const queue = (client: pg.Client = db) => client.query<{ id: string }>('select queue_talent_open(100000) as id').then(({ rows }) => rows.map((row) => Number(row.id)))
 const rowsOf = async (email: string) =>
   (await db.query<{ kind: string; status: string; error: string | null }>('select kind, status, error from email_deliveries where email = $1 order by id', [email])).rows
-const sentTo = (address: string) => send.sendEmail.mock.calls.map(([m]) => m as OutgoingEmail).filter((m) => m.to === address)
+/** the person's one talent row */
+async function row(email: string) {
+  const { rows } = await db.query<{ status: string; attempts: number; error: string | null; provider_message_id: string | null }>(
+    "select status, attempts, error, provider_message_id from email_deliveries where email = $1 and kind = 'talent_open'",
+    [email],
+  )
+  expect(rows).toHaveLength(1)
+  return rows[0]
+}
+/** the calls that tried to send to this address */
+const tries = (address: string) => send.sendEmail.mock.calls.filter(([m]) => (m as OutgoingEmail).to === address) as [OutgoingEmail, string][]
+const sentTo = (address: string) => tries(address).map(([m]) => m)
 const cron = () => GET(new Request('http://localhost:3000/api/cron/flush-email', { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } }))
+/** the cron as it comes round 10 minutes later: this person's row is moved back in time instead of waiting */
+async function nextRun(person: Person, later = '10 minutes') {
+  await db.query('update email_deliveries set created_at = created_at - $2::interval, attempted_at = attempted_at - $2::interval where email = $1', [person.email, later])
+  expect((await cron()).status).toBe(200)
+}
+/** from now on, sending to this person throws each of these in turn, then works */
+function failFor(person: Person, ...errors: Error[]) {
+  send.sendEmail.mockImplementation(async (m: OutgoingEmail) => {
+    const error = m.to === person.email ? errors.shift() : undefined
+    if (error) throw error
+    return { id: 'msg' }
+  })
+}
+const outage = () => new SendError('Resend: try again later', 'internal_server_error')
 
 beforeAll(async () => {
   db = await pgAdmin()
@@ -64,7 +91,10 @@ beforeEach(() => {
   vi.clearAllMocks()
   flag.open = true
   stale.registrations = []
-  send.sendEmail.mockResolvedValue({ id: 'msg' })
+  send.sendEmail.mockReset().mockResolvedValue({ id: 'msg' })
+})
+afterEach(() => {
+  vi.unstubAllEnvs()
 })
 afterAll(async () => {
   // only this file queues this kind, for its own people and for any attendee another file left behind
@@ -86,7 +116,7 @@ describe('the cron, for the talent email', () => {
   it.each(['ar', 'en'] as const)("the form open: queued and sent in the same run, in the person's language (%s), and once", async (locale) => {
     const person = await attendee(locale)
     expect((await cron()).status).toBe(200)
-    expect(await rowsOf(person.email)).toEqual([{ kind: 'talent_open', status: 'sent', error: null }])
+    expect(await row(person.email)).toEqual({ status: 'sent', attempts: 1, error: null, provider_message_id: 'msg' })
 
     const [email, ...more] = sentTo(person.email)
     expect(more).toEqual([])
@@ -98,18 +128,30 @@ describe('the cron, for the talent email', () => {
     expect(email.headers).toBeUndefined()
     expect(email.attachments).toBeUndefined()
 
-    await cron()
+    await nextRun(person)
     expect(sentTo(person.email)).toHaveLength(1)
     expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it('while SITE_LOCALES hides English: Arabic, with the Arabic link, for someone whose language is English', async () => {
+    vi.stubEnv('SITE_LOCALES', 'ar')
+    const person = await attendee('en')
+    await cron()
+    const [email] = sentTo(person.email)
+    const html = await render(email.react)
+    expect(email.subject).toBe(t('ar', 'email.talent_open.subject', { title: 'فعالية تجريبية' }))
+    expect(html).toContain('dir="rtl"')
+    expect(html).not.toContain('dir="ltr"')
+    expect(html).toContain(t('ar', 'email.talent_open.next'))
+    expect(html).toContain(`href="${SITE_URL}/ar/talent"`)
+    expect(html).not.toContain('/en/')
   })
 
   it('a failure in the talent part is reported and leaves the other emails sent', async () => {
     const other = await attendee()
     await db.query("insert into email_deliveries (event_id, registration_id, kind, email, locale) values ($1, $2, 'confirmation', $3, 'ar')", [other.eventId, other.registrationId, other.email])
     stale.registrations = [other.registrationId]
-    const { supabaseProdService } = await import('@/lib/db/prod')
-    const client = supabaseProdService()
-    const rpc = vi.spyOn(Object.getPrototypeOf(client), 'rpc').mockResolvedValue({ data: null, error: new Error('talent part down') })
+    const rpc = vi.spyOn(Object.getPrototypeOf(supabaseProdService()), 'rpc').mockResolvedValue({ data: null, error: new Error('talent part down') })
     try {
       const response = await cron()
       expect(rpc).toHaveBeenCalledWith('queue_talent_open', { p_limit: 100 })
@@ -130,42 +172,224 @@ describe('between queueing and sending', () => {
   ])('%s: the row is skipped and nothing is sent; someone else in the run still gets theirs', async (_what, withdrawnAt) => {
     const person = await attendee()
     const other = await attendee()
-    const ids = await queue()
-    expect(ids).toEqual(expect.arrayContaining([person.registrationId, other.registrationId]))
+    expect(await queue()).toEqual(expect.arrayContaining([person.registrationId, other.registrationId]))
     await db.query('insert into talent_submission_log (user_id, submitted_at, withdrawn_at) values ($1, now(), $2)', [person.id, withdrawnAt])
-    await flushOutboxFor([person.registrationId, other.registrationId])
+    await cron()
     expect(sentTo(person.email)).toEqual([])
-    expect(await rowsOf(person.email)).toEqual([{ kind: 'talent_open', status: 'skipped', error: null }])
-    expect(await rowsOf(other.email)).toEqual([{ kind: 'talent_open', status: 'sent', error: null }])
-  })
-
-  it('a log row holds back only this email: a confirmation still goes out', async () => {
-    const person = await attendee()
-    await db.query('insert into talent_submission_log (user_id, submitted_at) values ($1, now())', [person.id])
-    await db.query("insert into email_deliveries (event_id, registration_id, kind, email, locale) values ($1, $2, 'confirmation', $3, 'ar')", [person.eventId, person.registrationId, person.email])
-    await flushOutboxFor([person.registrationId])
-    expect(await rowsOf(person.email)).toEqual([{ kind: 'confirmation', status: 'sent', error: null }])
+    expect(await row(person.email)).toMatchObject({ status: 'skipped' })
+    expect(await row(other.email)).toMatchObject({ status: 'sent' })
   })
 })
 
-it('two runs at the same time: one row, and neither fails', async () => {
-  const person = await attendee()
-  const [first, second] = [await pgAdmin(), await pgAdmin()]
-  try {
-    await first.query('begin')
-    expect(await queue(first)).toContain(person.registrationId)
-    // the second run starts before the first commits, so it can't see the first one's row
-    const { pid } = (await second.query<{ pid: number }>('select pg_backend_pid() as pid')).rows[0]
-    const waiting = queue(second)
-    await vi.waitFor(async () => {
-      const { rows } = await db.query('select 1 from pg_stat_activity where pid = $1 and wait_event_type = $2', [pid, 'Lock'])
-      expect(rows).toHaveLength(1)
-    }, 10_000)
-    await first.query('commit')
-    expect(await waiting).not.toContain(person.registrationId)
-  } finally {
-    await first.end()
-    await second.end()
-  }
-  expect(await rowsOf(person.email)).toEqual([{ kind: 'talent_open', status: 'queued', error: null }])
+describe('a failed send', () => {
+  const temporary: [string, Error][] = [
+    ...['rate_limit_exceeded', 'daily_quota_exceeded', 'monthly_quota_exceeded', 'internal_server_error', 'application_error', 'concurrent_idempotent_requests'].map(
+      (code): [string, Error] => [`Resend answers ${code}`, new SendError(`Resend: ${code}`, code)],
+    ),
+    ['the database does not answer', Object.assign(new Error('TypeError: fetch failed'), { code: '' })],
+    ['the database has no connection left', Object.assign(new Error('too many clients'), { code: '53300' })],
+  ]
+  it.each(temporary)('temporary (%s): not again in the same run, sent by the next one under the same key', async (_what, error) => {
+    const person = await attendee()
+    failFor(person, error)
+    await cron()
+    expect(await row(person.email)).toEqual({ status: 'queued', attempts: 1, error: error.message, provider_message_id: null })
+    await cron() // straight after: too soon
+    expect(tries(person.email)).toHaveLength(1)
+
+    await nextRun(person)
+    expect(await row(person.email)).toEqual({ status: 'sent', attempts: 2, error: null, provider_message_id: 'msg' })
+    const keys = tries(person.email).map(([, key]) => key)
+    expect(keys).toHaveLength(2)
+    expect(keys[0]).toMatch(/^talent_open-\d+-/)
+    expect(keys[1]).toBe(keys[0])
+
+    await nextRun(person)
+    expect(tries(person.email)).toHaveLength(2)
+  })
+
+  // a person's later rows never share it, and nor does the same row number in another database
+  it('the key is the same at every attempt, and different for each person', async () => {
+    const [one, two] = [await attendee(), await attendee()]
+    send.sendEmail.mockRejectedValue(outage())
+    await cron()
+    await db.query("update email_deliveries set attempted_at = attempted_at - interval '10 minutes' where email = any($1)", [[one.email, two.email]])
+    await cron()
+    const [a, b] = [one, two].map((person) => tries(person.email).map(([, key]) => key))
+    expect(a).toEqual([a[0], a[0]])
+    expect(b).toEqual([b[0], b[0]])
+    expect(a[0]).not.toBe(b[0])
+  })
+
+  it('three attempts at most, then failed for good, and reported', async () => {
+    const person = await attendee()
+    failFor(person, outage(), outage(), outage())
+    await cron()
+    await nextRun(person)
+    expect(await row(person.email)).toMatchObject({ status: 'queued', attempts: 2 })
+    await nextRun(person)
+    expect(await row(person.email)).toMatchObject({ status: 'failed', attempts: 3, error: 'Resend: try again later' })
+    expect(reportError).toHaveBeenCalledWith(expect.objectContaining({ message: 'talent email not sent: internal_server_error' }), { level: 'error', tags: { kind: 'talent_open' } })
+    await nextRun(person)
+    expect(tries(person.email)).toHaveLength(3)
+  })
+
+  it.each([
+    ['a refused address', new SendError('Resend: Invalid `to` field.', 'validation_error')],
+    ['a refused key', new SendError('Resend: API key is invalid', 'invalid_api_key')],
+    ['a refusal without a name', new SendError('Resend: no email id')],
+    ['any other error', new Error('boom')],
+  ])('permanent (%s): failed at once, never again', async (_what, error) => {
+    const person = await attendee()
+    failFor(person, error)
+    await cron()
+    expect(await row(person.email)).toMatchObject({ status: 'failed', attempts: 1, error: error.message })
+    await nextRun(person)
+    expect(tries(person.email)).toHaveLength(1)
+  })
+
+  it.each(['bounce', 'complaint'])('an address that got a %s since the first attempt: skipped, never sent to', async (source) => {
+    const person = await attendee()
+    failFor(person, outage())
+    await cron()
+    // the row may hold another spelling than the normalized one in email_unsubscribes
+    const spelled = person.email.toUpperCase()
+    await db.query('update email_deliveries set email = $2 where email = $1', [person.email, spelled])
+    await db.query('select suppress_email($1, $2)', [person.email, source])
+    await nextRun({ ...person, email: spelled })
+    expect(await row(spelled)).toMatchObject({ status: 'skipped' })
+    expect(tries(person.email)).toHaveLength(1)
+    expect(tries(spelled)).toHaveLength(0)
+    await db.query('delete from email_unsubscribes where email = $1', [person.email])
+  })
+
+  it('an address that only left the announcements is still tried again', async () => {
+    const person = await attendee()
+    failFor(person, outage())
+    await cron()
+    await db.query("insert into email_unsubscribes (email, source) values ($1, 'link')", [person.email])
+    await nextRun(person)
+    expect(await row(person.email)).toMatchObject({ status: 'sent' })
+    await db.query('delete from email_unsubscribes where email = $1', [person.email])
+  })
+
+  it('submitted since the first attempt: skipped', async () => {
+    const person = await attendee()
+    failFor(person, outage())
+    await cron()
+    await db.query('insert into talent_submission_log (user_id, submitted_at) values ($1, now())', [person.id])
+    await nextRun(person)
+    expect(await row(person.email)).toMatchObject({ status: 'skipped' })
+    expect(tries(person.email)).toHaveLength(1)
+  })
+
+  it('the form closed since: waits until it opens again', async () => {
+    const person = await attendee()
+    failFor(person, outage())
+    await cron()
+    flag.open = false
+    await nextRun(person)
+    expect(tries(person.email)).toHaveLength(1)
+    flag.open = true
+    await nextRun(person)
+    expect(await row(person.email)).toMatchObject({ status: 'sent', attempts: 2 })
+  })
+})
+
+describe('never twice', () => {
+  // the first attempt went out but its answer was lost, and the event's text changed since
+  it('Resend holds the key for another content: the earlier attempt went out, so it counts as sent', async () => {
+    const person = await attendee()
+    failFor(person, new SendError('Resend: Unable to fetch data.', 'application_error'), new SendError('Resend: key used', 'invalid_idempotent_request'))
+    await cron()
+    await nextRun(person)
+    expect(await row(person.email)).toMatchObject({ status: 'sent', attempts: 2 })
+    await nextRun(person)
+    expect(tries(person.email)).toHaveLength(2)
+  })
+
+  it('the same answer to a first attempt is a failure: nothing of ours had gone', async () => {
+    const person = await attendee()
+    failFor(person, new SendError('Resend: key used', 'invalid_idempotent_request'))
+    await cron()
+    expect(await row(person.email)).toMatchObject({ status: 'failed', attempts: 1 })
+  })
+
+  // Resend forgets a key after 24 hours: a lost first attempt could then go out a second time
+  it('a day later the key may be forgotten: failed without another attempt', async () => {
+    const person = await attendee()
+    failFor(person, outage())
+    await cron()
+    await nextRun(person, '23 hours 1 minute')
+    expect(await row(person.email)).toMatchObject({ status: 'failed', attempts: 1 })
+    expect(tries(person.email)).toHaveLength(1)
+  })
+
+  it('but one queued a day ago and never attempted is sent', async () => {
+    const person = await attendee()
+    await queue()
+    await nextRun(person, '2 days')
+    expect(await row(person.email)).toMatchObject({ status: 'sent', attempts: 1 })
+  })
+
+  it('a run that stopped while sending: its attempt counts, and the next run repeats its key', async () => {
+    const person = await attendee()
+    // stopped for good: the call never answers, as when the server is cut off
+    let started = () => {}
+    const sending = new Promise<void>((resolve) => (started = resolve))
+    send.sendEmail.mockImplementation((m: OutgoingEmail) => {
+      if (m.to !== person.email) return Promise.resolve({ id: 'msg' })
+      started()
+      return new Promise(() => {})
+    })
+    void cron()
+    await sending
+    expect(await row(person.email)).toMatchObject({ status: 'queued', attempts: 1 })
+    send.sendEmail.mockResolvedValue({ id: 'msg' })
+    await nextRun(person)
+    expect(await row(person.email)).toMatchObject({ status: 'sent', attempts: 2 })
+    const [first, second] = tries(person.email).map(([, key]) => key)
+    expect(second).toBe(first)
+  })
+
+  it('stopped three times: failed without a fourth attempt', async () => {
+    const person = await attendee()
+    await queue()
+    await db.query("update email_deliveries set attempts = 3, attempted_at = now() where email = $1", [person.email])
+    await nextRun(person)
+    expect(await row(person.email)).toMatchObject({ status: 'failed', attempts: 3 })
+    expect(tries(person.email)).toHaveLength(0)
+  })
+
+  it('two runs sending at the same time: one attempt', async () => {
+    const people = [await attendee(), await attendee(), await attendee()]
+    await queue()
+    await Promise.all([cron(), cron(), cron()])
+    for (const person of people) {
+      expect(tries(person.email)).toHaveLength(1)
+      expect(await row(person.email)).toMatchObject({ status: 'sent', attempts: 1 })
+    }
+  })
+
+  it('two runs queueing at the same time: one row, and neither fails', async () => {
+    const person = await attendee()
+    const [first, second] = [await pgAdmin(), await pgAdmin()]
+    try {
+      await first.query('begin')
+      expect(await queue(first)).toContain(person.registrationId)
+      // the second run starts before the first commits, so it can't see the first one's row
+      const { pid } = (await second.query<{ pid: number }>('select pg_backend_pid() as pid')).rows[0]
+      const waiting = queue(second)
+      await vi.waitFor(async () => {
+        const { rows } = await db.query('select 1 from pg_stat_activity where pid = $1 and wait_event_type = $2', [pid, 'Lock'])
+        expect(rows).toHaveLength(1)
+      }, 10_000)
+      await first.query('commit')
+      expect(await waiting).not.toContain(person.registrationId)
+    } finally {
+      await first.end()
+      await second.end()
+    }
+    expect(await row(person.email)).toMatchObject({ status: 'queued', attempts: 0 })
+  })
 })

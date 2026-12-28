@@ -8,6 +8,10 @@ alter table public.email_deliveries
     'cancel_confirmation', 'event_cancelled', 'event_changed', 'talent_open'
   ));
 
+-- How many times the talent email was tried: lib/email/talent-open.ts counts each attempt before it sends, and stops at
+-- 3. The other kinds are tried once and leave it at 0.
+alter table public.email_deliveries add column attempts int not null default 0;
+
 -- The database itself allows one per address, whatever the code does and however many runs overlap.
 create unique index email_deliveries_talent_open_key on public.email_deliveries ((lower(trim(email)))) where kind = 'talent_open';
 
