@@ -67,3 +67,8 @@ export async function waitForEmail(email: string, subjectIncludes: string, timeo
     return { html: message.HTML, text: message.Text, image: (contentId) => inlineImage(match.ID, message.Inline, contentId) }
   })
 }
+
+/** how many messages to `email` have `subjectIncludes` in their subject, now */
+export async function countEmails(email: string, subjectIncludes: string): Promise<number> {
+  return (await messagesTo(email)).filter((m) => m.Subject.includes(subjectIncludes)).length
+}
