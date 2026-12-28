@@ -2,8 +2,10 @@
 // (tests/db/helpers.ts). Runs against local Supabase after `npm run db:reset`.
 import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type pg from 'pg'
+import { createClient } from '@supabase/supabase-js'
 import { SEED } from '@/tests/fixtures/seed'
 import { addRegistration, anonClient, clientAs, createEvent, createUser, pgAdmin } from '@/tests/db/helpers'
+import { latestCodeFor } from '@/tests/e2e/helpers/mail'
 import majors from '@/data/majors.json'
 
 let db: pg.Client
@@ -66,5 +68,33 @@ describe('seed and helpers', () => {
     const { rows } = await db.query(`select distinct major_code from profiles`)
     const used = new Set(rows.map((r) => r.major_code))
     expect(majors.map((m) => m.code).filter((code) => !used.has(code))).toEqual([])
+  })
+
+  it.each([
+    ['the admin', SEED.admin],
+    ['user 1', SEED.user(1)],
+  ])('lets %s sign in with an emailed code, as their seeded account', async (_who, user) => {
+    // Auth sends one code a minute per person; without this, a second run within that minute would fail
+    await db.query('update auth.users set recovery_sent_at = null where id = $1', [user.id])
+
+    const { auth } = anonClient()
+    const { error } = await auth.signInWithOtp({ email: user.email })
+    expect(error).toBeNull()
+
+    const signedIn = await auth.verifyOtp({ email: user.email, token: await latestCodeFor(user.email), type: 'email' })
+    expect(signedIn.error).toBeNull()
+    expect(signedIn.data.user?.id).toBe(user.id)
+  })
+
+  it('lets Auth find every seeded account, to make a sign-in code for it', async () => {
+    // through the admin API: 30 more real sign-ins would pass Auth's limit of 30 per 5 minutes
+    const { auth } = createClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.SUPABASE_SERVICE_ROLE_KEY!, { auth: { persistSession: false } })
+    const seeded = [SEED.admin, ...Array.from({ length: 30 }, (_, i) => SEED.user(i + 1))]
+    const found = []
+    for (const { email } of seeded) {
+      const { data, error } = await auth.admin.generateLink({ type: 'magiclink', email })
+      found.push({ id: error ? error.message : data.user?.id, email })
+    }
+    expect(found).toEqual(seeded)
   })
 })
