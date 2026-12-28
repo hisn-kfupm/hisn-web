@@ -134,7 +134,12 @@ grant execute on all functions in schema tests to anon, authenticated;
 -- seed never goes stale. Runs as postgres after the migrations (row-level security does not apply).
 
 -- Users: the admin and u01–u30 (SEED.admin, SEED.user(n)).
-insert into auth.users (id, email) values ('00000000-0000-4000-8000-0000000000a1', 'admin@test.local');
+-- The admin can sign in with an emailed code: Auth finds an account by instance_id and aud, and can't read null tokens.
+insert into auth.users (id, instance_id, aud, role, email, email_confirmed_at, raw_app_meta_data, raw_user_meta_data,
+                        confirmation_token, recovery_token, email_change, email_change_token_new, created_at, updated_at)
+values ('00000000-0000-4000-8000-0000000000a1', '00000000-0000-0000-0000-000000000000', 'authenticated',
+        'authenticated', 'admin@test.local', now(), '{"provider": "email", "providers": ["email"]}', '{}',
+        '', '', '', '', now(), now());
 
 insert into auth.users (id, email)
 select ('00000000-0000-4000-8000-0000000000' || lpad(n::text, 2, '0'))::uuid, 'u' || lpad(n::text, 2, '0') || '@test.local'

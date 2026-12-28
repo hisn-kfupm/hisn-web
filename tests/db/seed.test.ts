@@ -4,6 +4,7 @@ import { afterAll, beforeAll, describe, expect, it } from 'vitest'
 import type pg from 'pg'
 import { SEED } from '@/tests/fixtures/seed'
 import { addRegistration, anonClient, clientAs, createEvent, createUser, pgAdmin } from '@/tests/db/helpers'
+import { latestCodeFor } from '@/tests/e2e/helpers/mail'
 import majors from '@/data/majors.json'
 
 let db: pg.Client
@@ -66,5 +67,18 @@ describe('seed and helpers', () => {
     const { rows } = await db.query(`select distinct major_code from profiles`)
     const used = new Set(rows.map((r) => r.major_code))
     expect(majors.map((m) => m.code).filter((code) => !used.has(code))).toEqual([])
+  })
+
+  it('lets the admin sign in with an emailed code, as their seeded account', async () => {
+    // Auth sends one code a minute per person; without this, a second run within that minute would fail
+    await db.query('update auth.users set recovery_sent_at = null where id = $1', [SEED.admin.id])
+
+    const { auth } = anonClient()
+    const { error } = await auth.signInWithOtp({ email: SEED.admin.email })
+    expect(error).toBeNull()
+
+    const signedIn = await auth.verifyOtp({ email: SEED.admin.email, token: await latestCodeFor(SEED.admin.email), type: 'email' })
+    expect(signedIn.error).toBeNull()
+    expect(signedIn.data.user?.id).toBe(SEED.admin.id)
   })
 })
