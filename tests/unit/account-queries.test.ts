@@ -33,6 +33,10 @@ vi.mock('@/lib/db/prod', () => ({
       }
       return query
     },
+    rpc: async (name: string) => {
+      db.calls.push({ table: `rpc ${name}`, filters: [], single: false })
+      return { data: db.data[name] ?? null, error: db.errors[name] ?? null }
+    },
   }),
 }))
 
@@ -48,7 +52,7 @@ vi.mock('@/lib/events/mine', () => ({
 vi.mock('@/lib/attendance/qr', () => ({ qrSvg: async (text: string) => `<svg>${text}</svg>` }))
 vi.mock('@/lib/tokens/sign', () => ({ signToken: (payload: unknown) => JSON.stringify(payload) }))
 
-const { loadAccount, withCheckInQrs, withWaitlistPositions } = await import('@/lib/account/queries')
+const { loadAccount, loadProfileAndTalent, withCheckInQrs, withWaitlistPositions } = await import('@/lib/account/queries')
 
 const USER = '00000000-0000-4000-8000-000000000001'
 
@@ -148,6 +152,28 @@ describe('loadAccount', () => {
   it.each(['profiles', 'registrations', 'talent_submission_log'])('a failed read of %s throws rather than showing an empty account', async (table) => {
     db.errors[table] = { code: '500', message: 'boom' }
     await expect(loadAccount(USER)).rejects.toThrow(/boom/)
+  })
+})
+
+describe('loadProfileAndTalent (the talent page, A-28)', () => {
+  it('reads only the person’s own profile and log row, and whether they attended', async () => {
+    db.data.talent_submission_log = { submitted_at: '2026-11-20T10:00:00+00:00', withdrawn_at: null }
+    db.data.has_attended = true
+    expect(await loadProfileAndTalent(USER)).toEqual({ profile: PROFILE_ROW, talent: { submitted_at: '2026-11-20T10:00:00+00:00', withdrawn_at: null }, attended: true })
+    expect(db.calls.map((call) => call.table).sort()).toEqual(['profiles', 'rpc has_attended', 'talent_submission_log'])
+    expect(callFor('profiles')).toMatchObject({ filters: [['eq', 'id', USER]], single: true })
+    expect(callFor('talent_submission_log')).toMatchObject({ select: 'submitted_at,withdrawn_at', filters: [['eq', 'user_id', USER]], single: true })
+  })
+
+  it('no profile yet: null; anything but true is not attended', async () => {
+    db.data.profiles = null
+    expect(await loadProfileAndTalent(USER)).toEqual({ profile: null, talent: null, attended: false })
+  })
+
+  it.each(['profiles', 'talent_submission_log', 'has_attended'])('a failed %s read throws, and is never read as attended', async (what) => {
+    db.data.has_attended = true
+    db.errors[what] = { code: '500', message: 'boom' }
+    await expect(loadProfileAndTalent(USER)).rejects.toThrow(/boom/)
   })
 })
 

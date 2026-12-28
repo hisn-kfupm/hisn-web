@@ -106,12 +106,12 @@ jobs:
       - name: E2E run 2 (Arabic and English)
         run: SITE_LOCALES=ar,en npm run test:e2e -- --grep "@english|@talent-closed"
 
-      # Run 3: the talent form open. The form opens only when both consent files are final (A-11), so both fixtures
-      # are copied in. The copies exist only inside this job and are never committed. The process environment wins
+      # Run 3: the talent form open, in both languages. The form opens only when both consent files are final (A-11),
+      # so both fixtures are copied in. The copies exist only inside this job and are never committed. The process environment wins
       # over .env.local; Playwright's webServer (D2-16) rebuilds the app, so the copied consent is compiled in.
       - name: E2E run 3 (talent form open)
         run: |
           mkdir -p content/talent-consent
           cp tests/fixtures/talent-consent-final.ar.md content/talent-consent/v1.ar.md
           cp tests/fixtures/talent-consent-final.en.md content/talent-consent/v1.en.md
-          TALENT_FORM_OPEN=true npm run test:e2e -- --grep @talent-open --pass-with-no-tests
+          SITE_LOCALES=ar,en TALENT_FORM_OPEN=true npm run test:e2e -- --grep @talent-open --pass-with-no-tests
