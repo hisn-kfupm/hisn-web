@@ -1,4 +1,6 @@
 import { render } from '@react-email/render'
+import jsQR from 'jsqr'
+import { PNG } from 'pngjs'
 import { afterAll, describe, expect, it, vi } from 'vitest'
 import { SEED } from '../fixtures/seed'
 import { addRegistration, createEvent, createUser, pgAdmin } from './helpers'
@@ -190,9 +192,53 @@ describe('renderDelivery', () => {
     const event = await newEvent()
     for (const kind of ['confirmation', 'promoted', 'event_changed', 'cancel_confirmation', 'event_cancelled'] as const) {
       const { row } = await registered(event, kind)
-      const files = (await renderDelivery(row)).attachments ?? []
+      const files = ((await renderDelivery(row)).attachments ?? []).filter((a) => a.filename.endsWith('.ics'))
       expect(files.length, kind).toBe(['confirmation', 'promoted', 'event_changed'].includes(kind) ? 1 : 0)
     }
+  })
+
+  /* A-25, spec §7.12: the check-in QR */
+  const inline = (email: Awaited<ReturnType<typeof renderDelivery>>) => (email.attachments ?? []).filter((a) => a.contentId)
+
+  it.each((['confirmation', 'promoted'] as const).flatMap((kind) => (['ar', 'en'] as const).map((locale) => [kind, locale] as const)))(
+    '%s in %s, in person: a QR of this registration and version, the account link, and still the calendar file',
+    async (kind, locale) => {
+      const event = await newEvent()
+      const { row, registrationId } = await registered(event, kind, locale)
+      await query('update registrations set registration_version = 2 where id = $1', [registrationId])
+      const { email, html } = await rendered(row)
+
+      const [qr, ...more] = inline(email)
+      expect(more).toEqual([])
+      expect(html).toContain(`src="cid:${qr.contentId}"`)
+      expect(html).toContain(`href="${SITE_URL}/${locale}/account"`)
+      const image = PNG.sync.read(qr.content as Buffer)
+      const read = jsQR(new Uint8ClampedArray(image.data), image.width, image.height)
+      expect(verifyToken(read!.data, 'checkin')).toStrictEqual({ sub: String(registrationId), ver: 2 })
+      expect(email.attachments!.map((a) => a.filename)).toContain(`hisn-event-${event}.ics`)
+    },
+  )
+
+  it.each((['confirmation', 'promoted'] as const).flatMap((kind) => (['ar', 'en'] as const).map((locale) => [kind, locale] as const)))(
+    '%s in %s, online: no QR and no account link, and still the calendar file',
+    async (kind, locale) => {
+      const event = await newEvent({ format: 'online' })
+      const { row } = await registered(event, kind, locale)
+      const { email, html } = await rendered(row)
+      expect(email.attachments!.map((a) => a.filename)).toEqual([`hisn-event-${event}.ics`])
+      expect(html).not.toContain('<img')
+      expect(html).not.toContain(`/${locale}/account`)
+    },
+  )
+
+  it('no other email about an in-person event carries a QR', async () => {
+    const event = await newEvent()
+    for (const kind of ['event_changed', 'cancel_confirmation', 'event_cancelled'] as const) {
+      const { row } = await registered(event, kind)
+      expect(inline(await renderDelivery(row)), kind).toEqual([])
+    }
+    const { row } = await registered(event, 'waitlist_joined', 'ar', 'waitlisted')
+    expect(inline(await renderDelivery(row))).toEqual([])
   })
 
   it('fails for a row whose registration is gone, so the outbox marks it failed', async () => {

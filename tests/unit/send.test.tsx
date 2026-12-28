@@ -54,7 +54,7 @@ const ICS = 'BEGIN:VCALENDAR\r\nEND:VCALENDAR\r\n'
 const email = (to: string, withIcs = false) => ({
   to,
   subject: 'Cyber workshop',
-  react: <EnConfirmation name="Ali Ahmed" event={event} cancelUrl="https://x.test/en/registrations/cancel?t=abc" />,
+  react: <EnConfirmation name="Ali Ahmed" event={event} cancelUrl="https://x.test/en/registrations/cancel?t=abc" checkIn={null} />,
   headers: { 'List-Unsubscribe-Post': 'List-Unsubscribe=One-Click' },
   ...(withIcs ? { attachments: [{ filename: 'hisn-event-7.ics', content: ICS }] } : {}),
 })
@@ -104,6 +104,28 @@ describe('sendEmail', () => {
     expect(payload.html).toContain('dir="ltr"')
     // Resend reads a string attachment as base64, so the .ics text goes as bytes
     expect(payload.attachments).toStrictEqual([{ filename: 'hisn-event-7.ics', content: Buffer.from(ICS, 'utf8'), contentType: 'text/calendar; charset=utf-8; method=PUBLISH' }])
+  })
+
+  /* A-25: the check-in QR sits in the email's html as cid:<contentId>, beside the calendar file */
+  const PNG_BYTES = Buffer.from([0x89, 0x50, 0x4e, 0x47, 0xff, 0x00])
+  const withInline = () => ({ ...email('a@x.com', true), attachments: [{ filename: 'hisn-event-7.ics', content: ICS }, { filename: 'qr.png', content: PNG_BYTES, contentId: 'the-qr' }] })
+
+  it('sends an inline image through SMTP with its cid, its bytes unchanged', async () => {
+    const { sendEmail } = await load()
+    await sendEmail(withInline())
+    expect(mail.sendMail.mock.calls[0][0].attachments).toStrictEqual([
+      { filename: 'hisn-event-7.ics', content: ICS, contentType: 'text/calendar; charset=utf-8; method=PUBLISH' },
+      { filename: 'qr.png', content: PNG_BYTES, contentType: 'image/png', cid: 'the-qr' },
+    ])
+  })
+
+  it('sends an inline image through Resend with its contentId, its bytes unchanged', async () => {
+    const { sendEmail } = await load({ EMAIL_TRANSPORT: 'resend', RESEND_API_KEY: 're_test' })
+    await sendEmail(withInline())
+    expect(mail.emailsSend.mock.calls[0][0].attachments).toStrictEqual([
+      { filename: 'hisn-event-7.ics', content: Buffer.from(ICS, 'utf8'), contentType: 'text/calendar; charset=utf-8; method=PUBLISH' },
+      { filename: 'qr.png', content: PNG_BYTES, contentType: 'image/png', contentId: 'the-qr' },
+    ])
   })
 
   it('throws when Resend answers with an error', async () => {

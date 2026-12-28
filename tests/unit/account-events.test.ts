@@ -1,5 +1,5 @@
 import { describe, expect, it } from 'vitest'
-import { accountEvents, accountEventView, type MyRegistration } from '@/lib/account/my-events'
+import { accountEvents, accountEventView, checkInOf, type MyRegistration } from '@/lib/account/my-events'
 import type { PublicEvent } from '@/lib/events/types'
 import { formatRiyadh, formatRiyadhTimeRange } from '@/lib/time/riyadh'
 
@@ -30,7 +30,8 @@ function event(id: number, startsIn: number, over: Partial<PublicEvent> = {}): P
   }
 }
 
-const row = (e: PublicEvent, status: MyRegistration['status'] = 'registered'): MyRegistration => ({ event: e, status })
+// the registration's id differs from its event's, so a mix-up shows
+const row = (e: PublicEvent, status: MyRegistration['status'] = 'registered'): MyRegistration => ({ id: e.id + 1000, version: 2, event: e, status })
 const ids = (list: { event: PublicEvent }[]) => list.map((item) => item.event.id)
 const states = (list: { state: string }[]) => list.map((item) => item.state)
 
@@ -87,8 +88,35 @@ describe('accountEvents', () => {
   })
 })
 
+/* A-25, spec §7.12 */
+describe('checkInOf: whose QR shows', () => {
+  const listed = (e: PublicEvent, status: MyRegistration['status'] = 'registered') => {
+    const { upcoming, past } = accountEvents([row(e, status)], NOW)
+    return [...upcoming, ...past].map(checkInOf)
+  }
+
+  it('registered for an in-person event, before it and while it is under way: the registration and its version', () => {
+    expect(listed(event(1, 24))).toEqual([{ id: 1001, version: 2 }])
+    expect(listed(event(1, -1))).toEqual([{ id: 1001, version: 2 }])
+  })
+
+  it('nobody else: online, waitlisted, ended or cancelled', () => {
+    expect(listed(event(1, 24, { format: 'online' }))).toEqual([null])
+    expect(listed(event(1, -1, { format: 'online' }))).toEqual([null])
+    expect(listed(event(1, 24), 'waitlisted')).toEqual([null])
+    expect(listed(event(1, -2))).toEqual([null])
+    expect(listed(event(1, 24, { status: 'cancelled' }))).toEqual([null])
+  })
+})
+
 describe('accountEventView', () => {
-  const item = { event: event(9, 24, { titleEn: 'Meet the industry', recordingUrl: null }), state: 'waitlisted' as const, position: 4 }
+  const item = {
+    event: event(9, 24, { titleEn: 'Meet the industry', recordingUrl: null }),
+    state: 'waitlisted' as const,
+    position: 4,
+    registration: { id: 1009, version: 1 },
+    qr: null,
+  }
 
   it('formats the date and time in Riyadh time, in the page’s language', () => {
     const view = accountEventView(item, 'ar')
@@ -113,7 +141,7 @@ describe('accountEventView', () => {
     expect(accountEventView(recorded, 'ar').recording).toBe(true)
   })
 
-  it('passes only what the list shows: no description, place or meeting details', () => {
-    expect(Object.keys(accountEventView(item, 'ar')).sort()).toEqual(['date', 'day', 'id', 'month', 'position', 'recording', 'startsAt', 'state', 'time', 'title', 'titleLang'])
+  it('passes only what the list shows: no description, place, meeting details or registration id', () => {
+    expect(Object.keys(accountEventView(item, 'ar')).sort()).toEqual(['date', 'day', 'id', 'month', 'position', 'qr', 'recording', 'startsAt', 'state', 'time', 'title', 'titleLang'])
   })
 })

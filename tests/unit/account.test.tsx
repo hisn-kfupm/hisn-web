@@ -199,6 +199,7 @@ const VIEW = (over: Partial<AccountEventView> = {}): AccountEventView => ({
   state: 'registered',
   position: null,
   recording: false,
+  qr: null,
   ...over,
 })
 
@@ -368,6 +369,36 @@ describe('MyEvents', () => {
     const recordings = screen.getAllByRole('link', { name: t('ar', 'event.watchRecording') })
     expect(recordings).toHaveLength(1)
     expect(recordings[0]).toHaveAttribute('href', '/ar/library#recording-7')
+  })
+})
+
+/* A-25, spec §7.12 */
+describe('MyEvents: the check-in QR', () => {
+  const SVG = '<svg viewBox="0 0 49 49"><path d="M4 4h7"/></svg>'
+
+  it.each(['ar', 'en'] as const)('shows the QR with its label, named for its event, on white (%s)', (locale) => {
+    render(<MyEvents locale={locale} upcoming={[VIEW({ qr: SVG })]} past={[]} />)
+    const qr = screen.getByRole('img', { name: t(locale, 'account.qr.label') })
+    expect(qr.querySelector('svg')).not.toBeNull()
+    expect(qr).toHaveAccessibleDescription('لقاء مع قادة القطاع')
+    expect(qr).toHaveClass('bg-white')
+    expect(screen.getByText(t(locale, 'account.qr.label'))).toBeVisible()
+    expect(screen.getByText(t(locale, 'account.qr.hint'))).toBeVisible()
+  })
+
+  it('an event without one shows no QR and no label', () => {
+    render(<MyEvents locale="ar" upcoming={[VIEW()]} past={[]} />)
+    expect(screen.queryByRole('img', { name: t('ar', 'account.qr.label') })).toBeNull()
+    expect(screen.queryByText(t('ar', 'account.qr.label'))).toBeNull()
+  })
+
+  it('cancelling the registration takes its QR away with it', async () => {
+    mocks.cancelAction.mockResolvedValue('cancelled')
+    const user = userEvent.setup()
+    render(<MyEvents locale="ar" upcoming={[VIEW({ qr: SVG })]} past={[]} />)
+    await user.click(screen.getByRole('button', { name: t('ar', 'register.cancel') }))
+    await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: t('ar', 'register.confirm.cancel.yes') }))
+    await waitFor(() => expect(screen.queryByRole('img', { name: t('ar', 'account.qr.label') })).toBeNull())
   })
 })
 

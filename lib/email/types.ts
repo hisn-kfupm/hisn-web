@@ -31,9 +31,16 @@ export type EventEmailData = {
   titleLang: Locale
 }
 
+/**
+ * The check-in QR of an in-person registration (A-25, spec §7.12): `cid:` and the attached image's contentId, and
+ * the account page, which shows the same QR when the email's images are off.
+ */
+export type CheckInEmail = { qrSrc: string; accountUrl: string }
+
 /* The templates' props, the same in both languages. Links come in built with the delivery's locale (D2-8). */
-export type ConfirmationProps = { name: string; event: EventEmailData; cancelUrl: string }
-export type PromotedProps = { name: string; event: EventEmailData; cancelUrl: string }
+/** checkIn: null for an online event */
+export type ConfirmationProps = { name: string; event: EventEmailData; cancelUrl: string; checkIn: CheckInEmail | null }
+export type PromotedProps = ConfirmationProps
 export type WaitlistJoinedProps = { name: string; event: EventEmailData; position: number; leaveUrl: string }
 export type CancelConfirmationProps = { name: string; event: EventEmailData; wasWaitlisted: boolean }
 export type EventCancelledProps = { name: string; event: EventEmailData }
