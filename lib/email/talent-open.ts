@@ -12,7 +12,8 @@ import { reportError } from '@/lib/monitoring/report'
   open. These rows are not among the outbox's transactional kinds, so nothing else sends them: they never go out while
   the form is closed, and never ahead of an email someone is waiting for.
 
-  A temporary failure leaves the row queued, and a later run tries it again, 3 attempts in all. An attempt whose answer
+  Three attempts at most, at about 10 minutes, 2 hours and 12 hours after queueing (ATTEMPT_AFTER_MINUTES): a temporary
+  failure leaves the row queued for the next one, so an outage of some hours costs nobody their email. An attempt whose answer
   was lost may have gone out, so never sending twice rests on two things. Each attempt is counted before it sends, and
   only one run can count it. And every attempt has the same idempotency key, which Resend honours for 24 hours: it
   answers a repeat without sending. So a row already tried is given up rather than tried after that.
@@ -22,7 +23,12 @@ type TalentRow = DeliveryRow & { attempts: number; error: string | null }
 
 /** the most rows one run sends; the next takes the rest */
 const LIMIT = 100
-const MAX_ATTEMPTS = 3
+/**
+ * How long after it was queued a row's first, second and third attempt may go; the next run after that makes it. The
+ * first is well under 10 minutes, so that the run after the one that queued the row makes it, even when it comes early.
+ */
+const ATTEMPT_AFTER_MINUTES = [5, 2 * 60, 12 * 60]
+const MAX_ATTEMPTS = ATTEMPT_AFTER_MINUTES.length
 /** a row tried less than this long ago may still be sending; the cron comes every 10 */
 const CLAIM_MINUTES = 5
 /** how long after it was queued a row may be tried again: within the 24 hours Resend keeps a key */
@@ -94,14 +100,18 @@ function report(why: string) {
   reportError(new Error(`talent email not sent: ${why}`), { level: 'error', tags: { kind: 'talent_open' } })
 }
 
-/** Queues the email for up to 100 people, then sends what is queued, oldest first: new rows and those to try again. */
+const minutesAgo = (minutes: number) => new Date(Date.now() - minutes * 60_000).toISOString()
+
+/** Queues the email for up to 100 people, then sends the rows whose next attempt is due, oldest first. */
 export async function sendTalentOpen(): Promise<void> {
   const db = supabaseProdService()
   const { error: queueError } = await db.rpc('queue_talent_open', { p_limit: LIMIT })
   if (queueError) throw queueError
 
-  const free = () => `attempted_at.is.null,attempted_at.lt."${new Date(Date.now() - CLAIM_MINUTES * 60_000).toISOString()}"`
-  const { data, error } = await db.from('email_deliveries').select('*').eq('kind', 'talent_open').eq('status', 'queued').or(free()).order('id').limit(LIMIT)
+  const free = () => `attempted_at.is.null,attempted_at.lt."${minutesAgo(CLAIM_MINUTES)}"`
+  // Chosen in the query, so rows still waiting never use up the limit. One with no attempt left is due to be given up.
+  const due = [...ATTEMPT_AFTER_MINUTES.map((after, attempts) => `and(attempts.eq.${attempts},created_at.lte."${minutesAgo(after)}")`), `attempts.gte.${MAX_ATTEMPTS}`].join()
+  const { data, error } = await db.from('email_deliveries').select('*').eq('kind', 'talent_open').eq('status', 'queued').or(free()).or(due).order('id').limit(LIMIT)
   if (error) throw error
 
   for (const row of data as TalentRow[]) {

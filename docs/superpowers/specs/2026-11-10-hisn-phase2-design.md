@@ -734,10 +734,10 @@ Local/CI: mail catcher. Previews: separate Resend key, only `EMAIL_ALLOWLIST` ad
 
 ### 10.7 "Your talent form is open"
 
-- **Once per person, ever**, after the first event they attended has ended. The cron queues and sends it, so it arrives within about 10 minutes of the end, or of the mark if that comes later.
+- **Once per person, ever**, after the first event they attended has ended. The cron queues and sends it, a run apart, so it arrives within about 20 minutes of the end, or of the mark if that comes later.
 - Never to anyone with a `talent_submission_log` row (submitted or withdrawn). Checked when queued and again just before sending.
 - Sent even to people who unsubscribed from announcements. Not sent to an address whose `email_unsubscribes` source is `bounce` or `complaint`.
-- **A temporary failure is tried again** by later cron runs, 3 attempts in all: a rate limit, a used-up quota, or trouble at Resend, on the network or in the database. Any other failure is final. The submission log and the bounce and complaint sources are checked again before each attempt.
+- **Three attempts at most**, at about 10 minutes, 2 hours and 12 hours after queueing. Only a temporary failure is tried again: a rate limit, a used-up quota, or trouble at Resend, on the network or in the database. Any other failure is final. The submission log and the bounce and complaint sources are checked again before each attempt.
 - **Never sent twice:** each attempt is counted before it is sent, and all use one idempotency key. Resend keeps a key for 24 hours, so a row already tried is given up 23 hours after it was queued.
 - Queued and sent only while the form is open (`TALENT_FORM_OPEN`, HR-8). When it opens, people who attended earlier get theirs on the next cron runs.
 - Links to `/{locale}/talent`, in the person's language.

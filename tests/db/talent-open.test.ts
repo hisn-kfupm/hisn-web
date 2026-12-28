@@ -69,11 +69,19 @@ async function row(email: string) {
 const tries = (address: string) => send.sendEmail.mock.calls.filter(([m]) => (m as OutgoingEmail).to === address) as [OutgoingEmail, string][]
 const sentTo = (address: string) => tries(address).map(([m]) => m)
 const cron = () => GET(new Request('http://localhost:3000/api/cron/flush-email', { headers: { authorization: `Bearer ${process.env.CRON_SECRET}` } }))
-/** the cron as it comes round 10 minutes later: this person's row is moved back in time instead of waiting */
-async function nextRun(person: Person, later = '10 minutes') {
-  await db.query('update email_deliveries set created_at = created_at - $2::interval, attempted_at = attempted_at - $2::interval where email = $1', [person.email, later])
+/** the cron `after` this long since these people's rows were queued: the rows are moved back in time instead of waiting */
+async function runAt(after: string, ...people: Person[]) {
+  await db.query(
+    `update email_deliveries set created_at = now() - $2::interval, attempted_at = attempted_at + (now() - $2::interval - created_at)
+      where kind = 'talent_open' and email = any($1)`,
+    [people.map((person) => person.email), after],
+  )
   expect((await cron()).status).toBe(200)
 }
+/** when the attempts are due, after queueing */
+const FIRST = '10 minutes'
+const SECOND = '2 hours'
+const THIRD = '12 hours'
 /** from now on, sending to this person throws each of these in turn, then works */
 function failFor(person: Person, ...errors: Error[]) {
   send.sendEmail.mockImplementation(async (m: OutgoingEmail) => {
@@ -113,9 +121,12 @@ describe('the cron, for the talent email', () => {
     expect(sentTo(person.email)).toEqual([])
   })
 
-  it.each(['ar', 'en'] as const)("the form open: queued and sent in the same run, in the person's language (%s), and once", async (locale) => {
+  it.each(['ar', 'en'] as const)("the form open: queued, then sent by the next run, in the person's language (%s), and once", async (locale) => {
     const person = await attendee(locale)
-    expect((await cron()).status).toBe(200)
+    await cron()
+    expect(await row(person.email)).toMatchObject({ status: 'queued', attempts: 0 })
+    expect(sentTo(person.email)).toEqual([])
+    await runAt(FIRST, person)
     expect(await row(person.email)).toEqual({ status: 'sent', attempts: 1, error: null, provider_message_id: 'msg' })
 
     const [email, ...more] = sentTo(person.email)
@@ -128,7 +139,7 @@ describe('the cron, for the talent email', () => {
     expect(email.headers).toBeUndefined()
     expect(email.attachments).toBeUndefined()
 
-    await nextRun(person)
+    await runAt(SECOND, person)
     expect(sentTo(person.email)).toHaveLength(1)
     expect(reportError).not.toHaveBeenCalled()
   })
@@ -137,6 +148,7 @@ describe('the cron, for the talent email', () => {
     vi.stubEnv('SITE_LOCALES', 'ar')
     const person = await attendee('en')
     await cron()
+    await runAt(FIRST, person)
     const [email] = sentTo(person.email)
     const html = await render(email.react)
     expect(email.subject).toBe(t('ar', 'email.talent_open.subject', { title: 'فعالية تجريبية' }))
@@ -174,7 +186,7 @@ describe('between queueing and sending', () => {
     const other = await attendee()
     expect(await queue()).toEqual(expect.arrayContaining([person.registrationId, other.registrationId]))
     await db.query('insert into talent_submission_log (user_id, submitted_at, withdrawn_at) values ($1, now(), $2)', [person.id, withdrawnAt])
-    await cron()
+    await runAt(FIRST, person, other)
     expect(sentTo(person.email)).toEqual([])
     expect(await row(person.email)).toMatchObject({ status: 'skipped' })
     expect(await row(other.email)).toMatchObject({ status: 'sent' })
@@ -189,22 +201,20 @@ describe('a failed send', () => {
     ['the database does not answer', Object.assign(new Error('TypeError: fetch failed'), { code: '' })],
     ['the database has no connection left', Object.assign(new Error('too many clients'), { code: '53300' })],
   ]
-  it.each(temporary)('temporary (%s): not again in the same run, sent by the next one under the same key', async (_what, error) => {
+  it.each(temporary)('temporary (%s): sent by the second attempt, under the same key', async (_what, error) => {
     const person = await attendee()
     failFor(person, error)
-    await cron()
+    await queue()
+    await runAt(FIRST, person)
     expect(await row(person.email)).toEqual({ status: 'queued', attempts: 1, error: error.message, provider_message_id: null })
-    await cron() // straight after: too soon
-    expect(tries(person.email)).toHaveLength(1)
-
-    await nextRun(person)
+    await runAt(SECOND, person)
     expect(await row(person.email)).toEqual({ status: 'sent', attempts: 2, error: null, provider_message_id: 'msg' })
     const keys = tries(person.email).map(([, key]) => key)
     expect(keys).toHaveLength(2)
     expect(keys[0]).toMatch(/^talent_open-\d+-/)
     expect(keys[1]).toBe(keys[0])
 
-    await nextRun(person)
+    await runAt(THIRD, person)
     expect(tries(person.email)).toHaveLength(2)
   })
 
@@ -212,9 +222,9 @@ describe('a failed send', () => {
   it('the key is the same at every attempt, and different for each person', async () => {
     const [one, two] = [await attendee(), await attendee()]
     send.sendEmail.mockRejectedValue(outage())
-    await cron()
-    await db.query("update email_deliveries set attempted_at = attempted_at - interval '10 minutes' where email = any($1)", [[one.email, two.email]])
-    await cron()
+    await queue()
+    await runAt(FIRST, one, two)
+    await runAt(SECOND, one, two)
     const [a, b] = [one, two].map((person) => tries(person.email).map(([, key]) => key))
     expect(a).toEqual([a[0], a[0]])
     expect(b).toEqual([b[0], b[0]])
@@ -224,14 +234,55 @@ describe('a failed send', () => {
   it('three attempts at most, then failed for good, and reported', async () => {
     const person = await attendee()
     failFor(person, outage(), outage(), outage())
-    await cron()
-    await nextRun(person)
+    await queue()
+    await runAt(FIRST, person)
+    await runAt(SECOND, person)
     expect(await row(person.email)).toMatchObject({ status: 'queued', attempts: 2 })
-    await nextRun(person)
+    await runAt(THIRD, person)
     expect(await row(person.email)).toMatchObject({ status: 'failed', attempts: 3, error: 'Resend: try again later' })
     expect(reportError).toHaveBeenCalledWith(expect.objectContaining({ message: 'talent email not sent: internal_server_error' }), { level: 'error', tags: { kind: 'talent_open' } })
-    await nextRun(person)
+    await runAt('13 hours', person)
     expect(tries(person.email)).toHaveLength(3)
+  })
+
+  it('the attempts come at about 10 minutes, 2 hours and 12 hours after queueing, and at no other run', async () => {
+    const person = await attendee()
+    send.sendEmail.mockRejectedValue(outage())
+    await cron()
+    const at: number[] = []
+    // the cron every 10 minutes, for 13 hours
+    for (let minutes = 10; minutes <= 13 * 60; minutes += 10) {
+      const before = tries(person.email).length
+      await runAt(`${minutes} minutes`, person)
+      if (tries(person.email).length > before) at.push(minutes)
+    }
+    expect(at).toEqual([10, 120, 720])
+  }, 30_000)
+
+  it('a run that comes a little early still makes the first attempt', async () => {
+    const person = await attendee()
+    await queue()
+    await runAt('9 minutes', person)
+    expect(await row(person.email)).toMatchObject({ status: 'sent', attempts: 1 })
+  })
+
+  // a run takes 100 rows at most, oldest first: rows waiting for their next attempt must not use them up
+  it('a hundred people waiting for a retry do not hold up someone new', async () => {
+    const waiting = await attendee()
+    const { rows } = await db.query<{ id: string }>(
+      `insert into email_deliveries (event_id, registration_id, kind, email, locale, attempts, created_at, attempted_at)
+       select $1, $2, 'talent_open', 'waiting-' || n || '@talentopen.local', 'ar', 1 + n % 2, now() - interval '1 hour', now() - interval '50 minutes'
+         from generate_series(1, 120) n returning id`,
+      [waiting.eventId, waiting.registrationId],
+    )
+    try {
+      const person = await attendee()
+      await queue()
+      await runAt(FIRST, person)
+      expect(await row(person.email)).toMatchObject({ status: 'sent' })
+    } finally {
+      await db.query('delete from email_deliveries where id = any($1)', [rows.map((r) => r.id)])
+    }
   })
 
   it.each([
@@ -242,21 +293,23 @@ describe('a failed send', () => {
   ])('permanent (%s): failed at once, never again', async (_what, error) => {
     const person = await attendee()
     failFor(person, error)
-    await cron()
+    await queue()
+    await runAt(FIRST, person)
     expect(await row(person.email)).toMatchObject({ status: 'failed', attempts: 1, error: error.message })
-    await nextRun(person)
+    await runAt(SECOND, person)
     expect(tries(person.email)).toHaveLength(1)
   })
 
   it.each(['bounce', 'complaint'])('an address that got a %s since the first attempt: skipped, never sent to', async (source) => {
     const person = await attendee()
     failFor(person, outage())
-    await cron()
+    await queue()
+    await runAt(FIRST, person)
     // the row may hold another spelling than the normalized one in email_unsubscribes
     const spelled = person.email.toUpperCase()
     await db.query('update email_deliveries set email = $2 where email = $1', [person.email, spelled])
     await db.query('select suppress_email($1, $2)', [person.email, source])
-    await nextRun({ ...person, email: spelled })
+    await runAt(SECOND, { ...person, email: spelled })
     expect(await row(spelled)).toMatchObject({ status: 'skipped' })
     expect(tries(person.email)).toHaveLength(1)
     expect(tries(spelled)).toHaveLength(0)
@@ -266,9 +319,10 @@ describe('a failed send', () => {
   it('an address that only left the announcements is still tried again', async () => {
     const person = await attendee()
     failFor(person, outage())
-    await cron()
+    await queue()
+    await runAt(FIRST, person)
     await db.query("insert into email_unsubscribes (email, source) values ($1, 'link')", [person.email])
-    await nextRun(person)
+    await runAt(SECOND, person)
     expect(await row(person.email)).toMatchObject({ status: 'sent' })
     await db.query('delete from email_unsubscribes where email = $1', [person.email])
   })
@@ -276,9 +330,10 @@ describe('a failed send', () => {
   it('submitted since the first attempt: skipped', async () => {
     const person = await attendee()
     failFor(person, outage())
-    await cron()
+    await queue()
+    await runAt(FIRST, person)
     await db.query('insert into talent_submission_log (user_id, submitted_at) values ($1, now())', [person.id])
-    await nextRun(person)
+    await runAt(SECOND, person)
     expect(await row(person.email)).toMatchObject({ status: 'skipped' })
     expect(tries(person.email)).toHaveLength(1)
   })
@@ -286,12 +341,13 @@ describe('a failed send', () => {
   it('the form closed since: waits until it opens again', async () => {
     const person = await attendee()
     failFor(person, outage())
-    await cron()
+    await queue()
+    await runAt(FIRST, person)
     flag.open = false
-    await nextRun(person)
+    await runAt(SECOND, person)
     expect(tries(person.email)).toHaveLength(1)
     flag.open = true
-    await nextRun(person)
+    await runAt('3 hours', person)
     expect(await row(person.email)).toMatchObject({ status: 'sent', attempts: 2 })
   })
 })
@@ -301,17 +357,19 @@ describe('never twice', () => {
   it('Resend holds the key for another content: the earlier attempt went out, so it counts as sent', async () => {
     const person = await attendee()
     failFor(person, new SendError('Resend: Unable to fetch data.', 'application_error'), new SendError('Resend: key used', 'invalid_idempotent_request'))
-    await cron()
-    await nextRun(person)
+    await queue()
+    await runAt(FIRST, person)
+    await runAt(SECOND, person)
     expect(await row(person.email)).toMatchObject({ status: 'sent', attempts: 2 })
-    await nextRun(person)
+    await runAt(THIRD, person)
     expect(tries(person.email)).toHaveLength(2)
   })
 
   it('the same answer to a first attempt is a failure: nothing of ours had gone', async () => {
     const person = await attendee()
     failFor(person, new SendError('Resend: key used', 'invalid_idempotent_request'))
-    await cron()
+    await queue()
+    await runAt(FIRST, person)
     expect(await row(person.email)).toMatchObject({ status: 'failed', attempts: 1 })
   })
 
@@ -319,8 +377,9 @@ describe('never twice', () => {
   it('a day later the key may be forgotten: failed without another attempt', async () => {
     const person = await attendee()
     failFor(person, outage())
-    await cron()
-    await nextRun(person, '23 hours 1 minute')
+    await queue()
+    await runAt(FIRST, person)
+    await runAt('23 hours 1 minute', person)
     expect(await row(person.email)).toMatchObject({ status: 'failed', attempts: 1 })
     expect(tries(person.email)).toHaveLength(1)
   })
@@ -328,7 +387,7 @@ describe('never twice', () => {
   it('but one queued a day ago and never attempted is sent', async () => {
     const person = await attendee()
     await queue()
-    await nextRun(person, '2 days')
+    await runAt('2 days', person)
     expect(await row(person.email)).toMatchObject({ status: 'sent', attempts: 1 })
   })
 
@@ -342,11 +401,12 @@ describe('never twice', () => {
       started()
       return new Promise(() => {})
     })
-    void cron()
+    await queue()
+    void runAt(FIRST, person)
     await sending
     expect(await row(person.email)).toMatchObject({ status: 'queued', attempts: 1 })
     send.sendEmail.mockResolvedValue({ id: 'msg' })
-    await nextRun(person)
+    await runAt(SECOND, person)
     expect(await row(person.email)).toMatchObject({ status: 'sent', attempts: 2 })
     const [first, second] = tries(person.email).map(([, key]) => key)
     expect(second).toBe(first)
@@ -356,7 +416,7 @@ describe('never twice', () => {
     const person = await attendee()
     await queue()
     await db.query("update email_deliveries set attempts = 3, attempted_at = now() where email = $1", [person.email])
-    await nextRun(person)
+    await runAt(SECOND, person)
     expect(await row(person.email)).toMatchObject({ status: 'failed', attempts: 3 })
     expect(tries(person.email)).toHaveLength(0)
   })
@@ -364,6 +424,7 @@ describe('never twice', () => {
   it('two runs sending at the same time: one attempt', async () => {
     const people = [await attendee(), await attendee(), await attendee()]
     await queue()
+    await db.query("update email_deliveries set created_at = now() - interval '10 minutes' where email = any($1)", [people.map((person) => person.email)])
     await Promise.all([cron(), cron(), cron()])
     for (const person of people) {
       expect(tries(person.email)).toHaveLength(1)
