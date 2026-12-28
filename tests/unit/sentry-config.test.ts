@@ -55,8 +55,30 @@ it('the old browser file name, which Turbopack ignores, is not used', () => {
   expect(existsSync('sentry.client.config.ts')).toBe(false)
 })
 
-describe('.env.example', () => {
-  it.each(['NEXT_PUBLIC_SENTRY_DSN', 'SENTRY_AUTH_TOKEN', 'SENTRY_ORG', 'SENTRY_PROJECT'])('names %s and holds no value for it', (name) => {
-    expect(readFileSync('.env.example', 'utf8')).toMatch(new RegExp(`^${name}=$`, 'm'))
+describe('where the values live', () => {
+  const read = (path: string) => readFileSync(path, 'utf8').replace(/^\s*#.*\n/gm, '')
+
+  it('.env.example names the DSN without a value, and not the upload token, which the app never reads', () => {
+    const example = read('.env.example')
+    expect(example).toMatch(/^NEXT_PUBLIC_SENTRY_DSN=$/m)
+    expect(example).not.toContain('SENTRY_AUTH_TOKEN')
+  })
+
+  // the `production` environment gives its secrets to runs from main only, after the owner's review
+  it('only the step that builds production gets the token', () => {
+    const main = read('.github/workflows/main.yml')
+    const [deploy, ...others] = main.split(/^ {2}(?=[\w-]+:\n)/m).filter((job) => job.includes('SENTRY_AUTH_TOKEN'))
+    expect(others).toEqual([])
+    expect(deploy).toMatch(/^deploy:\n/)
+    expect(deploy).toMatch(/^ {4}environment: production$/m)
+    const steps = deploy.split(/^ {6}- /m).filter((step) => step.includes('SENTRY_AUTH_TOKEN'))
+    expect(steps).toHaveLength(1)
+    expect(steps[0]).toContain('run: vercel build --prod')
+    expect(steps[0]).toContain('SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}')
+    expect(steps[0]).toMatch(/SENTRY_ORG: .+\n\s+SENTRY_PROJECT: .+/)
+  })
+
+  it('no pull request job sees it', () => {
+    expect(read('.github/workflows/pr.yml')).not.toContain('SENTRY')
   })
 })

@@ -4,7 +4,9 @@
 # - Repository secret DEV_DB_URL: the hisn-dev connection string (Session pooler, IPv4). It reaches hisn-dev only, which
 #   the developers can already reach, so migrate-dev needs no Supabase access token.
 # - Environment `production` only (main only, owner review): SUPABASE_ACCESS_TOKEN (reaches every org, prod and talent
-#   included), PROD_PROJECT_REF, PROD_DB_PASSWORD, VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID.
+#   included), PROD_PROJECT_REF, PROD_DB_PASSWORD, VERCEL_TOKEN, VERCEL_ORG_ID, VERCEL_PROJECT_ID,
+#   SENTRY_AUTH_TOKEN (uploads source maps; not in Vercel, so no preview build gets it).
+# Variables, not secret: SENTRY_ORG and SENTRY_PROJECT, the slugs in Sentry's addresses.
 # Talent migrations are not here: the owner applies talent/migrations to hisn-talent by hand.
 #
 # Supabase CLI 3: `db push` targets the local stack unless given --remote, and on a hosted database it applies nothing
@@ -87,5 +89,11 @@ jobs:
 
       - run: npm install --global vercel@65.15.0
       - run: vercel pull --yes --environment=production --token="$VERCEL_TOKEN"
-      - run: vercel build --prod --token="$VERCEL_TOKEN"
+      # The only step that gets the Sentry token (A-15): next.config.ts uploads the source maps with it
+      - name: Build
+        env:
+          SENTRY_AUTH_TOKEN: ${{ secrets.SENTRY_AUTH_TOKEN }}
+          SENTRY_ORG: ${{ vars.SENTRY_ORG }}
+          SENTRY_PROJECT: ${{ vars.SENTRY_PROJECT }}
+        run: vercel build --prod --token="$VERCEL_TOKEN"
       - run: vercel deploy --prebuilt --prod --token="$VERCEL_TOKEN"
