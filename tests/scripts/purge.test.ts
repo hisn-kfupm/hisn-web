@@ -8,7 +8,7 @@ import { createClient, type SupabaseClient } from '@supabase/supabase-js'
 import type pg from 'pg'
 import { afterAll, afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest'
 import { purgeExpired, purgeOrphans, purgeUser } from '@/scripts/purge-talent'
-import { createUser, pgAdmin } from '@/tests/db/helpers'
+import { addRegistration, createEvent, createUser, pgAdmin } from '@/tests/db/helpers'
 import { SEED } from '@/tests/fixtures/seed'
 
 const BUCKET = 'talent-cvs'
@@ -30,7 +30,9 @@ let talent: pg.Client
 let prod: pg.Client
 let files: SupabaseClient
 let uploaded: string[] = []
+let addresses: string[] = []
 let people: string[] = []
+let events: number[] = []
 let seedRows: { entries: unknown; log: unknown }
 
 async function upload(path: string, age?: string) {
@@ -58,6 +60,7 @@ const backdate = (user: { id: string }, age: string) =>
 async function person(opts: Parameters<typeof createUser>[0] = {}) {
   const user = await createUser(opts)
   people.push(user.id)
+  addresses.push(user.email)
   return user
 }
 /** a copy of user(3)'s submission for someone else, under `email` */
@@ -87,6 +90,11 @@ beforeEach(async () => {
 
 // the seed goes back as it was: other tests read it
 afterEach(async () => {
+  await db.query(`delete from public.email_deliveries where kind = 'talent_open' and (email = any($1) or registration_id in (select id from public.registrations where user_id = any($2::uuid[])))`,
+    [[u1.email, u2.email, u3.email, ...addresses], people])
+  await db.query('delete from public.events where id = any($1)', [events])
+  addresses = []
+  events = []
   await db.query('delete from public.talent_entries where user_id = any($1::uuid[])', [[...SEED_IDS, ...people]])
   await db.query('delete from public.talent_submission_log where user_id = any($1::uuid[])', [SEED_IDS])
   await db.query('insert into public.talent_entries overriding system value select * from jsonb_populate_recordset(null::public.talent_entries, $1)', [JSON.stringify(seedRows.entries)])
@@ -180,6 +188,100 @@ describe('purgeUser', () => {
     for (let i = 0; i < paths.length; i += 20) await Promise.all(paths.slice(i, i + 20).map((path) => upload(path)))
     expect(await purgeUser(talent, prod, files, { email: user.email, apply: true })).toEqual({ people: 1, rows: 0, files: 101 })
     expect(await existing(paths)).toEqual([])
+  })
+})
+
+describe('the "your talent form is open" email (A-27) after a purge', () => {
+  /** marks them as attended at an event that has ended, which is what makes the site send the email */
+  async function attend(user: { id: string }) {
+    const event = await createEvent({ startsIn: '-1 day' })
+    events.push(event)
+    const registration = await addRegistration(user.id, event)
+    await db.query(`update public.registrations set attended_at = now(), attended_via = 'door' where id = $1`, [registration])
+    return registration
+  }
+  /** the registrations the site would queue the email for now; queues nothing */
+  async function wouldEmail(): Promise<number[]> {
+    await db.query('begin')
+    try {
+      return (await db.query<{ id: string }>('select public.queue_talent_open(100000) as id')).rows.map((row) => Number(row.id))
+    } finally {
+      await db.query('rollback')
+    }
+  }
+  const talentEmails = async (...emails: string[]) =>
+    (await db.query<{ email: string; status: string }>(`select email, status from public.email_deliveries where kind = 'talent_open' and email = any($1) order by email`, [emails])).rows
+
+  it('someone purged on request who attends later gets no email; others still do', async () => {
+    const [purged, other] = [await person(), await person()]
+    await submit(purged, purged.email)
+    await purgeUser(talent, prod, files, { email: purged.email, apply: true })
+    const [purgedRegistration, otherRegistration] = [await attend(purged), await attend(other)]
+    const queued = await wouldEmail()
+    expect(queued).toContain(otherRegistration)
+    expect(queued).not.toContain(purgedRegistration)
+    expect(await talentEmails(purged.email, other.email)).toEqual([{ email: purged.email, status: 'skipped' }])
+    expect(await state(purged)).toEqual({ rows: 0, log: 0 })
+  })
+
+  it('nor someone who expired, attended before the purge, or only uploaded a CV', async () => {
+    const [expired, uploader] = [await person(), await person()]
+    await submit(expired, expired.email)
+    await backdate(expired, '2 months')
+    await upload(newCv(uploader))
+    const registrations = [await attend(expired), await attend(uploader)]
+    await purgeExpired(talent, prod, files, { months: 1, apply: true })
+    await purgeUser(talent, prod, files, { email: uploader.email, apply: true })
+    const queued = await wouldEmail()
+    for (const registration of registrations) expect(queued).not.toContain(registration)
+  })
+
+  it('an email already waiting is stopped, under an earlier address too; one already sent stays as it was', async () => {
+    const [waiting, moved, done] = [await person(), await person(), await person()]
+    for (const [user, status] of [[waiting, 'queued'], [moved, 'queued'], [done, 'sent']] as const) {
+      await submit(user, user.email)
+      await db.query(`insert into public.email_deliveries (registration_id, kind, email, status) values ($1, 'talent_open', $2, $3)`, [await attend(user), user.email, status])
+    }
+    const now = `now-${moved.email}`
+    addresses.push(now)
+    await db.query('update public.talent_entries set email = $2 where user_id = $1', [moved.id, now])
+    await db.query('update public.profiles set email = $2 where id = $1', [moved.id, now])
+    await db.query('update auth.users set email = $2 where id = $1', [moved.id, now])
+    for (const email of [waiting.email, now, done.email]) await purgeUser(talent, prod, files, { email, apply: true })
+    const status = Object.fromEntries((await talentEmails(waiting.email, moved.email, done.email)).map((row) => [row.email, row.status]))
+    expect(status).toEqual({ [waiting.email]: 'skipped', [moved.email]: 'skipped', [done.email]: 'sent' })
+  })
+
+  it('still no email after they change their address', async () => {
+    const user = await person()
+    await submit(user, user.email)
+    const registration = await attend(user)
+    await purgeUser(talent, prod, files, { email: user.email, apply: true })
+    await db.query('update public.profiles set email = $2 where id = $1', [user.id, `new-${user.email}`])
+    expect(await wouldEmail()).not.toContain(registration)
+  })
+
+  it('nor when their account was deleted before the purge and they come back with the same address', async () => {
+    const before = await person()
+    await submit(before, before.email.toUpperCase())
+    await db.query('delete from auth.users where id = $1', [before.id])
+    await purgeUser(talent, prod, files, { email: before.email, apply: true })
+    const registration = await attend(await person({ email: before.email }))
+    expect(await wouldEmail()).not.toContain(registration)
+  })
+
+  it('records nothing in a dry run, after a failure, or for someone who sent new answers meanwhile', async () => {
+    await purgeUser(talent, prod, files, { email: u1.email, apply: false })
+    const failing = Object.create(prod) as pg.Client
+    failing.query = ((sql: string, values?: unknown[]) =>
+      /delete from/.test(sql) ? Promise.reject(new Error('prod is down')) : prod.query(sql, values)) as typeof prod.query
+    await expect(purgeUser(talent, failing, files, { email: u1.email, apply: true })).rejects.toThrow('prod is down')
+    const during = client(SERVICE_KEY, async (input, init) => {
+      if (init?.method === 'DELETE') await submit(u3, u3.email)
+      return fetch(input, init)
+    })
+    await purgeUser(talent, prod, during, { email: u3.email, apply: true })
+    expect(await talentEmails(u1.email, u3.email)).toEqual([])
   })
 })
 

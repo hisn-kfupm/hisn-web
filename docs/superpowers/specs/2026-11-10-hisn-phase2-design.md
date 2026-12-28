@@ -10,6 +10,7 @@
 ### Changes in revision 2.6 (2026-12-28)
 
 1. **Retention is two years** after a person's last update: their latest submission, edit or withdrawal (§7.10, §9.5). Revision 2 had left it open (its item 7).
+2. **A purged person never gets the "your talent form is open" email:** the purge marks it as handled in `hisn-prod` (§9.5, §10.7). Their data in `hisn-talent` is fully deleted.
 
 ### Changes in revision 2.5 (2026-12-27)
 
@@ -599,7 +600,7 @@ Unique (`event_id`, `user_id`); re-joining reuses the row. Access: user reads ow
 | `kind` | text not null | `announcement` / `confirmation` / `promoted` / `waitlist_joined` / `cancel_confirmation` / `event_cancelled` / `event_changed` / `talent_open` (one per address, unique index) |
 | `email` | text not null | |
 | `locale` | text not null default `ar` | `ar` / `en`: the language the email is rendered in, snapshotted when the row is queued (§10.6) |
-| `status` | text not null | `queued` / `sent` / `failed` / `skipped` (unsubscribed between snapshot and send) |
+| `status` | text not null | `queued` / `sent` / `failed` / `skipped` (unsubscribed between snapshot and send; for `talent_open` also a purged person, §9.5) |
 | `provider_message_id`, `batch_key`, `error` | text null | |
 | `created_at`, `attempted_at` | timestamptz | |
 | `attempts` | int not null default 0 | `talent_open` only: attempts so far, 3 at most (§10.7) |
@@ -659,6 +660,7 @@ Access: `anon` (the site's write-only key) INSERT only. Nothing else for `anon`/
   - `--orphans`: deletes CV files older than 24 hours that no submission refers to.
   - `--expired` deletes CV files too. Files are deleted through the storage API: deleting their database rows would leave the files behind.
   - Dry run by default; `--apply` deletes.
+  - `--user` and `--expired` also record each person's `talent_open` email in `hisn-prod` as `skipped`, in the same transaction that deletes the log row, so it is never sent (§10.7). That row in `email_deliveries` holds the address, and nothing they answered. Nothing about the person stays in `hisn-talent`.
 - Full account deletion requests are handled by the owner in the Supabase dashboard.
 
 ## 10. Email
@@ -740,6 +742,7 @@ Local/CI: mail catcher. Previews: separate Resend key, only `EMAIL_ALLOWLIST` ad
 
 - **Once per person, ever**, after the first event they attended has ended. The cron queues and sends it, a run apart, so it arrives within about 20 minutes of the end, or of the mark if that comes later.
 - Never to anyone with a `talent_submission_log` row (submitted or withdrawn). Checked when queued and again just before sending.
+- Never to anyone whose talent data was purged: the purge deletes the log row, and leaves a `skipped` `talent_open` row for their addresses in its place. It stops one that is still queued (§9.5).
 - Sent even to people who unsubscribed from announcements. Not sent to an address whose `email_unsubscribes` source is `bounce` or `complaint`.
 - **Three attempts at most**, at about 10 minutes, 2 hours and 12 hours after queueing. Only a temporary failure is tried again: a rate limit, a used-up quota, or trouble at Resend, on the network or in the database. Any other failure is final. The submission log and the bounce and complaint sources are checked again before each attempt.
 - **Valid attendance, checked again before each attempt:** if the mark was undone or the event cancelled, nothing is sent (someone who also attended another event gets the email about that one). They can still get it if they are marked again. One exception, so that nobody gets two: when an earlier attempt's answer was lost, it may have gone out, so they must be marked again within those 23 hours.

@@ -4,6 +4,8 @@
 
 **What it deletes:** talent rows and log rows, and CV files through Supabase Storage. **There is no undo.** Every command only counts until you add `--apply`.
 
+**What it leaves:** for each purged person (`--user`, `--expired`), a record in hisn-prod's `email_deliveries` that their "your talent form is open" email is already handled, so the site never sends it, even if they attend an event later. It holds their address and nothing they answered. They can still open the form themselves.
+
 It doesn't delete the person's account, profile or registrations. For a full account deletion, run `--user` first, then delete the account in the Supabase dashboard.
 
 ## Set up, once
@@ -22,7 +24,7 @@ First make sure that the request really comes from that person: it was sent from
 npx tsx scripts/purge-talent.ts --user <email>
 ```
 
-It prints `would delete 1 people, 2 rows, 2 files …`. `rows` is every time they submitted or withdrew. `0 people` means that the address is on no submission, and that no account with it uploaded a CV: check the spelling. More than `1 people` means that the address was used by more than one account; all of them would be deleted.
+It prints `would delete 1 people, 2 rows, 2 files …`. `rows` is every time they submitted or withdrew. `0 people` means that the address is on no submission, and that no account with it uploaded a CV: check the spelling. (With `--apply` an account that has no talent data still gets the email record.) More than `1 people` means that the address was used by more than one account; all of them would be deleted.
 
 If the counts make sense, delete:
 

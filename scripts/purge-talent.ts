@@ -1,5 +1,6 @@
 /**
  * Deletes people's data from قاعدة المواهب, for the owner only (A-13, spec §9.5): talent rows, CV files and log rows.
+ * It also marks their "your talent form is open" email (A-27) as handled in hisn-prod, so the site never sends it.
  *
  *   npx tsx scripts/purge-talent.ts --user <email> [--apply]   one person, on request
  *   npx tsx scripts/purge-talent.ts --orphans [--apply]        CVs uploaded over 24 hours ago and never submitted
@@ -57,7 +58,7 @@ export async function purgeOrphans(t: pg.Client, f: SupabaseClient, opts: { appl
  */
 async function purgePeople(t: pg.Client, p: pg.Client, f: SupabaseClient, people: string[], apply: boolean): Promise<Purged> {
   await checkBucket(f)
-  const { rows } = await t.query<{ id: string; user_id: string }>('select id, user_id from public.talent_entries where user_id = any($1::uuid[])', [people])
+  const { rows } = await t.query<{ id: string; user_id: string; email: string | null }>('select id, user_id, email from public.talent_entries where user_id = any($1::uuid[])', [people])
   const { rows: files } = await t.query<{ name: string; user_id: string }>(
     `select name, split_part(name, '/', 1) as user_id from storage.objects where bucket_id = $1 and split_part(name, '/', 1) = any($2::text[])`,
     [CV_BUCKET, people])
@@ -69,11 +70,40 @@ async function purgePeople(t: pg.Client, p: pg.Client, f: SupabaseClient, people
       const back = await t.query<{ user_id: string }>('select distinct user_id from public.talent_entries where user_id = any($1::uuid[])', [people])
       const stayed = new Set(back.rows.map((row) => row.user_id))
       // committed inside: if it fails, the talent rows come back
-      await transaction(p, () =>
-        p.query('delete from public.talent_submission_log where user_id = any($1::uuid[])', [people.filter((id) => !stayed.has(id))]))
+      await transaction(p, async () => {
+        const gone = people.filter((id) => !stayed.has(id))
+        await suppressTalentEmail(p, gone, rows.filter((row) => row.email !== null && !stayed.has(row.user_id)))
+        await p.query('delete from public.talent_submission_log where user_id = any($1::uuid[])', [gone])
+      })
     })
   }
   return { people: new Set([...rows, ...files].map((row) => row.user_id)).size, rows: rows.length, files: files.length }
+}
+
+/**
+ * The log row is what kept the site from sending "your talent form is open" to someone who had answered (spec §10.7).
+ * In its place goes a talent_open row that is already `skipped`, for every address the person is known by: the site
+ * sends that email once per address and per person, whatever became of the first. One still waiting is stopped; one
+ * already sent, failed or skipped stays as it was.
+ */
+async function suppressTalentEmail(p: pg.Client, people: string[], submitted: { user_id: string; email: string | null }[]): Promise<void> {
+  const why = 'talent data purged'
+  await p.query(
+    `update public.email_deliveries d set status = 'skipped', error = $2
+       from public.registrations r
+      where r.id = d.registration_id and r.user_id = any($1::uuid[]) and d.kind = 'talent_open' and d.status = 'queued'`, [people, why])
+  // the registration, when there is one, still names the person after a change of address
+  await p.query(
+    `insert into public.email_deliveries (registration_id, kind, email, status, error)
+     select min(r.id), 'talent_open', known.email, 'skipped', $4
+       from (select user_id, lower(trim(email)) as email from unnest($2::uuid[], $3::text[]) as s(user_id, email)
+             union select id, lower(trim(email)) from public.profiles where id = any($1::uuid[])
+             union select id, lower(trim(email)) from auth.users where id = any($1::uuid[]) and email is not null) as known
+       left join public.registrations r on r.user_id = known.user_id
+      group by known.email
+     on conflict ((lower(trim(email)))) where kind = 'talent_open'
+     do update set status = excluded.status, error = excluded.error where email_deliveries.status = 'queued'`,
+    [people, submitted.map((row) => row.user_id), submitted.map((row) => row.email), why])
 }
 
 /**

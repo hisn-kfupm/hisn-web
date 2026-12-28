@@ -1144,7 +1144,7 @@ export async function exportTalent(talent: pg.Client, prod: pg.Client, files: Su
 ## A-13 · Talent purge script (plan T21)
 
 **Changed 27 Dec:** also deletes CV files, and files never submitted.
-**Changed 28 Dec:** the retention period is set: 24 months after a person's last update.
+**Changed 28 Dec:** the retention period is set: 24 months after a person's last update. A purge also records the person's `talent_open` email (A-27) as `skipped` in `hisn-prod`, so it is never sent (spec §9.5).
 
 **Build:** Deletion of talent records and their CV files: per person on request, periodic expiry after the retention period, and leftover uploads. Dry run by default.
 
