@@ -10,6 +10,7 @@ import ArConfirmation from '@/lib/email/templates/ar/Confirmation'
 import ArEventCancelled from '@/lib/email/templates/ar/EventCancelled'
 import ArEventChanged from '@/lib/email/templates/ar/EventChanged'
 import ArPromoted from '@/lib/email/templates/ar/Promoted'
+import ArTalentOpen from '@/lib/email/templates/ar/TalentOpen'
 import ArWaitlistJoined from '@/lib/email/templates/ar/WaitlistJoined'
 import EnAnnouncement from '@/lib/email/templates/en/Announcement'
 import EnCancelConfirmation from '@/lib/email/templates/en/CancelConfirmation'
@@ -17,6 +18,7 @@ import EnConfirmation from '@/lib/email/templates/en/Confirmation'
 import EnEventCancelled from '@/lib/email/templates/en/EventCancelled'
 import EnEventChanged from '@/lib/email/templates/en/EventChanged'
 import EnPromoted from '@/lib/email/templates/en/Promoted'
+import EnTalentOpen from '@/lib/email/templates/en/TalentOpen'
 import EnWaitlistJoined from '@/lib/email/templates/en/WaitlistJoined'
 import { DELIVERY_KINDS, type CheckInEmail, type DeliveryKind, type EventEmailData } from '@/lib/email/types'
 import type { Locale } from '@/lib/i18n/locale'
@@ -39,9 +41,9 @@ const event: EventEmailData = {
 }
 const online = { format: 'online', location: null, meetingUrl: 'https://meet.example/abc' } as const
 const enEvent: EventEmailData = { ...event, title: 'Cyber workshop', url: 'https://x.test/en/events/7', titleLang: 'en' }
-const LINKS: Record<Locale, { event: EventEmailData; cancelUrl: string; unsubscribeUrl: string }> = {
-  ar: { event, cancelUrl: 'https://x.test/ar/registrations/cancel?t=abc', unsubscribeUrl: 'https://x.test/ar/unsubscribe?t=abc' },
-  en: { event: enEvent, cancelUrl: 'https://x.test/en/registrations/cancel?t=abc', unsubscribeUrl: 'https://x.test/en/unsubscribe?t=abc' },
+const LINKS: Record<Locale, { event: EventEmailData; cancelUrl: string; unsubscribeUrl: string; talentUrl: string }> = {
+  ar: { event, cancelUrl: 'https://x.test/ar/registrations/cancel?t=abc', unsubscribeUrl: 'https://x.test/ar/unsubscribe?t=abc', talentUrl: 'https://x.test/ar/talent' },
+  en: { event: enEvent, cancelUrl: 'https://x.test/en/registrations/cancel?t=abc', unsubscribeUrl: 'https://x.test/en/unsubscribe?t=abc', talentUrl: 'https://x.test/en/talent' },
 }
 const NAME = 'علي أحمد'
 
@@ -54,6 +56,7 @@ const TEMPLATES = {
     event_cancelled: ArEventCancelled,
     event_changed: ArEventChanged,
     announcement: ArAnnouncement,
+    talent_open: ArTalentOpen,
   },
   en: {
     confirmation: EnConfirmation,
@@ -63,13 +66,14 @@ const TEMPLATES = {
     event_cancelled: EnEventCancelled,
     event_changed: EnEventChanged,
     announcement: EnAnnouncement,
+    talent_open: EnTalentOpen,
   },
 }
 
 /** one email of each kind, with sample props, for any event */
 function email(kind: DeliveryKind, locale: Locale, e: EventEmailData = LINKS[locale].event, checkIn: CheckInEmail | null = null): ReactElement {
   const T = TEMPLATES[locale]
-  const { cancelUrl, unsubscribeUrl } = LINKS[locale]
+  const { cancelUrl, unsubscribeUrl, talentUrl } = LINKS[locale]
   switch (kind) {
     case 'confirmation':
       return <T.confirmation name={NAME} event={e} cancelUrl={cancelUrl} checkIn={checkIn} />
@@ -85,6 +89,8 @@ function email(kind: DeliveryKind, locale: Locale, e: EventEmailData = LINKS[loc
       return <T.event_changed name={NAME} event={e} cancelUrl={cancelUrl} />
     case 'announcement':
       return <T.announcement event={e} unsubscribeUrl={unsubscribeUrl} />
+    case 'talent_open':
+      return <T.talent_open name={NAME} event={e} talentUrl={talentUrl} />
   }
 }
 
@@ -275,6 +281,26 @@ describe('email templates', () => {
         expect((await render(email(kind, locale))).includes(shown(locale, 'email.greeting')), `${kind} ${locale}`).toBe(kind !== 'announcement')
       }
     }
+  })
+
+  /* A-27, spec §10.7 */
+  it.each(['ar', 'en'] as const)('TalentOpen links to the talent page it is given, and has no unsubscribe link (%s)', async (locale) => {
+    const element = email('talent_open', locale)
+    const html = await render(element)
+    expect(html).toContain(`href="${LINKS[locale].talentUrl}"`)
+    expect(html).toContain(shown(locale, 'email.talent_open.open'))
+    expect(html).toContain(shown(locale, 'email.talent_open.heading'))
+    expect(html).not.toContain('unsubscribe')
+    expect(await render(element, { plainText: true })).toContain(LINKS[locale].talentUrl)
+  })
+
+  it('en/TalentOpen isolates an Arabic name inside the English text, and marks a fallback Arabic title', async () => {
+    // no presenter, so only the name can match
+    const html = await render(<EnTalentOpen name="علي أحمد" event={{ ...enEvent, presenter: null, title: 'ورشة الأمن السيبراني', titleLang: 'ar' }} talentUrl={LINKS.en.talentUrl} />)
+    expect(html).toMatch(/<bdi[^>]*>علي أحمد<\/bdi>/)
+    const tag = tagAround(html, 'ورشة الأمن السيبراني')
+    expect(tag).toContain('lang="ar"')
+    expect(tag).toContain('dir="rtl"')
   })
 
   it('every subject carries the title, on one line, in both languages', () => {
