@@ -11,6 +11,8 @@ import { localeOfPath } from '@/lib/i18n/paths'
 */
 const DEPARTMENT = /^\/(?:(?:ar|en)\/)?departments\/([^/]+)\/?$/
 const EVENT = /^\/(?:(?:ar|en)\/)?events\/([^/]+)\/?$/
+const ATTEND = /^\/(?:ar|en)\/events\/([^/]+)\/attend\/?$/
+const SCREEN = /^\/(?:ar|en)\/attend\/screen\/?$/
 const ID = /^\d+$/
 
 /**
@@ -31,4 +33,18 @@ export async function isMissingPage(pathname: string, eventExists: (id: number) 
   const event = EVENT.exec(pathname)
   if (event) return !ID.test(event[1]) || !(await eventExists(Number(event[1])))
   return false
+}
+
+type AttendanceLookups = {
+  /** a published or cancelled online event */
+  onlineEventExists: (id: number) => Promise<boolean>
+  /** the ?t= of a QR screen's link opens one */
+  screenWorks: (token: string | null) => Promise<boolean>
+}
+
+/** true for /events/<id that isn't an online event>/attend and /attend/screen with a link that shows nothing (A-26) */
+export async function isMissingAttendance({ pathname, searchParams }: Pick<URL, 'pathname' | 'searchParams'>, lookups: AttendanceLookups): Promise<boolean> {
+  const event = ATTEND.exec(pathname)
+  if (event) return !ID.test(event[1]) || !(await lookups.onlineEventExists(Number(event[1])))
+  return SCREEN.test(pathname) && !(await lookups.screenWorks(searchParams.get('t')))
 }

@@ -1,14 +1,15 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
-import { eventExists } from '@/lib/events/queries'
+import { eventExists, onlineEventExists } from '@/lib/events/queries'
 import { DEFAULT_LOCALE, isLocale } from '@/lib/i18n/locale'
-import { isMissingPage, notFoundPath } from '@/lib/routing/missing'
+import { isMissingAttendance, isMissingPage, notFoundPath } from '@/lib/routing/missing'
 
 /*
   Every request, in this order (dev-2 D2-4):
   1. Locale redirect: '/' and every path without /ar or /en go to their Arabic address, query kept.
      /admin, /api, /_next and public files (the last segment has a '.') keep their address.
-  2. Real 404s for department and event pages that don't exist (dev-1 D1-9 and D1-11). A page under
+  2. Real 404s for department and event pages that don't exist (dev-1 D1-9 and D1-11), and for attendance pages
+     and QR screens that don't (A-26). A page under
      Cache Components starts its 200 response before notFound() can run, so this answers first: a
      missing page is rewritten to a path with no page, which is served as the 404 page in the
      address's language with a 404 status, while the address bar keeps the requested URL.
@@ -51,10 +52,16 @@ async function refreshSession(request: NextRequest): Promise<NextResponse> {
   return response
 }
 
+/** loaded only for a QR screen: it reads serverEnv(), which no other page's request should depend on here */
+async function screenWorks(token: string | null): Promise<boolean> {
+  const { screenEvent } = await import('@/lib/attendance/online')
+  return (await screenEvent(token)) !== null
+}
+
 export async function proxy(request: NextRequest) {
   const arabic = localeRedirect(request)
   if (arabic) return NextResponse.redirect(arabic)
-  if (await isMissingPage(request.nextUrl.pathname, eventExists)) {
+  if ((await isMissingPage(request.nextUrl.pathname, eventExists)) || (await isMissingAttendance(request.nextUrl, { onlineEventExists, screenWorks }))) {
     return NextResponse.rewrite(new URL(notFoundPath(request.nextUrl.pathname), request.url))
   }
   return refreshSession(request)
