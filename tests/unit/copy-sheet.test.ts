@@ -20,8 +20,8 @@ const MARKER = '«مؤقت»'
 const strip = (s: string) => s.replace(/\s?«مؤقت»/g, '')
 
 const STUDENT_ONLY = [
-  'meta.description', 'brand.about', 'signin.personalHint', 'signin.institutionalWarning', 'talent.what.body',
-  'home.talent.body', 'home.verbs.1.line', 'home.verbs.3.line', 'dept.SECTOR_AWARENESS.summary',
+  'meta.description', 'brand.about', 'signin.personalHint', 'signin.institutionalWarning',
+  'home.verbs.1.line', 'home.verbs.3.line', 'dept.SECTOR_AWARENESS.summary',
   'dept.SECTOR_AWARENESS.description', 'dept.CAREER_READINESS.description', 'dept.DATA_ANALYSIS.description',
 ]
 
