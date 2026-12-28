@@ -842,7 +842,7 @@ Tokens; announcement rules table (§10.2); audience dedup and language; Riyadh f
 
 ### Scripts
 
-- `export-talent`: `.xlsx` opens; columns = profile columns + one per field in `lib/talent/fields.ts` + consent version, consent language (Arabic / English) and consented at, plus attended events, contact permission and CV file; row count = latest-per-person minus withdrawals; Arabic and English round-trip; labels from data files.
+- `export-talent`: a UTF-8 `.csv` with a byte order mark; columns = profile columns + one per field in `lib/talent/fields.ts` + consent version, consent language (Arabic / English) and consented at, plus attended events, contact permission and CV file; row count = latest-per-person minus withdrawals; Arabic and English round-trip; labels from data files.
 - `purge-talent`: dry run changes nothing; `--expired` refuses while retention is null; `--apply` deletes only expired; `--user` only that person.
 
 ### Lint and build
