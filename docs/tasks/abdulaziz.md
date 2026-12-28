@@ -1299,7 +1299,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ kind: string }>
 **Build:** Sentry for client and server with request bodies, replays and form fields excluded. Replace the body of `reportError` so critical sign-in failures alert you. Then prepare production for the switch.
 
 **Files:**
-- `sentry.client.config.ts`, `sentry.server.config.ts`, `instrumentation.ts`, `lib/monitoring/scrub.ts`
+- `instrumentation-client.ts` (the browser; Turbopack ignores `sentry.client.config.ts`), `sentry.server.config.ts`, `sentry.edge.config.ts`, `instrumentation.ts`
+- `lib/monitoring/scrub.ts` (built, with its test)
 - Modify `lib/monitoring/report.ts` (body only; signature unchanged)
 - `tests/unit/sentry-scrub.test.ts`, `tests/unit/report.test.ts`
 
@@ -1307,15 +1308,16 @@ export async function GET(req: Request, ctx: { params: Promise<{ kind: string }>
 ```ts
 // lib/monitoring/scrub.ts
 export function scrubEvent<E extends { request?: { data?: unknown; cookies?: unknown; headers?: Record<string, string> }; extra?: Record<string, unknown> }>(e: E): E
-// deletes request.data and request.cookies; deletes headers.cookie and headers.authorization; deletes extra keys
-// matching /answers|full_name|email|cv|github|project|skills|consent|major|gender|token|code/i, and every key in
-// talentSections; in breadcrumbs, cuts the query string off every URL (upload links, cancel links, attendance codes)
+// keeps only what is known to be safe: of extra only `route`, of the headers only User-Agent, no local variables, no
+// cookies or body; an error on the talent form keeps its type and stack, and only our own fixed messages
+export function scrubBreadcrumb, scrubSpan // requests and page changes only; no query string, CV path or key
+export const sentryPrivacy // all of it as Sentry.init options
 
 // lib/monitoring/report.ts (same signature as D2-5)
 export function reportError(err: unknown, opts: { level: 'fatal' | 'error'; tags?: Record<string, string> }): void
 // Sentry.captureException(err, { level: opts.level, tags: opts.tags })
 ```
-- `Sentry.init`: `sendDefaultPii: false`, `beforeSend: scrubEvent`, no Replay integration, `tracesSampleRate: 0.1`.
+- Every `Sentry.init`: `{ dsn, tracesSampleRate: 0.1, ...sentryPrivacy }`, the spread last. No Replay, console-log, Supabase or extra-error-data integration, whatever Sentry's setup checklist recommends; `sentry-scrub.test.ts` fails otherwise. Version 11 has no `sendDefaultPii`: without `sentryPrivacy.dataCollection` it collects bodies, headers, inserted rows and local variables by default.
 - Sentry alert rules: `level:fatal AND alert:sign-in` → email you immediately; other errors → daily digest.
 
 **Launch preparation (same day):**
@@ -1329,7 +1331,7 @@ export function reportError(err: unknown, opts: { level: 'fatal' | 'error'; tags
 **Blocks:** launch checklist.
 
 **Tests to write:**
-- `sentry-scrub.test.ts`: an event with `request.data = { email: 'a@b.com' }`, `request.cookies = 'x'`, `headers.cookie = 'y'`, `extra.answers = {…}`, `extra.route = '/talent'` → `request.data`, `cookies`, `headers.cookie` and `extra.answers` removed; `extra.route` kept. A breadcrumb with an upload link → its query string removed.
+- `sentry-scrub.test.ts`: an event with `request.data = { email: 'a@b.com' }`, `request.cookies = 'x'`, `headers.cookie = 'y'`, `extra.answers = {…}`, `extra.route = '/talent'` → `request.data`, `cookies`, `headers.cookie` and `extra.answers` removed; `extra.route` kept. A breadcrumb with an upload link → its query string and the CV's path removed. (Written, with the talent cases.)
 - `report.test.ts` (mock `@sentry/nextjs`): `reportError(new Error('x'), { level: 'fatal', tags: { alert: 'sign-in' } })` → `captureException` called with `{ level: 'fatal', tags: { alert: 'sign-in' } }`.
 
 **Done when:** `npm test -- tests/unit/sentry-scrub.test.ts tests/unit/report.test.ts` passes, and a test `fatal` event from the preview reaches your email.

@@ -503,7 +503,7 @@ Withdrawal: insert a `withdrawal` row into `hisn-talent` first, then set `withdr
 
 ### 8.8 Monitoring and logging
 
-- Sentry: no request bodies, no session replay, form fields scrubbed in `beforeSend`.
+- Sentry: no request bodies, no session replay, no logs. `lib/monitoring/scrub.ts` lets through only what is known to be safe, in errors, breadcrumbs and traces: never a talent answer, a CV's path, an upload link or a key.
 - Alerts reach the owner; sign-in code failures are high priority.
 - No logging of talent data anywhere.
 - Developers have Sentry access so they can debug without production data.
