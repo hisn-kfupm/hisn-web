@@ -1,7 +1,7 @@
-import { createHmac } from 'node:crypto'
 import { expect, test } from '@playwright/test'
 import { t } from '@/lib/i18n/t'
 import { addRegistration, createUser, pgAdmin } from '../db/helpers'
+import { attendedVia, screenPath } from './helpers/attendance'
 import { readQr } from './helpers/qr'
 import { cleanUp, newEmail, newEvent, signIn } from './helpers/people'
 
@@ -11,13 +11,6 @@ import { cleanUp, newEmail, newEvent, signIn } from './helpers/people'
 */
 
 test.afterAll(cleanUp)
-
-/** the private link, as the admin's copy button makes it (lib/tokens is server-only, so it is signed here) */
-function screenPath(eventId: number, locale = 'ar'): string {
-  const body = Buffer.from(JSON.stringify({ kind: 'event_qr', sub: String(eventId) })).toString('base64url')
-  const signature = createHmac('sha256', process.env.TOKEN_SECRET!).update(body).digest('base64url')
-  return `/${locale}/attend/screen?t=${body}.${signature}`
-}
 
 const running = () => newEvent({ format: 'online', startsIn: '-10 minutes' })
 
@@ -40,16 +33,6 @@ async function registered(eventId: number, tag: string): Promise<string> {
     await db.end()
   }
   return email
-}
-
-async function attendedVia(eventId: number, email: string): Promise<string | null> {
-  const db = await pgAdmin()
-  try {
-    const { rows } = await db.query('select r.attended_via from registrations r join auth.users u on u.id = r.user_id where r.event_id = $1 and u.email = $2', [eventId, email])
-    return rows[0].attended_via
-  } finally {
-    await db.end()
-  }
 }
 
 test('scan the shared screen, sign in with an emailed code, confirm', async ({ browser }) => {

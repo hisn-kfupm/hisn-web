@@ -53,11 +53,14 @@ export async function signIn(page: Page, locale: Locale, email: string): Promise
   await page.getByRole('button', { name: t(locale, 'signin.verify'), exact: true }).click()
 }
 
+/** the name fillProfile gives everyone */
+export const PROFILE_NAME = 'سارة أحمد'
+
 /** the profile step, in the page's language; the announcements box is left unticked */
 export async function fillProfile(page: Page, locale: Locale): Promise<void> {
   const dialog = page.getByRole('dialog', { name: t(locale, 'profile.title') })
   await expect(dialog).toBeVisible()
-  await dialog.getByLabel(t(locale, 'profile.name')).fill('سارة أحمد')
+  await dialog.getByLabel(t(locale, 'profile.name')).fill(PROFILE_NAME)
   await dialog.getByLabel(t(locale, 'profile.major'), { exact: true }).selectOption('OTHER')
   await dialog.getByLabel(t(locale, 'profile.majorOther')).fill('هندسة الأنظمة')
   await dialog.getByLabel(t(locale, 'profile.level')).selectOption('BACHELOR')
