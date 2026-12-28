@@ -5,7 +5,7 @@ import { t } from '@/lib/i18n/t'
 import { cleanUp, fillProfile, newEmail, signIn } from './helpers/people'
 
 /*
-  Runs 1 (Arabic) and 2 (Arabic and English) of the e2e job (dev-2 D2-16): with TALENT_FORM_OPEN=false and the placeholder consent text, /talent in each
+  Runs 1 (Arabic) and 2 (Arabic and English) of the e2e job (dev-2 D2-16): with TALENT_FORM_OPEN=false, /talent in each
   language, signed out and signed in, says the form opens soon and has no form at all (HR-8).
 */
 

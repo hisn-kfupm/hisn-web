@@ -383,6 +383,10 @@ export function TalentForm({ locale, consent, profile, initial, hasCv = false, o
                   </div>
                 )}
               </div>
+              {/* a new tab: leaving this page would lose the answers */}
+              <ArrowLink href={localePath(locale, '/privacy')} target="_blank" className="mt-2">
+                {t(locale, 'talent.consent.privacy')}
+              </ArrowLink>
               <label className="mt-4 flex cursor-pointer items-start gap-3 text-body font-semibold text-deep">
                 <input
                   id={ids.control(CONSENT)}

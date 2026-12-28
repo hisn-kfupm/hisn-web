@@ -337,6 +337,13 @@ describe('the consent', () => {
     expect(state.start).not.toHaveBeenCalled()
     expect(state.submit).not.toHaveBeenCalled()
   })
+
+  it.each(['ar', 'en'] as const)('links to the privacy page, in a new tab so the answers are kept (%s)', async (locale) => {
+    await ready({ locale })
+    const link = screen.getByRole('link', { name: t(locale, 'talent.consent.privacy') })
+    expect(link).toHaveAttribute('href', `/${locale}/privacy`)
+    expect(link).toHaveAttribute('target', '_blank')
+  })
 })
 
 describe('the CV', () => {
