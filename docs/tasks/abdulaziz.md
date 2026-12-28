@@ -1088,8 +1088,9 @@ Options, in the form's order. `graduation_year` is not listed: its codes are the
 ## A-12 · Talent export script (plan T21)
 
 **Changed 27 Dec:** both branches' columns, attended events, contact permission and CV files. The export is for you only.
+**Changed 28 Dec:** a CSV file instead of an Excel workbook, so no spreadsheet library.
 
-**Build:** The script you run on your own machine to produce the Excel file and the CV folder you sort and nominate from.
+**Build:** The script you run on your own machine to produce the CSV file and the CV folder you sort and nominate from.
 
 **Who gets what (HR-3):** the export holds everyone and stays on your machine. Companies never get it, whole or in part. For each opportunity you choose the people to nominate and prepare a cleaned file for each of them, by hand; only those files are sent. The script doesn't choose people or prepare company files.
 
@@ -1114,27 +1115,27 @@ export async function exportTalent(talent: pg.Client, prod: pg.Client, files: Su
   Promise<{ rows: number; cvs: number; problems: number }>
 ```
 - `TALENT_SERVICE_ROLE_KEY` can read every CV: it lives only in `.env.owner.local`, never in Vercel, GitHub or `lib/`.
-- Output folder: `talent.xlsx` and `cvs/<user id>.pdf`, one CV per person (the latest submission's).
-- Library: `exceljs`. One sheet `Talent`. Columns in this order: `Email`, `Name (Arabic)`, `Major`, `Academic level`, `Gender`, one column per field in `talentSections` order using `exportHeader`, `CV file`, `Attended events`, `Can be contacted`, `Consent version`, `Consent language`, `Consented at (Riyadh)`.
+- Output folder: `talent.csv` and `cvs/<user id>.pdf`, one CV per person (the latest submission's).
+- Written with `toCsv` (`lib/csv/to-csv.ts`): UTF-8 with a byte order mark, one row per person. Columns in this order: `Email`, `Name (Arabic)`, `Major`, `Academic level`, `Gender`, one column per field in `talentSections` order using `exportHeader`, `CV file`, `Attended events`, `Can be contacted`, `Consent version`, `Consent language`, `Consented at (Riyadh)`.
 - `Major` = `labelEn('majors', code)`, or `major_other` when the code is `OTHER`. `Academic level` = `labelEn('levels', code)`. `Gender` = `Male` / `Female`. `Consent language` = `Arabic` / `English`. Choices show their `exportLabel`, several joined with `', '`; "other" shows the text. A field of the other branch is empty. `Consented at` is `YYYY-MM-DD HH:mm` in Asia/Riyadh.
 - `Attended events` is read from `hisn-prod` at export time: `title_en`, or `title` when there is none, with the Riyadh date, oldest first, joined with `'; '`. Only marked registrations of published events count.
 - `Can be contacted`, also read then: `Yes` when `announcements_opt_in` is true and the email isn't in `email_unsubscribes`; otherwise, or with no account any more, `No`.
 - `CV file`: the file's name; `none` when nothing was uploaded; `missing` when the file isn't in storage; `not a PDF` when it doesn't start with `%PDF-` (not saved). The last two count as `problems` and are printed by row number, never with personal data.
 - CVs are files from strangers: open them in an up-to-date viewer, and nominate someone only with a CV that passed the check.
-- Cells starting with `=`, `+`, `-` or `@` are written as text, never as formulas.
+- Cells starting with `=`, `+`, `-` or `@` get a `'` in front, so they are never formulas.
 
 **Needs first:** A-10, A-11, A-22.
 
 **Blocks:** A-13 (`connect.ts`), launch checklist.
 
 **Tests to write** (`tests/scripts/export.test.ts`, local database and storage with `talent/seed.sql`; the test uploads its own PDFs):
-- The workbook opens; the header row equals the expected list, built from A-11's table and written out in full.
+- The file starts with a byte order mark; the header row equals the expected list, built from A-11's table and written out in full.
 - Data rows = 2 (`user(1)` latest, `user(3)`; `user(2)` withdrawn). `Consent language` is `English` for `user(3)`, `Arabic` for `user(1)`.
 - A student row has the graduate columns empty, and the reverse.
 - Attended events: two marked events listed in date order; an unmarked registration isn't listed; an event marked after the submission is.
 - Contact: opted in → `Yes`; opted in but in `email_unsubscribes` → `No`; not opted in → `No`.
 - CVs: a real PDF is saved; a missing file → `missing`; a text file declared as a PDF → `not a PDF` and not saved.
-- An Arabic and an English name read back unchanged; `major_code = 'OTHER'` shows `major_other`; an answer `=1+1` reads back as text.
+- An Arabic and an English name read back unchanged; `major_code = 'OTHER'` shows `major_other`; an answer `=1+1` reads back as `'=1+1`.
 
 **Done when:** `npm run test:scripts -- tests/scripts/export.test.ts` passes.
 
