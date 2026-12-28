@@ -502,7 +502,7 @@
   "privacy.access.title": "Who can see it «مؤقت»",
   "privacy.retention.title": "How long we keep it «مؤقت»",
   "privacy.retention.unset": "The retention period for talent pool data has not been set yet. «مؤقت»",
-  "privacy.retention.set": "We keep talent pool data for {months} months. «مؤقت»",
+  "privacy.retention.set": "We keep talent pool data for {months} months after your last update. «مؤقت»",
   "privacy.rights.title": "Your rights «مؤقت»",
   "privacy.contact.title": "Contact «مؤقت»",
   "privacy.contact.body": "For any question about your data, write to us at «مؤقت»",

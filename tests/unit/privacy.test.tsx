@@ -9,11 +9,14 @@ const inLocale = (locale: 'ar' | 'en') => ({ params: Promise.resolve({ locale })
 
 /* dev-1 D1-6 (the page part) */
 describe('privacy page', () => {
-  it.each([['ar', '٢٤'], ['en', '24']] as const)('shows the contact address and the retention period, two years (%s)', async (locale, months) => {
+  it.each([
+    ['ar', 'نحتفظ ببيانات قاعدة المواهب ٢٤ شهرًا من آخر تحديث لها.'],
+    ['en', 'We keep talent pool data for 24 months after your last update.'],
+  ] as const)('shows the contact address and the retention period, two years from the last update (%s)', async (locale, sentence) => {
     const { container } = render(await PrivacyPage(inLocale(locale)))
     expect(container.textContent).toContain('hisn@kfupm.edu.sa')
     expect(TALENT_RETENTION_MONTHS).toBe(24)
-    expect(container.textContent).toContain(t(locale, 'privacy.retention.set', { months }))
+    expect(container.textContent).toContain(sentence)
     expect(container.textContent).not.toContain(t(locale, 'privacy.retention.unset'))
   })
 
