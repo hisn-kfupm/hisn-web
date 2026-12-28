@@ -846,7 +846,8 @@ describe('TalentJoin (a returning person)', () => {
     expect(state.withdraw).not.toHaveBeenCalled()
     await user.click(within(screen.getByRole('dialog')).getByRole('button', { name: t('ar', 'talent.withdraw.yes') }))
     await waitFor(() => expect(state.refresh).toHaveBeenCalledTimes(1))
-    expect(screen.getByText(t('ar', 'talent.withdraw.done'))).toBeInTheDocument()
+    // refresh() is called inside the transition, before React has shown its result
+    expect(await screen.findByText(t('ar', 'talent.withdraw.done'))).toBeInTheDocument()
     await waitFor(() => expect(heading('talent.section.personal.title')).toHaveFocus())
     expect(control('full_name_en')).toHaveValue('')
     expect(state.load).not.toHaveBeenCalled()
