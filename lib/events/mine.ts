@@ -47,6 +47,18 @@ export async function myStatus(eventId: number): Promise<'registered' | 'waitlis
   return readMyStatus((await query.maybeSingle()) as MyStatusQueryResult)
 }
 
+/** whether the visitor has a seat at an event, and whether they are already marked as attended (A-26, spec §7.12) */
+export async function myAttendance(eventId: number): Promise<{ registered: boolean; attended: boolean }> {
+  const session = await getSession()
+  if (!session) return { registered: false, attended: false }
+  const db = await supabaseProdServer()
+  // by user id, as in myStatus
+  const { data, error } = await db.from('registrations').select('status,attended_at').eq('event_id', eventId).eq('user_id', session.userId).maybeSingle()
+  if (error) throw new Error(`my attendance failed: ${error.code ?? ''} ${error.message ?? ''}`.trim())
+  const registered = data?.status === 'registered'
+  return { registered, attended: registered && data.attended_at !== null }
+}
+
 /** the visitor's place on an event's waitlist, or null */
 export async function myWaitlistPosition(eventId: number): Promise<number | null> {
   if (!Number.isInteger(eventId) || !(await getSession())) return null

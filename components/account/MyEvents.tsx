@@ -111,6 +111,11 @@ export function MyEvents({ locale, upcoming, past }: Props) {
                   {t(locale, item.state === 'waitlisted' ? 'waitlist.leave' : 'register.cancel')}
                 </Button>
               )}
+              {item.attend && (
+                <ArrowLink href={localePath(locale, `/events/${item.id}/attend`)} aria-describedby={`${id}-${item.id}`}>
+                  {t(locale, 'attend.link')}
+                </ArrowLink>
+              )}
             </Row>
           ))}
         </ul>

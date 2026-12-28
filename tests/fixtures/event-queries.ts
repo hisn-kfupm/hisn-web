@@ -45,6 +45,10 @@ export async function eventExists(id: number): Promise<boolean> {
   return (await getPublicEvent(id)) !== null
 }
 
+export async function onlineEventExists(id: number): Promise<boolean> {
+  return (await getPublicEvent(id))?.format === 'online'
+}
+
 export async function publicEventIds(): Promise<number[]> {
   return standInRows().filter(isPublic).map((r) => r.id)
 }

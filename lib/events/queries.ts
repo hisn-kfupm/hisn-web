@@ -62,6 +62,11 @@ export async function eventExists(id: number): Promise<boolean> {
   return rows(await db.from('events').select('id').eq('id', id).in('status', ['published', 'cancelled']).limit(1), 'eventExists').length === 1
 }
 
+/** eventExists for online events only: the ones with an attendance page (A-26). */
+export async function onlineEventExists(id: number): Promise<boolean> {
+  return (await getPublicEvent(id))?.format === 'online'
+}
+
 /** The ids of every public event (published or cancelled), for the event page's prebuilt shells. */
 export async function publicEventIds(): Promise<number[]> {
   const db = supabaseProdPublic()

@@ -141,7 +141,14 @@ describe('accountEventView', () => {
     expect(accountEventView(recorded, 'ar').recording).toBe(true)
   })
 
+  it('links to the attendance page only while a registered online event runs (A-26)', () => {
+    const online = { ...item.event, format: 'online' as const }
+    expect(accountEventView({ ...item, event: online, state: 'under_way' }, 'ar').attend).toBe(true)
+    for (const state of ['registered', 'waitlisted', 'cancelled', 'ended'] as const) expect(accountEventView({ ...item, event: online, state }, 'ar').attend, state).toBe(false)
+    expect(accountEventView({ ...item, event: { ...online, format: 'in_person' }, state: 'under_way' }, 'ar').attend).toBe(false)
+  })
+
   it('passes only what the list shows: no description, place, meeting details or registration id', () => {
-    expect(Object.keys(accountEventView(item, 'ar')).sort()).toEqual(['date', 'day', 'id', 'month', 'position', 'qr', 'recording', 'startsAt', 'state', 'time', 'title', 'titleLang'])
+    expect(Object.keys(accountEventView(item, 'ar')).sort()).toEqual(['attend', 'date', 'day', 'id', 'month', 'position', 'qr', 'recording', 'startsAt', 'state', 'time', 'title', 'titleLang'])
   })
 })

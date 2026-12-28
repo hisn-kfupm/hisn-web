@@ -11,7 +11,9 @@ import { EventLedger } from '@/components/event/EventLedger'
 import { RegisterBlock } from '@/components/event/RegisterBlock'
 import { EventsTimetable } from '@/components/home/EventsTimetable'
 import { TalentBand } from '@/components/home/TalentBand'
+import { LinkButton } from '@/components/ui/Buttons'
 import { Icon } from '@/components/ui/Icon'
+import { onlineState } from '@/lib/attendance/online'
 import { getSession } from '@/lib/auth/session'
 import { deptIcon } from '@/lib/data/dept-icons'
 import { eventCover } from '@/lib/data/images'
@@ -102,6 +104,8 @@ async function EventView({ params }: { params: Params }) {
   const taken = await seatsTaken(related.map((e) => e.id))
 
   const live = state !== 'cancelled' && state !== 'ended'
+  // while an online event runs (A-26): for its registered people, and for anyone not signed in, who may be one
+  const attend = onlineState(event, now) === 'open' && (session === null || mine === 'registered')
   const place = event.format === 'online' ? t(locale, 'event.format.online') : (event.location ?? t(locale, 'event.format.inPerson'))
   // English text where the admin wrote it, else the Arabic, marked as Arabic (dev-1 D1-8)
   const text = eventText(event, locale)
@@ -134,6 +138,11 @@ async function EventView({ params }: { params: Params }) {
           </div>
         )}
         <EventFacts locale={locale} event={event} />
+        {attend && (
+          <LinkButton href={localePath(locale, `/events/${event.id}/attend`)} tone="dark" arrow className="mt-8">
+            {t(locale, 'attend.link')}
+          </LinkButton>
+        )}
       </PageHead>
 
       <section aria-labelledby="event-about" className="ev-body relative z-10 bg-page pt-14 lg:pt-0 lg:pb-28">

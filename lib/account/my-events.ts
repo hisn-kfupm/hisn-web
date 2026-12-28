@@ -79,6 +79,8 @@ export type AccountEventView = {
   state: AccountEventState
   position: number | null
   recording: boolean
+  /** an online event under way: links to its attendance page (A-26, spec §7.12) */
+  attend: boolean
   /** the check-in QR as an <svg>, where there is one to show */
   qr: string | null
 }
@@ -101,6 +103,7 @@ export function accountEventView({ event, state, position, qr }: AccountEvent, l
     state,
     position,
     recording: event.recordingUrl !== null,
+    attend: event.format === 'online' && state === 'under_way',
     qr,
   }
 }

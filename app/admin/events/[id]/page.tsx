@@ -3,6 +3,7 @@ import type { ReactNode } from 'react'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowRight, ScanLine, Users } from 'lucide-react'
+import { CopyScreenLink } from '@/components/admin/CopyScreenLink'
 import { EventForm } from '@/components/admin/EventForm'
 import { NoticesSection } from '@/components/admin/NoticesSection'
 import { StatusControls } from '@/components/admin/StatusControls'
@@ -11,6 +12,7 @@ import { Icon } from '@/components/ui/Icon'
 import { eventForEdit } from '@/lib/admin/event-input'
 import { emptyEvent, type EventInput } from '@/lib/admin/event-schema'
 import { requireAdmin } from '@/lib/admin/require-admin'
+import { screenUrl } from '@/lib/attendance/online'
 import { t } from '@/lib/i18n/t'
 
 /*
@@ -68,6 +70,7 @@ export default async function AdminEventPage({ params, searchParams }: Props) {
               </LinkButton>
             )}
           </p>
+          {event.input.format === 'online' && <CopyScreenLink url={screenUrl(number)} />}
           <StatusControls id={number} status={event.status} />
           <NoticesSection id={number} status={event.status} registered={event.registered} />
         </>
