@@ -68,8 +68,14 @@ export function expectHisnLook(html: string, locale: Locale, site: string): void
   expect(Number(attribute(band, 'height'))).toBe((WIDTH * file.height) / file.width)
   expect(attribute(band, 'style')).toMatch(/(?:^|[\s;])width:\s*100%/)
   expect(attribute(band, 'style')).toMatch(/(?:^|[\s;])height:\s*auto/)
-  const card = html.match(/<table[^>]*>/g)?.find((table) => attribute(table, 'width') === String(WIDTH)) ?? ''
-  expect(attribute(card, 'style')).toMatch(/max-width:\s*100%/)
+  // the card shrinks to any screen by itself (tests/e2e/email-width.spec.ts); Outlook on Windows, which ignores max-width,
+  // gets its width from the cell around it. A table's own width in pixels makes iPhones cut the email off
+  const [, around, card] = /<td([^>]*\swidth="\d+"[^>]*)>\s*(<table[^>]*>)/.exec(html) ?? ['', '', '']
+  const sides = [.../padding:\s*\d+px (\d+)px/.exec(attribute(around, 'style') ?? '') ?? []].slice(1).map(Number)
+  expect(Number(attribute(around, 'width')) - 2 * (sides[0] ?? 0)).toBe(WIDTH)
+  expect(attribute(card, 'width')).toBe('100%')
+  expect(attribute(card, 'style')).toMatch(new RegExp(`max-width:\\s*${WIDTH}px`))
+  for (const table of html.match(/<table[^>]*>/g) ?? []) expect(table).not.toMatch(/\swidth="\d+"|[\s;"]width:\s*\d+px|table-layout/)
   // images off: the name in its place, white on the deep green
   expect(attribute(band, 'alt')).toBe(name)
   expect(attribute(band, 'style')).toMatch(/(?:^|[\s;])color:\s*#FFFFFF/i)

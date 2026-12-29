@@ -95,7 +95,7 @@ jobs:
       - run: supabase start
       - run: npm run db:reset
       - run: npm run env:local
-      - run: npx playwright install --with-deps chromium
+      - run: npx playwright install --with-deps chromium webkit
 
       # Run 1: as at launch, English hidden (SITE_LOCALES unset) and the talent form closed (TALENT_FORM_OPEN=false
       # from .env.local)
