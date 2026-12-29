@@ -1302,7 +1302,8 @@ export async function GET(req: Request, ctx: { params: Promise<{ kind: string }>
 - `instrumentation-client.ts` (the browser; Turbopack ignores `sentry.client.config.ts`), `sentry.server.config.ts`, `sentry.edge.config.ts`, `instrumentation.ts`
 - `lib/monitoring/scrub.ts` (built, with its test)
 - Modify `lib/monitoring/report.ts` (body only; signature unchanged)
-- `tests/unit/sentry-scrub.test.ts`, `tests/unit/report.test.ts`
+- Modify `next.config.ts` (`withSentryConfig`: source maps), `.github/workflows/main.yml` (the build step gets `SENTRY_AUTH_TOKEN` from the `production` environment; the DSN alone is in Vercel) and `app/[locale]/error.tsx` (reports what broke in the browser)
+- `tests/unit/sentry-scrub.test.ts`, `tests/unit/report.test.ts`, `tests/unit/sentry-config.test.ts`
 
 **Interfaces — produces:**
 ```ts

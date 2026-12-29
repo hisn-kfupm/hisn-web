@@ -1,3 +1,4 @@
+import { withSentryConfig } from "@sentry/nextjs/config";
 import type { NextConfig } from "next";
 
 // Paths without /ar or /en are redirected to Arabic by proxy.ts (dev-2 D2-4), not here.
@@ -22,4 +23,11 @@ const nextConfig: NextConfig = {
   },
 };
 
-export default nextConfig;
+// Sentry (A-15). With SENTRY_AUTH_TOKEN, SENTRY_ORG and SENTRY_PROJECT set (only by main.yml's production build), the
+// build uploads its source maps and then deletes the browser's; without them it makes none, so no visitor can download
+// them.
+export default withSentryConfig(nextConfig, {
+  // a failed upload shows in the build log; without a token there is nothing to say
+  silent: !process.env.SENTRY_AUTH_TOKEN,
+  telemetry: false,
+});
