@@ -41,7 +41,7 @@ describe('locale redirect', () => {
   })
 
   it('lets locale, admin, API and static-file paths through', async () => {
-    for (const p of ['/ar/events', '/en/events', '/admin', '/admin/events/3', '/api/unsubscribe?t=x', '/robots.txt']) {
+    for (const p of ['/ar/events', '/en/events', '/admin', '/admin/events/3', '/door', '/door/events/3', '/api/unsubscribe?t=x', '/robots.txt']) {
       const res = await run(p)
       expect(location(res), p).toBeNull()
       expect(res.headers.get('x-middleware-next'), p).toBe('1')

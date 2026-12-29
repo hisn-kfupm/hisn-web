@@ -2,10 +2,20 @@
 
 | | |
 |---|---|
-| Revision | 2.6 (2026-12-28). Revision 2.5: 2026-12-27. Revision 2.4: 2026-12-27. Revision 2.3: 2026-11-22. Revision 2: 2026-11-12. Revision 1: 2026-11-10 |
+| Revision | 2.7 (2026-12-29). Revision 2.6: 2026-12-28. Revision 2.5: 2026-12-27. Revision 2.4: 2026-12-27. Revision 2.3: 2026-11-22. Revision 2: 2026-11-12. Revision 1: 2026-11-10 |
 | Owner | Abdulaziz Alessa, head of the technical committee (accountable for delivery) |
 | Status | Revision 2 applies the founder's decisions of 2026-11-12. Revision 2.3 closes D-1 (English at launch). Revisions 2.4 and 2.5 set the final قاعدة المواهب decisions; 2.6 sets the retention period. Open decisions are listed in §20 |
 | Plan | `docs/superpowers/plans/2026-11-12-hisn-phase2.md` |
+
+### Changes in revision 2.7 (2026-12-29)
+
+Decided by the owner (Abdulaziz Alessa) after a test on a phone.
+
+1. **Door team, «فريق الحضور»:** an admin adds volunteers by email. They see only today's events, the scanner, and names to mark (§7.13).
+2. **`TALENT_FORM_OPEN` is already `true` in production and stays so.** Opening the form is no longer a launch step.
+3. «هندسة أخرى» asks for the major in writing, as «أخرى» does (§7.2, §9.1).
+4. The talent form asks for the city in writing after «مدينة أخرى داخل المملكة» and «خارج المملكة», and for the university's name only after «أخرى» and «جامعة خارج المملكة» (A-11).
+5. Every email, the sign-in code included, carries Hisn's logo and colours, and reads the same with images off (§10.1).
 
 ### Changes in revision 2.6 (2026-12-28)
 
@@ -34,7 +44,7 @@ Decided by the owner (Abdulaziz Alessa). Where an older revision note below disa
 4. The talent questions, options and sections are those of the Google Form (pages 2–11, with a student branch and a graduate/employee branch). Name, gender, major and degree come from the profile (HR-2), and the email from the account.
 5. "Which programs did you attend" and "event name" are not asked: attended events are recorded automatically. "Can we contact you" is not asked: it is the announcements subscription (§7.7).
 6. The CV is an uploaded file: PDF only, 5 MB at most, in private storage that only the owner can read (§8.9). It replaces the CV link.
-7. **Launch waits until every talent task is done.** The form stays behind `TALENT_FORM_OPEN` until the final step, A-30 (§4, §17). Launching with the form closed is no longer an option.
+7. **Launch waits until every talent task is done.** The form stays behind `TALENT_FORM_OPEN` until the final step, A-30 (§4, §17; since revision 2.7 it is open). Launching with the form closed is no longer an option.
 8. The owner does every remaining task.
 
 ### Changes in revision 2.3 (2026-11-22)
@@ -102,7 +112,7 @@ Phase 2 serves students and graduates of any university, people from other organ
 13. Owner-run scripts: `scripts/export-talent`, `scripts/purge-talent`
 14. Migration from the teaser: data, domain switch, rollback
 15. **Arabic and English interface** at launch: every public page, sign-in, profile, account, قاعدة المواهب, token pages, privacy, 404 and error pages, and every email (§8.7). Admin is Arabic only (D-1, revision 2.3)
-16. **Attendance:** door QR, online QR with a short code, and a manual mark (§7.12); the "your talent form is open" email (§10.7)
+16. **Attendance:** door QR, online QR with a short code, and a manual mark (§7.12); the door team (§7.13); the "your talent form is open" email (§10.7)
 
 ### Deferred (agreed, not refused)
 
@@ -230,6 +240,7 @@ Every public path below exists in both languages, under `/ar` and `/en` (`[local
 /[locale]/registrations/cancel     Signed link → confirm button (registration or waitlist place)
 /[locale]/privacy                  Privacy notice
 /admin                             Owner only; Arabic only, no locale prefix (incl. registrations list and door check-in per event)
+/door                              Door team only; Arabic only, no locale prefix (today's events, search by name, scanner)
 /404, error page                   In the page's language, with full navigation
 ```
 
@@ -394,6 +405,7 @@ In Arabic and English. The Arabic text is binding: the English page is a transla
 - **Registrations list:** on screen per event, with the attendance mark, "mark attended" and undo (§7.12).
 - **Door check-in:** camera scanner per in-person event (§7.12).
 - **Online attendance link:** copy the event's private QR-screen link (§7.12).
+- **Door team** («فريق الحضور»): add a volunteer by email, remove one, and the link they open (§7.13).
 - **All accounts CSV** («عموم المسجّلين»): every profile regardless of announcement consent: name, email, major (+ free text), academic level, gender, announcements opt-in, created at.
 - CSVs start with a UTF-8 BOM so Arabic opens correctly in Excel. Labels come from the data files, not codes.
 - **Recording:** add `recording_url` after the event.
@@ -415,6 +427,16 @@ An attendance mark lives on the registration: when, and how (`door`, `online`, `
 - Accepted limit: a registered person can be sent the code by someone else within that time.
 
 **Manual (backup).** "Mark attended" in the registrations list, from 3 hours before the start and with no end limit, with undo. For a dead phone, a lost email or an online attendee who couldn't scan or type.
+
+### 7.13 Door team («فريق الحضور», `/door`)
+
+Volunteers who mark attendance at an event. Arabic only.
+
+- **Adding:** an admin adds a volunteer by email on `/admin/door-team`, and removes them there. The volunteer needs an account with a completed profile first, so a mistyped address is refused. Removal takes effect on the volunteer's next request.
+- **What they see:** today's published events (title, time, format, place), the door scanner, and a search by name inside one event, from two letters up and 20 names at most. "Today" is the day in Riyadh, or while the event's check-in is open, so an evening event goes on after midnight.
+- **What they can do:** mark attended and undo, by the same rules as the admin (§7.12), and only at those events. Never their own registration: another volunteer or an admin marks it.
+- **What they never see:** emails or any other profile field, the registrations list, exports, other days' events, drafts, settings, or talent data.
+- **Enforced in the database:** a volunteer has no read policy on any table. The functions in §8.4 are all they have, and each checks the caller itself. Being in the team makes nobody an admin (HR-4).
 
 ## 8. Technical architecture
 
@@ -459,9 +481,15 @@ Postgres functions in `hisn-prod`, `SECURITY DEFINER`, using `auth.uid()`. Each 
 | `promote_waitlist(event_id)` | internal | promoted registration ids |
 | `seats_left(event_id)` | anon, authenticated | int or null |
 | `waitlist_position(event_id)` | authenticated | int or null |
-| `check_in(registration_id, version, event_id)` | authenticated, admin checked inside | `checked_in` / `already` / `wrong_event` / `not_registered` / `not_open` / `not_found` |
-| `mark_attended(registration_id)` | authenticated, admin checked inside | `marked` / `already` / `not_registered` / `not_open` / `not_found` |
-| `unmark_attended(registration_id)` | authenticated, admin checked inside | `unmarked` / `not_marked` / `not_found` |
+| `check_in(registration_id, version, event_id)` | authenticated, admin or door team checked inside | `checked_in` / `already` / `wrong_event` / `not_registered` / `not_open` / `not_found` / `own` (a volunteer's own registration). For a volunteer, an event that isn't today's is always `not_open`, before the registration is looked at |
+| `mark_attended(registration_id)` | authenticated, admin or door team checked inside | `marked` / `already` / `not_registered` / `not_open` / `not_found` / `own` |
+| `unmark_attended(registration_id)` | authenticated, admin or door team checked inside | `unmarked` / `not_marked` / `not_open` (a volunteer, not today's event) / `not_found` / `own` |
+| `works_door()` | authenticated | boolean, for the caller: an admin or a volunteer |
+| `door_events()` | authenticated, admin or door team checked inside | today's events: id, title, times, format, place |
+| `door_search(event_id, name)` | authenticated, admin or door team checked inside | registration id, name, attended; 20 at most |
+| `door_checked_in(registration_id)` | authenticated, admin or door team checked inside | the name and time of a marked registration |
+| `add_door_volunteer(email)` | authenticated, admin checked inside | `added` / `already` / `no_account` |
+| `remove_door_volunteer(user_id)` | authenticated, admin checked inside | `removed` / `not_found` |
 | `check_in_online(event_id, user_id)` | server only: the app checks the code first | `checked_in` / `already` / `not_registered` / `not_open` |
 | `has_attended()` | authenticated | boolean, for the caller |
 
@@ -535,7 +563,7 @@ RLS on every table. All timestamps `timestamptz`, UTC, displayed Asia/Riyadh.
 | `email` | text not null | = verified sign-in email; not updatable |
 | `full_name_ar` | text not null | 2–100 chars |
 | `major_code` | text not null | check: codes in `data/majors.json` |
-| `major_other` | text null | required (2–80 chars) when `major_code = 'OTHER'`, null otherwise |
+| `major_other` | text null | 2–80 chars; required when `major_code = 'OTHER'`; for `ENG_OTHER` the site requires it and the database allows null (profiles saved before revision 2.7); null otherwise |
 | `academic_level_code` | text not null | check: codes in `data/academic-levels.json` |
 | `gender` | text not null | `male` / `female` |
 | `announcements_opt_in` | boolean not null default false | |
@@ -589,6 +617,8 @@ Access: `anon`/`authenticated` read `published` and `cancelled` rows. Admin full
 | `created_at`, `cancelled_at` | timestamptz | |
 
 Unique (`event_id`, `user_id`); re-joining reuses the row. Access: user reads own rows; writes only through §8.4 functions; admin reads all.
+
+**`door_team`**: `user_id` PK → profiles (deleted with the account), `created_at`. Admin reads; changes only through §8.4 functions (§7.13).
 
 **`signups`**: `id`, `email` (unique on `lower(trim(email))`), `source` (`teaser` / `footer` / `import`), `locale` (`ar` / `en`, default `ar`: the page's language at signup; teaser and imported rows are `ar`), `created_at`. No direct access for `anon`/`authenticated`. The only way in is `newsletter_signup(p_email, p_source, p_locale)`, which rejects malformed addresses and unknown locales (errcode `22023`). The teaser does not call it: it keeps writing to its own project until the domain switch, and its rows are copied in once on launch day with `source = 'import'` (§16). `teaser` stays an allowed source.
 
@@ -672,7 +702,7 @@ Access: `anon` (the site's write-only key) INSERT only. Nothing else for `anon`/
 
 ### 10.1 Senders and types
 
-From `حصن <noreply@hisn-sa.org>`; Reply-To `hisn@kfupm.edu.sa`. One template per kind per language: RTL Arabic from `ar.json`, LTR English from `en.json`. Each email is sent in the recipient's language (§10.6).
+From `حصن <noreply@hisn-sa.org>`; Reply-To `hisn@kfupm.edu.sa`. One template per kind per language: RTL Arabic from `ar.json`, LTR English from `en.json`. Each email is sent in the recipient's language (§10.6). All of them share one look, tables and inline styles only: the logo on deep green (`{SITE_URL}/email/logo.png`, with «حصن» in its place when images are off), the content, and the contact address. The sign-in code's template is `supabase/templates/otp.html`, pasted into both Supabase projects by hand (`docs/launch-runbook.md`).
 
 | Email | Trigger | Class |
 |---|---|---|
@@ -841,13 +871,14 @@ Saudi Arabia has no daylight saving time.
 - Talent key: insert succeeds; select on `talent_entries` and `private.talent_export` denied; `own_talent_entry` returns only the given person's latest submission, and null after a withdrawal.
 - Talent insert without consent or consent version rejected; withdrawal with content rejected; non-object `answers` rejected.
 - `authenticated`: cannot insert a profile with `is_admin = true` or with an email other than its verified email; cannot update `is_admin` or `email`; cannot read other profiles.
-- `major_other` required exactly when `major_code = 'OTHER'`.
+- `major_other` required when `major_code = 'OTHER'`, allowed for `ENG_OTHER`, refused otherwise.
 - `anon` and non-admin `authenticated` cannot read `event_private` or drafts.
 - Last-seat race: exactly one registered.
 - Waitlist: join only when full; positions ordered; cancel promotes the earliest; no promotion after close; capacity raise promotes in order; capacity lowered removes nobody.
 - Every promotion and registration inserts a queued delivery in the same transaction.
 - Admin cannot read `talent_submission_log`.
-- Attendance: only registered people can be marked; a non-admin can't mark anyone, themselves included; cancelling clears the mark; an old-version QR is refused; the time windows hold.
+- Attendance: only registered people can be marked; someone who is neither an admin nor a volunteer can't mark anyone, themselves included; cancelling clears the mark; an old-version QR is refused; the time windows hold.
+- Door team: a volunteer reads no table, only today's events and names; can't mark at another day's event or learn who is registered there, mark or undo their own registration, add volunteers, or act once removed.
 - CV bucket: the site's key can upload a PDF, and cannot read, list, replace or delete.
 - Talent email: one per person; none after submitting or withdrawing; sent to an announcements unsubscriber; not to a bounced or complaining address.
 - `signups`: no direct insert; `newsletter_signup` rejects malformed emails; case-only duplicate rejected.
@@ -895,6 +926,7 @@ Launch checklist (§17).
 - [ ] Token pages (cancel, unsubscribe) open in the email's language and still act only on the confirm button
 - [ ] Every talent task done (A-10 to A-13, A-18, A-20 to A-31) and the talent form open with the final fields and final consent text in both languages (the English translation states that the Arabic text prevails)
 - [ ] Attendance on production, on real phones (iPhone Safari and Android): a door scan, an online QR scan, a typed code, and a manual mark
+- [ ] Door team on production: a volunteer marks someone by name and by scan, and can't open `/admin`
 - [ ] The "your talent form is open" email arrives once after a test event ends
 - [ ] Domain switched; rollback rehearsed and timed
 - [ ] Emails from the verified domain (SPF, DKIM, DMARC)

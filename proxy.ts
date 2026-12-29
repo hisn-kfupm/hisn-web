@@ -10,7 +10,7 @@ import { isMissingAttendance, isMissingPage, notFoundPath } from '@/lib/routing/
 /*
   Every request, in this order (dev-2 D2-4):
   1. Locale redirect: '/' and every path without /ar or /en go to their Arabic address, query kept.
-     /admin, /api, /_next and public files (the last segment has a '.') keep their address.
+     /admin, /door, /api, /_next and public files (the last segment has a '.') keep their address.
      A language the site hides (SITE_LOCALES) goes to the same Arabic page. The redirect is temporary (307), so
      browsers don't remember it once English is shown.
   2. Real 404s for department and event pages that don't exist (dev-1 D1-9 and D1-11), and for attendance pages
@@ -21,7 +21,7 @@ import { isMissingAttendance, isMissingPage, notFoundPath } from '@/lib/routing/
   3. The @supabase/ssr session refresh, on everything that passes through.
 */
 
-const NO_LOCALE = new Set(['admin', 'api', '_next'])
+const NO_LOCALE = new Set(['admin', 'door', 'api', '_next'])
 
 /** the Arabic address for a path without a locale or in a hidden one, or null when the path keeps its address */
 function localeRedirect(request: NextRequest): URL | null {

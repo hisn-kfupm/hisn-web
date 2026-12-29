@@ -9,7 +9,7 @@ import { Button } from '@/components/ui/Buttons'
 import { Icon } from '@/components/ui/Icon'
 import type { AccountProfile } from '@/lib/account/queries'
 import { getSession } from '@/lib/auth/session'
-import { label } from '@/lib/data/labels'
+import { label, majorName } from '@/lib/data/labels'
 import type { FieldErrors } from '@/lib/forms/types'
 import type { Locale } from '@/lib/i18n/locale'
 import { fmtNum } from '@/lib/i18n/number'
@@ -167,6 +167,8 @@ export function TalentForm({ locale, consent, profile, initial, hasCv = false, o
     }
     setValues(next)
     clearError(key)
+    // a question this answer opens or closes starts again without its old problem
+    for (const f of talentSections.flatMap((s) => s.fields)) if (f.onlyWhen?.field === key) clearError(f.key)
   }
 
   const chooseCv = async (file: File | null) => {
@@ -470,7 +472,7 @@ function ProfileBlock({ id, locale, profile }: { id: string; locale: Locale; pro
             <Item term={t(locale, 'account.email')}>
               <Bdi lang="en">{profile.email}</Bdi>
             </Item>
-            <Item term={t(locale, 'account.major')}>{profile.major_code === 'OTHER' && profile.major_other ? <Bdi>{profile.major_other}</Bdi> : label('majors', profile.major_code, locale)}</Item>
+            <Item term={t(locale, 'account.major')}><Bdi>{majorName(profile.major_code, profile.major_other, locale)}</Bdi></Item>
             <Item term={t(locale, 'account.level')}>{label('levels', profile.academic_level_code, locale)}</Item>
             <Item term={t(locale, 'account.gender')}>{t(locale, profile.gender === 'male' ? 'account.gender.male' : 'account.gender.female')}</Item>
             <Item term={t(locale, 'talent.profile.announcements')}>{t(locale, profile.announcements_opt_in ? 'talent.profile.announcements.yes' : 'talent.profile.announcements.no')}</Item>

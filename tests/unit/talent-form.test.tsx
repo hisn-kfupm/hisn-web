@@ -7,7 +7,7 @@ import { TalentJoin } from '@/app/[locale]/talent/TalentJoin'
 import { label } from '@/lib/data/labels'
 import type { Locale } from '@/lib/i18n/locale'
 import { t, type StringKey } from '@/lib/i18n/t'
-import { otherKey, sectionsFor, talentSections, type Branch, type TalentField } from '@/lib/talent/fields'
+import { isAsked, otherKey, sectionsFor, talentSections, type Branch, type TalentField } from '@/lib/talent/fields'
 import { formatRiyadh } from '@/lib/time/riyadh'
 import { graduateAnswers, graduateOnly, studentAnswers, studentOnly } from '@/tests/fixtures/talent-answers'
 
@@ -255,8 +255,8 @@ describe('the questions', () => {
     for (const section of sectionsFor(branch)) {
       const box = document.querySelector('form')!
       const order = [...box.querySelectorAll<HTMLElement>('[data-question]')]
-      expect(order.map((el) => el.dataset.question)).toEqual([...section.fields.map((f) => f.key), ...(section.key === 'links' ? ['cv'] : [])])
-      section.fields.forEach((field, i) => {
+      expect(order.map((el) => el.dataset.question)).toEqual([...section.fields.filter((f) => isAsked(f, answers)).map((f) => f.key), ...(section.key === 'links' ? ['cv'] : [])])
+      section.fields.filter((f) => isAsked(f, answers)).forEach((field, i) => {
         expect(order[i].querySelector('label, legend')!.textContent).toContain(t(locale, field.labelKey))
         if (field.hintKey) expect(order[i].textContent).toContain(t(locale, field.hintKey))
         if (!field.options) return
@@ -279,6 +279,51 @@ describe('the questions', () => {
     }
     expect(everyName).toContain('full_name_en')
     expect(everyName).toContain('major_exact')
+  })
+
+  it.each([
+    ['city', 'city_other', ['OTHER_KSA', 'ABROAD'], 'RIYADH', 'personal', 0],
+    ['university', 'university_other', ['OTHER', 'ABROAD'], 'KSU', 'education', 3],
+  ] as const)('%s: the box for %s shows, required, only with %s', async (key, text, asking, plain, section, steps) => {
+    const user = people()
+    render(form({ initial: studentAnswers }))
+    for (let i = 0; i < steps; i++) await next(user)
+    const here = () => heading(`talent.section.${section}.title`)
+    expect(here()).not.toBeNull()
+    expect(control(text)).toBeNull()
+    for (const code of asking) {
+      await user.selectOptions(control(key), code)
+      expect(control(text)).toBeRequired()
+      expect(screen.getByLabelText(t('ar', `talent.field.${text}.label`))).toBe(control(text))
+      await user.selectOptions(control(key), plain)
+      expect(control(text)).toBeNull()
+    }
+    await user.selectOptions(control(key), asking[0])
+    await next(user)
+    expect(here()).not.toBeNull()
+    expect(control(text)).toHaveFocus()
+    expect(control(text)).toHaveAccessibleDescription(t('ar', 'talent.error.required'))
+    // the problem goes with the question, and is not there when it comes back unanswered
+    await user.selectOptions(control(key), plain)
+    await user.selectOptions(control(key), asking[1])
+    expect(control(text)).not.toHaveAttribute('aria-invalid')
+    await user.type(control(text), 'مسقط')
+    await next(user)
+    expect(here()).toBeNull()
+  })
+
+  it('sends the own city with «خارج المملكة», and nothing written for a question that is no longer asked', async () => {
+    const { send } = await ready({ initial: { ...studentAnswers, city: 'ABROAD', city_other: 'مسقط', university_other: 'left over' } })
+    await send()
+    await success()
+    expect(state.submit).toHaveBeenCalledWith({ ...studentAnswers, city: 'ABROAD', city_other: 'مسقط' }, PATH, true, 'ar')
+  })
+
+  it('shows the own major of «هندسة أخرى» from the profile, and the list’s name when there is none', () => {
+    const { rerender } = render(form({ profile: { ...PROFILE, major_code: 'ENG_OTHER', major_other: 'هندسة الطيران' } }))
+    expect(screen.getByText('هندسة الطيران')).toBeInTheDocument()
+    rerender(form({ profile: { ...PROFILE, major_code: 'ENG_OTHER', major_other: null } }))
+    expect(screen.getByText('هندسة أخرى')).toBeInTheDocument()
   })
 
   it('the four long lists are dropdowns, and nothing else is', () => {

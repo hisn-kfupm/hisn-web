@@ -157,19 +157,21 @@ test.describe('the way into the talent base', { tag: '@talent-open' }, () => {
     await accountShows(page, 'ar', 'submitted')
     await homeInvites(page, 'ar', 'home.talent.cta.joined', '#talent-join')
 
-    // edit: every old answer is there; one changes, and the CV stays
-    const tools = 'MATLAB, Python, Simulink'
+    // edit: every old answer is there; the tools change, the city becomes one not in the list, and the CV stays
+    const changes: Record<string, unknown> = { city: 'ABROAD', city_other: 'مسقط', tools: 'MATLAB, Python, Simulink' }
+    const answers: Record<string, unknown> = { ...studentAnswers }
     await page.goto('/ar/talent')
     await press(page, 'ar', 'talent.edit')
     await eachSection(page, 'ar', 'student', async (section) => {
       for (const question of section.fields) {
-        await showsAnswer(page, question, studentAnswers[question.key])
-        if (question.key === 'tools') await answer(page, question, tools)
+        // the answers so far, as the city opens the question after it
+        await showsAnswer(page, question, answers)
+        if (question.key in changes) await answer(page, question, (answers[question.key] = changes[question.key]))
       }
       if (section.key === 'links') await expect(page.getByText(t('ar', 'talent.cv.onFile'))).toBeVisible()
     })
     await agreeAndSend(page, 'ar')
-    const edited = { ...first, answers: { ...studentAnswers, tools } }
+    const edited = { ...first, answers }
     expect(await stored(userId)).toEqual({ entries: [first, edited], files: sent.files })
 
     // no second email

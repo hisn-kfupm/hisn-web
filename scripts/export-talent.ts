@@ -12,10 +12,10 @@ import { parseArgs } from 'node:util'
 import type { SupabaseClient } from '@supabase/supabase-js'
 import type pg from 'pg'
 import { toCsv } from '@/lib/csv/to-csv'
-import { labelEn } from '@/lib/data/labels'
+import { labelEn, majorName } from '@/lib/data/labels'
 import { riyadhDateKey } from '@/lib/time/riyadh'
 import { cvProblem } from '@/lib/talent/cv'
-import { branchOf, OTHER_CODE, otherKey, sectionsFor, talentSections, type TalentField } from '@/lib/talent/fields'
+import { branchOf, isAsked, OTHER_CODE, otherKey, sectionsFor, talentSections, type TalentField } from '@/lib/talent/fields'
 import { checkBucket, connectProd, connectTalent, CV_BUCKET, talentFiles } from './lib/connect'
 
 const FOLDER_START = 'talent-export-' // what .gitignore ignores
@@ -124,12 +124,12 @@ export async function exportTalent(
         }
       }
 
-      const asked = new Set(sectionsFor(branchOf(entry.answers)).flatMap((section) => section.fields))
+      const asked = new Set(sectionsFor(branchOf(entry.answers)).flatMap((section) => section.fields).filter((field) => isAsked(field, entry.answers)))
       const { attended, contact } = fromProd.get(entry.user_id)!
       people.push({
         'Email': entry.email,
         'Name (Arabic)': entry.full_name_ar,
-        'Major': entry.major_code === OTHER_CODE ? entry.major_other : labelEn('majors', entry.major_code),
+        'Major': majorName(entry.major_code, entry.major_other, 'en'),
         'Academic level': labelEn('levels', entry.academic_level_code),
         'Gender': entry.gender === 'male' ? 'Male' : 'Female',
         ...Object.fromEntries(fields.map((field) => [field.exportHeader, asked.has(field) ? cell(field, entry.answers) : null])),

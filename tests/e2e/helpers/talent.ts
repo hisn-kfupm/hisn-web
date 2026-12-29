@@ -2,7 +2,7 @@ import { createClient } from '@supabase/supabase-js'
 import { expect, type Page } from '@playwright/test'
 import type { Locale } from '@/lib/i18n/locale'
 import { t, type StringKey } from '@/lib/i18n/t'
-import { sectionsFor, type Branch, type TalentField, type TalentSection } from '@/lib/talent/fields'
+import { isAsked, sectionsFor, type Branch, type TalentField, type TalentSection } from '@/lib/talent/fields'
 import { pgAdmin } from '../../db/helpers'
 
 /* What the talent journeys share (A-28, A-29): filling the form, and what the talent database and storage hold afterwards. */
@@ -76,8 +76,10 @@ export async function answer(page: Page, field: TalentField, value: unknown): Pr
   else await control(page, field).fill(String(value))
 }
 
-/** the question shows exactly this answer; undefined: none */
-export async function showsAnswer(page: Page, field: TalentField, value: unknown): Promise<void> {
+/** the question shows exactly its answer among these, or none; one that they don't ask for isn't there */
+export async function showsAnswer(page: Page, field: TalentField, answers: Record<string, unknown>): Promise<void> {
+  if (!isAsked(field, answers)) return expect(control(page, field), field.key).toHaveCount(0)
+  const value = answers[field.key]
   if (field.options && field.control !== 'dropdown') {
     const chosen = [value ?? []].flat()
     for (const { code } of field.options) await expect(control(page, field, code), `${field.key} ${code}`).toBeChecked({ checked: chosen.includes(code) })

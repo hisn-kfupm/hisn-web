@@ -17,7 +17,7 @@ import { graduateAnswers, studentAnswers } from '@/tests/fixtures/talent-answers
 // The whole header row, written out: a renamed, moved or missing column fails here
 const HEADERS = [
   'Email', 'Name (Arabic)', 'Major', 'Academic level', 'Gender',
-  'Full name (English)', 'Nationality', 'Mobile', 'City of residence', 'How they heard about the database', 'Current status',
+  'Full name (English)', 'Nationality', 'Mobile', 'City of residence', 'City name (if other or abroad)', 'How they heard about the database', 'Current status',
   'Training completed', 'Training start',
   'Current or last job title', 'Current or last employer', 'Employer sector', 'Career level',
   'University', 'University name (if other or abroad)', 'Exact major name', 'Graduation year', 'GPA scale', 'GPA',
@@ -114,7 +114,7 @@ describe('the seed: one student with a CV, one graduate whose file is missing, o
     const doc = readFileSync('docs/tasks/abdulaziz.md', 'utf8')
     const table = doc.slice(doc.indexOf('| No. | Section |')).split('\n')
     const asked = table.slice(2, table.findIndex((line) => !line.startsWith('|'))).map((line) => line.split('|').at(-2)!.trim())
-    expect(asked).toHaveLength(37)
+    expect(asked).toHaveLength(38)
     expect(HEADERS.slice(5, -6)).toEqual(asked)
   })
 
@@ -222,13 +222,17 @@ describe('other people', () => {
     const registration = await addRegistration(texts.id, event)
     await db.query(`update public.registrations set attended_at = now(), attended_via = 'manual' where id = $1`, [registration])
 
-    await person('graduate', { ...graduateAnswers, training_done: 'DONE', city: 'A_CODE_FROM_LATER' }, { cv: '' })
+    await person('graduate', { ...graduateAnswers, training_done: 'DONE', university_other: 'left over from another choice', city: 'A_CODE_FROM_LATER' }, { cv: '' })
     // opted in under a new address, but the address in the export had unsubscribed
-    const moved = await person('moved', graduateAnswers)
+    const moved = await person(
+      'moved',
+      { ...graduateAnswers, city: 'ABROAD', city_other: 'Muscat', university: 'OTHER', university_other: 'Sultan Qaboos University' },
+      { major: 'ENG_OTHER', major_other: 'Aerospace Engineering' },
+    )
     await optIn(moved)
     await db.query(`update public.profiles set email = 'new-' || email where id = $1`, [moved.id])
     await db.query(`insert into public.email_unsubscribes (email, source) values ($1, 'link')`, [moved.email])
-    await optIn(await person('agreed', graduateAnswers))
+    await optIn(await person('agreed', graduateAnswers, { major: 'ENG_OTHER' }))
     const gone = await person('gone', graduateAnswers)
     await optIn(gone)
     await db.query('delete from auth.users where id = $1', [gone.id])
@@ -278,6 +282,16 @@ describe('other people', () => {
   it('leaves out answers left over from the other branch', () => {
     for (const column of GRADUATE_COLUMNS) expect(book.by(who.texts.email)[column], column).toBe('')
     for (const column of STUDENT_COLUMNS) expect(book.by(who.graduate.email)[column], column).toBe('')
+  })
+
+  it('the own major of «هندسة أخرى», and the names of a city and a university not in the lists; nothing left over from another choice', () => {
+    expect(book.by(who.moved.email)).toMatchObject({
+      Major: 'Aerospace Engineering', 'City of residence': 'Outside Saudi Arabia', 'City name (if other or abroad)': 'Muscat',
+      University: 'Other', 'University name (if other or abroad)': 'Sultan Qaboos University',
+    })
+    // saved before the question existed
+    expect(book.by(who.agreed.email).Major).toBe('Other Engineering')
+    expect(book.by(who.graduate.email)['University name (if other or abroad)']).toBe('')
   })
 
   it('shows a code it does not know instead of failing', () => {

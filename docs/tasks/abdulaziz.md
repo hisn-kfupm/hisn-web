@@ -55,7 +55,7 @@ Decisions of 27 Dec 2026 (spec revisions 2.4 and 2.5, §7.7, §7.12, §8.9, §10
 | 15 | A-12 · Talent export with CVs | changed | A-10, A-11, A-22 |
 | 16 | A-13 · Talent purge with CVs | changed | A-10, A-12 |
 | 17 | A-29 · Full journey test | new | 1, A-23, A-26, A-27, A-28 |
-| 18 | A-30 · Final consent and privacy text, then open the form | changed (was "Floating") | everything above, A-15, the founder's text |
+| 18 | A-30 · Final consent and privacy text | changed (was "Floating") | everything above, A-15, the founder's text |
 
 Then launch (A-17).
 
@@ -586,7 +586,7 @@ Languages (columns from A-19): users whose number is divisible by 4 (`u04`, `u08
 - `create schema private; revoke all on schema private from public, anon, authenticated;`
 - View `private.talent_export`: `select distinct on (user_id) * from talent_entries order by user_id, created_at desc, id desc` wrapped so that rows whose latest `kind = 'withdrawal'` are excluded. Columns: `user_id, email, full_name_ar, major_code, major_other, academic_level_code, gender, answers, cv_path, fields_version, consent_version, consent_locale, consented_at, created_at`.
 - `talent/seed.sql` (fake data, never applied to `hisn-talent`): `SEED.user(1)` two submissions (older and newer), `SEED.user(2)` submission then withdrawal, `SEED.user(3)` one submission; matching `talent_submission_log` rows. Submissions of `SEED.user(1)` and `SEED.user(2)` have `consent_locale = 'ar'`; `SEED.user(3)`'s has `'en'`.
-- After review: apply the three files to `hisn-talent` yourself, in order (`psql "<hisn-talent connection string>" -v ON_ERROR_STOP=1 -f talent/migrations/0001_talent.sql`, then `0002_cv_bucket.sql` and `0003_own_entry.sql`), then set its URL and anon key in Vercel production env.
+- After review: apply every file in `talent/migrations` to `hisn-talent` yourself, in order (`psql "<hisn-talent connection string>" -v ON_ERROR_STOP=1 -f talent/migrations/0001_talent.sql`, then `0002_cv_bucket.sql`, `0003_own_entry.sql` and `0004_major_text.sql`), then set its URL and anon key in Vercel production env.
 - **The production talent key** (`TALENT_SUPABASE_ANON_KEY`, production only) is stored in Vercel as **Sensitive**, so nobody can read it back there, and only you hold it. Never share it or use it anywhere else: with `own_talent_entry`, whoever has it and a person's account id can read that person's answers. Previews use `hisn-dev`'s own key. If it may have leaked, replace it in Supabase and Vercel the same day.
 
 **Needs first:** A-7 (`apply-talent.sh`), A-31 (codes).
@@ -634,13 +634,14 @@ Rules for the list:
 **Interfaces — produces:**
 ```ts
 // lib/talent/fields.ts
-export const FIELDS_VERSION = 'final-1'
+export const FIELDS_VERSION = 'final-2'
 export type Branch = 'student' | 'graduate'                    // graduate = graduates and employees
 export type TalentOption = { code: string; labelKey: StringKey; exportLabel: string }   // codes append-only after launch
 export type TalentField = {
   key: string; labelKey: StringKey; hintKey?: StringKey; exportHeader: string;
   kind: 'text' | 'textarea' | 'number' | 'date' | 'url' | 'single' | 'multi' | 'scale'; required: boolean;
   options?: TalentOption[]; allowOther?: boolean;              // single and multi; "other" adds free text
+  onlyWhen?: { field: string; codes: string[] };               // asked, and required, only for these answers of another question
   control?: 'dropdown';                                        // single only; without it, radio buttons
   rules?: { min?: number; max?: number; minLength?: number; maxLength?: number; minItems?: number; maxItems?: number; pattern?: RegExp;
             maxByField?: { field: string; max: Record<string, number> } }   // gpa: { field: 'gpa_scale', max: { '4': 4, '5': 5, '100': 100 } }
@@ -753,6 +754,7 @@ Source: screenshots of the live Google Form, 27 Dec 2026. Copy every label, help
 5. رقم الجوال * — help: «مثال: 0551234567» — short text
 6. مدينة الإقامة الحالية * — dropdown:
    الرياض، جدة، مكة المكرمة، المدينة المنورة، الدمام، الخبر، الظهران، الأحساء، الجبيل، القطيف، حفر الباطن، الخرج، الطائف، ينبع، تبوك، أبها، خميس مشيط، القصيم، حائل، جازان، نجران، الباحة، الجوف، عرعر، مدينة أخرى داخل المملكة، خارج المملكة
+6a. اكتب مدينتك * — short text — **[only for «مدينة أخرى داخل المملكة» and «خارج المملكة»; added 29 Dec 2026]**
 7. كيف عرفت عن قاعدة المواهب؟ * — radio: حسابات حصن / خلال فعالية من فعاليات حصن / صديق أو زميل / الجامعة أو جهة العمل / أخرى: (text) — **[moved here from the form's section ٢, 27 Dec 2026]**
 
 #### Section ٢. وضعك الحالي
@@ -774,7 +776,7 @@ Section help: «للطلاب: بيانات الدرجة اللي تدرسها ح
 15. أعلى درجة علمية * — radio: دبلوم / بكالوريوس / ماجستير / دكتوراه — **[from profile, never asked; A-31 adds دبلوم to the profile]**
 16. الجامعة * — dropdown:
     جامعة الملك فهد للبترول والمعادن، جامعة الملك سعود، جامعة الملك عبدالعزيز، جامعة الملك عبدالله للعلوم والتقنية (كاوست)، جامعة الإمام عبدالرحمن بن فيصل، جامعة الإمام محمد بن سعود الإسلامية، جامعة الأميرة نورة بنت عبدالرحمن، جامعة الأمير سطام بن عبدالعزيز، جامعة الملك فيصل، جامعة القصيم، جامعة أم القرى، جامعة طيبة، جامعة الملك خالد، جامعة الطائف، جامعة جدة، جامعة تبوك، جامعة حائل، جامعة جازان، جامعة نجران، جامعة الباحة، جامعة الجوف، جامعة الحدود الشمالية، جامعة حفر الباطن، جامعة المجمعة، جامعة شقراء، جامعة بيشة، الجامعة السعودية الإلكترونية، جامعة الأمير سلطان، جامعة الفيصل، جامعة الأمير محمد بن فهد، جامعة عفت، جامعة دار الحكمة، الكليات والمعاهد التقنية، كليات الهيئة الملكية بالجبيل وينبع، جامعة خارج المملكة، أخرى
-17. اسم الجامعة (إذا اخترت «أخرى» أو «خارج المملكة») — short text, optional
+17. اسم الجامعة * — short text — **[only for «أخرى» and «جامعة خارج المملكة»; changed 29 Dec 2026: it was always shown, and optional]**
 18. مجال التخصص * — help: «اختر الأقرب لتخصصك، واكتب اسمه بالضبط في السؤال اللي بعده» — dropdown — **[from profile, never asked; A-31 gives the profile this list]**:
     الهندسة الكهربائية والإلكترونية، هندسة الاتصالات، الهندسة الميكانيكية، هندسة الطيران والفضاء، هندسة الحاسب، هندسة التحكم والأجهزة، الهندسة الصناعية وهندسة النظم، الهندسة الكيميائية، هندسة المواد، الهندسة المدنية، العمارة والتصميم الداخلي، هندسة أخرى، علوم الحاسب، هندسة البرمجيات، الأمن السيبراني، الذكاء الاصطناعي وعلوم البيانات، نظم وتقنية المعلومات، الجغرافيا ونظم المعلومات الجغرافية، العلوم (فيزياء، كيمياء، رياضيات، إحصاء)، إدارة الأعمال، إدارة المشاريع، سلاسل الإمداد واللوجستيات، المالية والمحاسبة، الموارد البشرية، التسويق والإعلام، القانون، اللغات والترجمة، العلوم العسكرية والأمنية، أخرى
 19. اسم التخصص بالضبط * — help: «مثال: هندسة الطيران، Software Engineering» — short text — **[asked, with this help text]**
@@ -825,6 +827,7 @@ Proposed 27 Dec 2026; approved when this PR is merged. The question numbers are 
 - Not in `talentSections`: 1, 3, 15 and 18 (from the profile), 42 (the CV upload, shown in section `links`), 43 (consent) and 44 (the announcements subscription).
 - Lengths, the mobile format and the LinkedIn check are not in the form; the owner approved them on 27 Dec 2026. The lengths keep `answers` under the database's 20,000 bytes.
 - Arabic digits typed in the mobile and number fields are converted before checking.
+- "Asked only when" is `onlyWhen`: with any other answer the question is hidden, and what was written in it is not saved.
 - "Dropdown" is `control: 'dropdown'`; every other `single` is radio buttons and every `multi` is checkboxes.
 
 | No. | Section | `key` | `kind` | Required | Rules | `exportHeader` |
@@ -833,6 +836,7 @@ Proposed 27 Dec 2026; approved when this PR is merged. The question numbers are 
 | 4 | `personal` | `nationality` | single | yes | – | Nationality |
 | 5 | `personal` | `phone` | text | yes | `05` + 8 digits, or `+` and 8–15 digits | Mobile |
 | 6 | `personal` | `city` | single | yes | dropdown | City of residence |
+| 6a | `personal` | `city_other` | text | yes | ≤ 200; asked only when `city` is `OTHER_KSA` or `ABROAD` | City name (if other or abroad) |
 | 7 | `personal` | `heard_from` | single | yes | `allowOther` | How they heard about the database |
 | 8 | `status` | `status` | single | yes | `BRANCH_FIELD`: `STUDENT_UG`, `STUDENT_PG` → `student`; the rest → `graduate` | Current status |
 | 9 | `student` | `training_done` | single | yes | – | Training completed |
@@ -842,7 +846,7 @@ Proposed 27 Dec 2026; approved when this PR is merged. The question numbers are 
 | 13 | `graduate` | `employer_sector` | single | yes | – | Employer sector |
 | 14 | `graduate` | `career_level` | single | yes | – | Career level |
 | 16 | `education` | `university` | single | yes | dropdown | University |
-| 17 | `education` | `university_other` | text | no | ≤ 200 | University name (if other or abroad) |
+| 17 | `education` | `university_other` | text | yes | ≤ 200; asked only when `university` is `ABROAD` or `OTHER` | University name (if other or abroad) |
 | 19 | `education` | `major_exact` | text | yes | ≤ 200 | Exact major name |
 | 20 | `education` | `graduation_year` | single | yes | dropdown | Graduation year |
 | 21 | `education` | `gpa_scale` | single | yes | – | GPA scale |
@@ -1348,14 +1352,16 @@ export function reportError(err: unknown, opts: { level: 'fatal' | 'error'; tags
   - the talent key gets permission denied reading `talent_entries` and `private.talent_export`, and can't download or list `talent-cvs` (run with the production anon key);
   - each developer account has no access to Hisn Prod, Hisn Talent or production env vars (check each member list);
   - run `scripts/export-talent.ts` and open the file in Excel.
+- [ ] The sign-in email's template in both Supabase projects is the current `supabase/templates/otp.html` (`docs/launch-runbook.md`, "Sign-in email").
 - [ ] Right before the switch: copy the teaser's signups into `hisn-prod` (A-9, `docs/runbooks/A-09-teaser-migration.md`): freeze the old project, count, copy, counts match.
 - [ ] Before the switch: sign-in limits per visitor (`SUPABASE_SECRET_KEY` in Vercel production env, then IP address forwarding in Supabase), following `docs/launch-runbook.md`.
 - [ ] Switch hisn-sa.org following `docs/launch-runbook.md`. Set `SITE_URL=https://hisn-sa.org` in Vercel production env and redeploy.
 - [ ] After that deploy, with English hidden: run `scripts/launch/arabic-sign-in-codes.sql` once on `hisn-prod` (`docs/launch-runbook.md`, Switch step 8). Then an account made in English gets its sign-in code in Arabic.
-- [ ] Both languages: `https://hisn-sa.org/` redirects to `/ar`; `/en` pages read left to right and the language switcher keeps you on the same page; `/admin` stays Arabic.
+- [ ] Both languages: `https://hisn-sa.org/` redirects to `/ar`; `/en` pages read left to right and the language switcher keeps you on the same page; `/admin` and `/door` stay Arabic.
 - [ ] Send one real announcement to the team, with at least one team account set to English on `/account`: the Arabic and the English versions arrive in the right inboxes. Press Gmail's own unsubscribe button; confirm the row in `email_unsubscribes`.
 - [ ] Update the Resend webhook URL to `https://hisn-sa.org/api/webhooks/resend`; send one email to `bounced@resend.dev` → a `bounce` row appears in `email_unsubscribes`.
 - [ ] Attendance, on real phones (iPhone Safari and Android): a door scan, an online QR scan, a typed code, a manual mark.
+- [ ] Door team: add a volunteer at `/admin/door-team`; on their own phone they open `/door`, mark someone by name and by scan, and `/admin` sends them away. Then remove them.
 - [ ] Talent: an attendee with a Gmail account gets the "your talent form is open" email once and submits with a CV → success; once from `/en/talent` → success, and the row has `consent_locale = 'en'` (read through your own connection). An account that never attended is refused. Then purge the test entries (A-13).
 - [ ] Confirm the flush cron is running (Vercel → Cron Jobs) and `hisn@kfupm.edu.sa` receives mail.
 
@@ -1636,9 +1642,9 @@ export async function confirmAttendance(eventId: number, code: string | null): P
 
 ---
 
-## A-30 · Final consent and privacy text, then open the form (was "Floating"; plan T23)
+## A-30 · Final consent and privacy text (was "Floating"; plan T23)
 
-**Build:** The last step before launch. Until it, `TALENT_FORM_OPEN` stays unset in production.
+**Build:** The final texts, before launch. The form is already open in production and stays open (29 Dec).
 
 **Files:** `content/talent-consent/v1.ar.md`, `content/talent-consent/v1.en.md`, the privacy and talent strings in `lib/i18n/ar.json` and `lib/i18n/en.json`.
 
@@ -1646,10 +1652,9 @@ export async function confirmAttendance(eventId: number, code: string | null): P
 - [ ] The consent keeps the text of question 43 in A-11: the database is never shared; a person's file (answers, CV and attended events) is shared only when they are nominated for an opportunity.
 - [ ] The privacy page says the same: attendance marks, CVs, who sees them (companies only for people nominated to them), and deletion (spec §7.10).
 - [ ] Approve the talent, attendance and email strings in both languages; `npm run check:content` passes.
-- [ ] `hisn-talent` has all three migrations; its URL and anon key are in Vercel production env; the service key is only in `.env.owner.local`.
+- [ ] `hisn-talent` has all four migrations; its URL and anon key are in Vercel production env; the service key is only in `.env.owner.local`.
 - [ ] `TALENT_SUPABASE_ANON_KEY` in Vercel production env is marked **Sensitive**, and only you hold it (A-10).
 - [ ] A-10 to A-13, A-15, A-18, A-20 to A-29 and A-31 are merged; #56 is closed.
-- [ ] Set `TALENT_FORM_OPEN=true` in Vercel production env and redeploy.
 
 **Needs first:** every task in the build order; A-15; the founder's text and their approval of the English translation.
 

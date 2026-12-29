@@ -2,6 +2,7 @@ import type { Metadata } from 'next'
 import Link from 'next/link'
 import { notFound } from 'next/navigation'
 import { ArrowRight } from 'lucide-react'
+import { checkIn } from '@/app/admin/attendance-actions'
 import { DoorScanner } from '@/components/admin/DoorScanner'
 import { Icon } from '@/components/ui/Icon'
 import { requireAdmin } from '@/lib/admin/require-admin'
@@ -43,7 +44,7 @@ export default async function CheckInPage({ params }: Props) {
       <p className="mt-2 text-muted">
         {event.title} · {formatRiyadh(event.starts_at, 'datetime', 'ar')}
       </p>
-      <DoorScanner eventId={eventId} />
+      <DoorScanner eventId={eventId} checkIn={checkIn} list={{ href: `/admin/events/${eventId}/registrations`, label: t('ar', 'admin.checkin.list') }} />
     </>
   )
 }

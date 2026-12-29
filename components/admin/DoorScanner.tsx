@@ -2,11 +2,11 @@
 import { useEffect, useRef, useState, useTransition } from 'react'
 import { unstable_rethrow } from 'next/navigation'
 import { CalendarX2, CameraOff, CircleCheck, CircleX, Clock, History, LoaderCircle, ScanLine, UserX, WifiOff, type LucideIcon } from 'lucide-react'
-import { checkIn } from '@/app/admin/attendance-actions'
 import { Bdi } from '@/components/Bdi'
 import { Button, LinkButton } from '@/components/ui/Buttons'
 import { Icon } from '@/components/ui/Icon'
 import { decodeQr } from '@/lib/attendance/decode'
+import type { CheckInAnswer } from '@/lib/attendance/mark'
 import { cn } from '@/lib/cn'
 import { t, type StringKey } from '@/lib/i18n/t'
 import { formatRiyadh } from '@/lib/time/riyadh'
@@ -20,10 +20,9 @@ const ANSWER_WITHIN = 15_000
 /** the longest side of the square the decoder reads, in pixels: enough for a check-in code, light enough for a phone */
 const FRAME = 720
 
-type Answer = Awaited<ReturnType<typeof checkIn>>
 type Camera = 'starting' | 'on' | 'refused' | 'unavailable'
 /** the last code's state; `n` counts them, so the same answer twice is read out twice */
-type Scan = { n: number; answer: Answer | { result: 'checking' | 'failed'; name?: undefined; at?: undefined } }
+type Scan = { n: number; answer: CheckInAnswer | { result: 'checking' | 'failed'; name?: undefined; at?: undefined } }
 
 type Look = { key: StringKey; icon: LucideIcon; box: string }
 
@@ -40,6 +39,7 @@ const ANSWER: Record<Scan['answer']['result'], Look> = {
   not_registered: { key: 'admin.checkin.result.notRegistered', icon: UserX, box: BAD },
   not_open: { key: 'admin.checkin.result.notOpen', icon: Clock, box: BAD },
   not_found: { key: 'admin.checkin.result.notFound', icon: UserX, box: BAD },
+  own: { key: 'admin.checkin.result.own', icon: UserX, box: BAD },
   invalid: { key: 'admin.checkin.result.invalid', icon: CircleX, box: BAD },
   failed: { key: 'admin.checkin.result.failed', icon: WifiOff, box: BAD },
 }
@@ -62,17 +62,31 @@ function grab(video: HTMLVideoElement, canvas: HTMLCanvasElement): ImageData | n
   return context.getImageData(0, 0, size, size)
 }
 
+type Props = {
+  eventId: number
+  /** the admin's action or the door team's (spec §7.13): each checks its own caller */
+  checkIn: (eventId: number, scanned: string) => Promise<CheckInAnswer>
+  /** where to mark someone by name when a code can't be scanned */
+  list: { href: string; label: string }
+}
+
 /**
  * The door scanner (A-24; spec §7.12): reads each attendee's QR with the phone's rear camera and shows the server's
  * answer, then goes on to the next. Frames are read on the phone; only a code's text is sent. The camera stops when
  * the page is left or hidden, and starts again when it is back.
  */
-export function DoorScanner({ eventId }: { eventId: number }) {
+export function DoorScanner({ eventId, checkIn, list }: Props) {
   const videoRef = useRef<HTMLVideoElement>(null)
   const [camera, setCamera] = useState<Camera>('starting')
   const [scan, setScan] = useState<Scan | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [, startTransition] = useTransition()
+  /** The action to call now. It arrives as a new function whenever the server renders the page again (a session refresh), and that must not restart the camera. */
+  const action = useRef(checkIn)
+
+  useEffect(() => {
+    action.current = checkIn
+  }, [checkIn])
 
   useEffect(() => {
     const video = videoRef.current
@@ -100,9 +114,9 @@ export function DoorScanner({ eventId }: { eventId: number }) {
         const noAnswer = new Promise<never>((_, reject) => {
           late = setTimeout(() => reject(new Error('no answer')), ANSWER_WITHIN)
         })
-        answer = await Promise.race([checkIn(eventId, code), noAnswer])
+        answer = await Promise.race([action.current(eventId, code), noAnswer])
       } catch (error) {
-        // signed out, or no longer an admin: Next's redirect goes on from inside a transition
+        // signed out, or no longer allowed here: Next's redirect goes on from inside a transition
         if (!left) startTransition(() => unstable_rethrow(error))
       } finally {
         clearTimeout(late)
@@ -242,8 +256,8 @@ export function DoorScanner({ eventId }: { eventId: number }) {
       />
       <p className="mt-4 text-small text-muted">{t('ar', 'admin.checkin.hint')}</p>
       <p className="mt-2">
-        <LinkButton href={`/admin/events/${eventId}/registrations`} variant="ghost">
-          {t('ar', 'admin.checkin.list')}
+        <LinkButton href={list.href} variant="ghost">
+          {list.label}
         </LinkButton>
       </p>
     </div>

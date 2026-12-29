@@ -8,7 +8,7 @@ import { Icon } from '@/components/ui/Icon'
 import { saveProfile } from '@/app/account/actions'
 import type { ProfileInput } from '@/lib/profile/schema'
 import { getSession } from '@/lib/auth/session'
-import { academicLevels, label, majors } from '@/lib/data/labels'
+import { academicLevels, label, majors, needsMajorText } from '@/lib/data/labels'
 import type { FieldErrors } from '@/lib/forms/types'
 import type { Locale } from '@/lib/i18n/locale'
 import { localePath } from '@/lib/i18n/paths'
@@ -53,7 +53,7 @@ function FieldError({ id, children }: { id: string; children: ReactNode }) {
 
 /**
  * The account's profile (dev-1 D1-16, spec §7.8): the Arabic name, major (with a typed major for
- * «أخرى»), academic level, gender, the announcements box and the email language, all editable; the
+ * «أخرى» and «هندسة أخرى»), academic level, gender, the announcements box and the email language, all editable; the
  * email shown as text. The email language sets the language of every email to this person
  * (profiles.locale, A-19), not the page's. As in the profile step (D2-7), the server checks
  * everything: saveProfile names each problem, shown under its field, and focus moves to the first.
@@ -76,8 +76,8 @@ export function ProfileForm({ locale, email, profile, justCompleted = false }: P
   const errorId = (field: Field) => `${id}-${field}-error`
   /** a radio group is focused on its chosen option */
   const focusTarget = (field: Field) => (field === 'gender' ? `${id}-gender-${fields.gender}` : field === 'locale' ? `${id}-locale-${fields.locale}` : controlId(field))
-  /** major_other has a field only while «أخرى» is the major */
-  const shown = (field: Field) => field !== 'major_other' || fields.major_code === 'OTHER'
+  /** major_other has a field only while the major is «أخرى» or «هندسة أخرى» */
+  const shown = (field: Field) => field !== 'major_other' || needsMajorText(fields.major_code)
 
   // just after the profile step: its button is gone, so focus would drop to the page; the first field takes it
   useEffect(() => {
@@ -115,7 +115,7 @@ export function ProfileForm({ locale, email, profile, justCompleted = false }: P
     const input: ProfileInput = {
       full_name_ar: fields.full_name_ar,
       major_code: fields.major_code,
-      major_other: fields.major_code === 'OTHER' ? fields.major_other : null,
+      major_other: needsMajorText(fields.major_code) ? fields.major_other : null,
       academic_level_code: fields.academic_level_code,
       gender: fields.gender,
       announcements_opt_in: fields.announcements_opt_in,
@@ -222,7 +222,7 @@ export function ProfileForm({ locale, email, profile, justCompleted = false }: P
             {problem('major_code')}
           </div>
 
-          {fields.major_code === 'OTHER' && (
+          {needsMajorText(fields.major_code) && (
             <div>
               <label htmlFor={controlId('major_other')} className={labelClass}>
                 {t(locale, 'account.majorOther')}

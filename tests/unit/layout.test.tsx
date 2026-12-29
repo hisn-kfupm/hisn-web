@@ -20,11 +20,15 @@ vi.mock('next/navigation', async (original) => ({
 // dev-1 D1-13: the admin layout checks the visitor first; admin-guard.test.ts covers the check
 vi.mock('@/lib/admin/require-admin', () => ({ requireAdmin: vi.fn(async () => ({ userId: 'u1' })) }))
 
+vi.mock('@/lib/door/require-door', () => ({ requireDoor: vi.fn(async () => {}) }))
+
 import { notFound } from 'next/navigation'
 import { requireAdmin } from '@/lib/admin/require-admin'
 import RootLayout, { generateStaticParams } from '@/app/[locale]/layout'
 import GlobalNotFound from '@/app/global-not-found'
 import AdminLayout from '@/app/admin/layout'
+import DoorLayout, { metadata as doorMetadata } from '@/app/door/layout'
+import { requireDoor } from '@/lib/door/require-door'
 import { HeaderNav } from '@/components/HeaderNav'
 import { DEFAULT_LOCALE, LOCALES, dirFor, isLocale } from '@/lib/i18n/locale'
 import { t } from '@/lib/i18n/t'
@@ -66,6 +70,16 @@ describe('AdminLayout (app/admin/layout.tsx)', () => {
   it('checks the visitor is an admin, then renders an Arabic, right-to-left document', async () => {
     expect(renderToStaticMarkup(await AdminLayout({ children: 'x' }))).toMatch(/<html lang="ar" dir="rtl"/)
     expect(requireAdmin).toHaveBeenCalled()
+  })
+})
+
+describe('DoorLayout (app/door/layout.tsx)', () => {
+  it('checks the visitor is in the door team, then renders an Arabic, right-to-left document with no way to the admin', async () => {
+    const html = renderToStaticMarkup(await DoorLayout({ children: 'x' }))
+    expect(html).toMatch(/<html lang="ar" dir="rtl"/)
+    expect(html).not.toContain('/admin')
+    expect(requireDoor).toHaveBeenCalled()
+    expect(doorMetadata.robots).toEqual({ index: false, follow: false })
   })
 })
 

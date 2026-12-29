@@ -116,11 +116,11 @@ describe('profile overlay', () => {
     expect(screen.getByRole('radio', { name: 'أنثى' })).toHaveAttribute('value', 'female')
   })
 
-  it('shows a required major_other field for OTHER, and hides it for SWE', async () => {
+  it.each(['OTHER', 'ENG_OTHER'])('shows a required major_other field for %s, and hides it for SWE', async (major) => {
     const view = show()
     await view.open()
     expect(view.other()).toBeNull()
-    fireEvent.change(view.field('profile.major'), { target: { value: 'OTHER' } })
+    fireEvent.change(view.field('profile.major'), { target: { value: major } })
     expect(view.other()).toBeInTheDocument()
     expect(view.other()).toBeRequired()
     fireEvent.change(view.field('profile.major'), { target: { value: 'SWE' } })
@@ -215,12 +215,12 @@ describe('profile overlay, what is sent', () => {
     })
   })
 
-  it('with OTHER, sends the major that was typed', async () => {
+  it.each(['OTHER', 'ENG_OTHER'])('with %s, sends the major that was typed', async (major) => {
     const view = show()
     await view.open()
-    view.fill({ major: 'OTHER', other: 'هندسة الأنظمة', gender: 'male' })
+    view.fill({ major, other: 'هندسة الأنظمة', gender: 'male' })
     await view.save()
-    expect(actions.saveProfile).toHaveBeenCalledWith(expect.objectContaining({ major_code: 'OTHER', major_other: 'هندسة الأنظمة', gender: 'male', announcements_opt_in: false }))
+    expect(actions.saveProfile).toHaveBeenCalledWith(expect.objectContaining({ major_code: major, major_other: 'هندسة الأنظمة', gender: 'male', announcements_opt_in: false }))
   })
 
   it('a major typed for OTHER is not sent once another major is chosen', async () => {

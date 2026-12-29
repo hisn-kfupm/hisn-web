@@ -1,6 +1,6 @@
 import type { Metadata } from 'next'
 import Link from 'next/link'
-import { Ban, Check, PencilLine, Plus } from 'lucide-react'
+import { Ban, Check, PencilLine, Plus, Users } from 'lucide-react'
 import { LinkButton } from '@/components/ui/Buttons'
 import { Icon } from '@/components/ui/Icon'
 import { Tag } from '@/components/ui/Tag'
@@ -37,10 +37,16 @@ export default async function AdminEventsPage() {
           <h1 className="text-h1 text-deep">{t('ar', 'admin.events.title')}</h1>
           <p className="mt-2 text-muted">{t('ar', 'calendar.timezone')}</p>
         </div>
-        <LinkButton href="/admin/events/new">
-          <Icon icon={Plus} size={18} />
-          {t('ar', 'admin.events.new')}
-        </LinkButton>
+        <div className="flex flex-wrap gap-3">
+          <LinkButton href="/admin/door-team" variant="secondary">
+            <Icon icon={Users} size={18} />
+            {t('ar', 'admin.doorTeam.title')}
+          </LinkButton>
+          <LinkButton href="/admin/events/new">
+            <Icon icon={Plus} size={18} />
+            {t('ar', 'admin.events.new')}
+          </LinkButton>
+        </div>
       </div>
       <EventTable id="admin-upcoming" title={t('ar', 'admin.events.upcoming')} events={upcoming} announce={announce} />
       <EventTable id="admin-past" title={t('ar', 'admin.events.past')} events={past} announce={announce} />

@@ -1,5 +1,7 @@
 import type { CSSProperties, ReactNode } from 'react'
 import { Button, Heading, Hr, Img, Link, Section, Text } from '@react-email/components'
+import { CONTACT_EMAIL } from '@/lib/config/contact'
+import { siteUrl } from '@/lib/config/site-url'
 import type {
   AnnouncementProps,
   CancelConfirmationProps,
@@ -17,35 +19,82 @@ import { t } from '@/lib/i18n/t'
 import { formatRiyadh, formatRiyadhTimeRange } from '@/lib/time/riyadh'
 
 /*
-  What the email templates share (dev-2 D2-3): the styles, the event's details and the body of each kind.
+  What the email templates share (dev-2 D2-3): the styles, the header and footer, the event's details and the body of
+  each kind. The colours and square corners are the site's (app/globals.css); the sign-in code email looks the same
+  (supabase/templates/otp.html), so change both together.
   Every template in ar/ and en/ wraps a body in its own language's Layout and passes its own locale, so all
   text comes from that language's string file. Names, links and the event come in as props; D2-8 builds them
   in the delivery's language. Email clients need inline styles, and these have no left or right: the
-  direction comes from each layout's dir.
+  direction comes from each layout's dir. Blocks with a background are tables whose padding is on the cell (Box):
+  Outlook ignores it anywhere else.
 */
 
 export const FONT = "'IBM Plex Sans Arabic', Tahoma, Arial, sans-serif"
+const DEEP = '#022C33'
 const TEAL = '#03606D'
-const INK = '#012C33'
-const PALE = '#F0F5F6'
+const MINT = '#5FD4AA'
+const PAGE = '#F7FAF9'
+const PALE = '#EDF4F2'
+const LINE = '#DCE1E2'
+const MUTED = '#416166'
 
 export const styles = {
-  body: { backgroundColor: PALE, fontFamily: FONT, margin: '0', padding: '24px 0' },
-  container: { backgroundColor: '#FFFFFF', fontFamily: FONT, maxWidth: '560px', margin: '0 auto', padding: '32px 28px', borderRadius: '8px' },
-  brand: { color: TEAL, fontSize: '22px', fontWeight: 700, lineHeight: '1.4', margin: '0 0 24px' },
-  heading: { color: INK, fontSize: '22px', lineHeight: '1.4', margin: '0 0 16px' },
-  text: { color: INK, fontSize: '16px', lineHeight: '1.7', margin: '0 0 16px' },
-  card: { backgroundColor: PALE, borderRadius: '8px', padding: '16px 20px', margin: '0 0 20px' },
+  body: { backgroundColor: PAGE, fontFamily: FONT, margin: '0', padding: '24px 0' },
+  container: { backgroundColor: '#FFFFFF', fontFamily: FONT, maxWidth: '560px', margin: '0 auto', border: `1px solid ${LINE}` },
+  band: { backgroundColor: DEEP, borderBottom: `4px solid ${MINT}`, padding: '20px 28px' },
+  // shown when images are off: the name takes these styles, in white on the band
+  logo: { color: '#FFFFFF', display: 'block', fontFamily: FONT, fontSize: '24px', fontWeight: 700, lineHeight: '64px' },
+  content: { padding: '32px 28px' },
+  footer: { backgroundColor: PAGE, borderTop: `1px solid ${LINE}`, padding: '16px 28px' },
+  heading: { color: DEEP, fontSize: '22px', lineHeight: '1.4', margin: '0 0 16px' },
+  text: { color: DEEP, fontSize: '16px', lineHeight: '1.7', margin: '0 0 16px' },
+  card: { backgroundColor: PALE, borderTop: `3px solid ${MINT}`, padding: '16px 20px' },
   title: { color: TEAL, fontSize: '18px', lineHeight: '1.5', margin: '0 0 12px' },
-  fact: { color: INK, fontSize: '15px', lineHeight: '1.6', margin: '0 0 6px' },
+  fact: { color: DEEP, fontSize: '15px', lineHeight: '1.6', margin: '0 0 6px' },
   position: { color: TEAL, fontSize: '18px', fontWeight: 700, lineHeight: '1.5', margin: '0 0 16px' },
   link: { color: TEAL, textDecoration: 'underline' },
-  button: { backgroundColor: TEAL, color: '#FFFFFF', fontWeight: 700, padding: '12px 22px', borderRadius: '6px', textDecoration: 'none' },
-  rule: { borderColor: '#DCE9EB', margin: '24px 0 16px' },
+  button: { backgroundColor: TEAL, color: '#FFFFFF', fontWeight: 700, padding: '14px 24px', textDecoration: 'none' },
+  rule: { borderColor: LINE, margin: '24px 0 16px' },
   // shown when images are off: the alt text takes these colours
-  qr: { backgroundColor: '#FFFFFF', color: INK, display: 'block', margin: '0 0 16px' },
-  small: { color: '#3D5A60', fontSize: '13px', lineHeight: '1.6', margin: '0' },
+  qr: { backgroundColor: '#FFFFFF', color: DEEP, display: 'block', margin: '0 0 16px' },
+  small: { color: MUTED, fontSize: '13px', lineHeight: '1.6', margin: '0' },
 } satisfies Record<string, CSSProperties>
+
+/** a block with a background and padding, which every mail app draws, and `after` px below it */
+function Box({ style, after = 0, children }: { style: CSSProperties; after?: number; children: ReactNode }) {
+  return (
+    <table role="presentation" width="100%" border={0} cellPadding="0" cellSpacing="0" style={{ margin: `0 0 ${after}px` }}>
+      <tbody>
+        <tr>
+          <td style={style}>{children}</td>
+        </tr>
+      </tbody>
+    </table>
+  )
+}
+
+/** where an email's images come from: a mail app loads them from the open web, so never a relative address */
+const PUBLIC_SITE = 'https://hisn-sa.org'
+
+/** what every email has around its content: the logo on the deep band, and the contact address below */
+export function Frame({ locale, children }: { locale: Locale; children: ReactNode }) {
+  return (
+    <>
+      <Box style={styles.band}>
+        <Img src={new URL('/email/logo.png', siteUrl() ?? PUBLIC_SITE).href} width={132} height={64} alt={t(locale, 'brand.name')} style={styles.logo} />
+      </Box>
+      <Box style={styles.content}>{children}</Box>
+      <Box style={styles.footer}>
+        <Text style={styles.small}>
+          {t(locale, 'email.footer.contact')}{' '}
+          <Link href={`mailto:${CONTACT_EMAIL}`} style={styles.link}>
+            <bdi lang="en">{CONTACT_EMAIL}</bdi>
+          </Link>
+        </Text>
+      </Box>
+    </>
+  )
+}
 
 /** the greeting, with the name isolated whatever its script */
 function Greeting({ locale, name }: { locale: Locale; name: string }) {
@@ -88,7 +137,7 @@ function EventDetails({ locale, event, meeting = false, page = true }: { locale:
   const titleLanguage = event.titleLang === locale ? {} : { lang: event.titleLang, dir: dirFor(event.titleLang) }
   const online = event.format === 'online'
   return (
-    <Section style={styles.card}>
+    <Box style={styles.card} after={20}>
       <Heading as="h2" style={styles.title} {...titleLanguage}>
         {event.title}
       </Heading>
@@ -124,7 +173,7 @@ function EventDetails({ locale, event, meeting = false, page = true }: { locale:
           </Link>
         </Text>
       )}
-    </Section>
+    </Box>
   )
 }
 

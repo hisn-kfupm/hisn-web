@@ -1,5 +1,5 @@
 import { z } from 'zod'
-import { academicLevels, majors } from '@/lib/data/labels'
+import { academicLevels, majors, needsMajorText } from '@/lib/data/labels'
 import type { FieldErrors } from '@/lib/forms/types'
 import { LOCALES, type Locale } from '@/lib/i18n/locale'
 import type { StringKey } from '@/lib/i18n/t'
@@ -42,7 +42,7 @@ const characters = (text: string) => [...text].length
 /** full_name_ar: 2 to 100 characters once trimmed */
 const validNameLength = (name: string) => characters(name) >= 2 && characters(name) <= 100
 
-/** major_other for OTHER: 2 to 80 characters once trimmed */
+/** major_other for a major in the person's own words: 2 to 80 characters once trimmed */
 const validOther = (other: string | null | undefined) => {
   const text = other?.trim() ?? ''
   return storable(text) && characters(text) >= 2 && characters(text) <= 80
@@ -68,7 +68,7 @@ export const profileSchema: z.ZodType<ProfileInput> = z
     },
     error('profile.error.invalid'),
   ) // unknown keys, is_admin among them, are dropped (zod's default)
-  .refine((profile) => profile.major_code !== 'OTHER' || validOther(profile.major_other), {
+  .refine((profile) => !needsMajorText(profile.major_code) || validOther(profile.major_other), {
     path: ['major_other'],
     ...error('profile.error.majorOther'),
     // zod skips object checks once any field is invalid; run this one whenever the input is an object
@@ -78,7 +78,7 @@ export const profileSchema: z.ZodType<ProfileInput> = z
       payload.value !== null &&
       !payload.issues.some((issue) => issue.path?.[0] === 'major_code' || issue.path?.[0] === 'major_other'),
   })
-  .transform((profile) => ({ ...profile, major_other: profile.major_code === 'OTHER' ? (profile.major_other?.trim() ?? null) : null }))
+  .transform((profile) => ({ ...profile, major_other: needsMajorText(profile.major_code) ? (profile.major_other?.trim() ?? null) : null }))
 
 /** the first problem on each field, as FieldErrors; a problem with no field goes on `form` */
 export function profileErrors(problem: z.ZodError): FieldErrors {

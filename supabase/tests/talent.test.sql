@@ -2,7 +2,7 @@
 -- Needs talent/migrations and talent/seed.sql, which `npm run db:reset` applies. The bucket is tests/db/talent-cv.test.ts.
 -- u01–u03 are SEED.user(1)–(3). Ids ending in a10x are used only here; talent_entries has no foreign key to profiles.
 begin;
-select plan(74);
+select plan(77);
 
 -- A valid submission as JSON; each check below changes one thing in it. pg_temp functions are gone after the test.
 create function pg_temp.submission(p_change jsonb default '{}') returns jsonb language sql as $$
@@ -102,6 +102,9 @@ select throws_ok($$select pg_temp.add(pg_temp.submission('{"major_code": "OTHER"
 select throws_ok($$select pg_temp.add(pg_temp.submission('{"major_code": "OTHER", "major_other": " x "}'))$$, '23514', null, 'OTHER with one letter is refused');
 select throws_ok($$select pg_temp.add(pg_temp.submission('{"major_other": "Physics"}'))$$, '23514', null, 'major_other with a listed major is refused');
 select lives_ok($$select pg_temp.add(pg_temp.submission('{"major_code": "OTHER", "major_other": "Physics"}'))$$, 'OTHER with its text is accepted');
+select lives_ok($$select pg_temp.add(pg_temp.submission('{"major_code": "ENG_OTHER", "major_other": "Mining"}'))$$, 'ENG_OTHER with its text is accepted');
+select lives_ok($$select pg_temp.add(pg_temp.submission('{"major_code": "ENG_OTHER"}'))$$, 'ENG_OTHER without it is accepted: older profiles');
+select throws_ok($$select pg_temp.add(pg_temp.submission('{"major_code": "ENG_OTHER", "major_other": " x "}'))$$, '23514', null, 'ENG_OTHER with one letter is refused');
 
 -- The CV's path: only a PDF in the person's own folder
 select lives_ok(

@@ -54,10 +54,11 @@ describe('signInReturnTo', () => {
     expect(signInReturnTo('/', 'ar')).toBe('/ar')
   })
 
-  it('keeps a path that has its language, and the admin', () => {
+  it('keeps a path that has its language, the admin and the door', () => {
     expect(signInReturnTo('/ar/events/3', 'en')).toBe('/ar/events/3')
     expect(signInReturnTo('/en/events?m=2026-11', 'en')).toBe('/en/events?m=2026-11')
     expect(signInReturnTo('/admin', 'ar')).toBe('/admin')
+    expect(signInReturnTo('/door', 'ar')).toBe('/door')
   })
 
   it("gives an old link without a language the page's", () => {
