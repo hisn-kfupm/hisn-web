@@ -31,7 +31,7 @@ vi.mock('@/lib/email/render', async (original) => {
   }
 })
 
-import { announcementProgress, BATCH_SIZE, batchKey, cancellationRecipientCount, continueAnnouncement, startAnnouncement } from '@/lib/email/announce'
+import { announcementProgress, BATCH_SIZE, batchKey, cancellationRecipientCount, continueAnnouncement, retryNotices, startAnnouncement } from '@/lib/email/announce'
 import { SendError, type OutgoingEmail } from '@/lib/email/send'
 
 async function query<T>(sql: string, params: unknown[] = []): Promise<T[]> {
@@ -779,5 +779,150 @@ describe('a cancelled event published again, and cancelled again', () => {
 describe('batchKey', () => {
   it('is the spec’s format', () => {
     expect(batchKey('event_changed', 7, 2, 3)).toBe('event_changed-event-7-run-2-batch-3')
+  })
+})
+
+/*
+  The cron tries the change and cancellation notices again: up to three attempts, 5 minutes and then an hour apart, and
+  nobody gets two. The rows are moved back in time instead of waiting.
+*/
+describe('retryNotices', () => {
+  const refusal = () => new SendError('Resend: too many requests', 'rate_limit_exceeded')
+  const outage = () => new SendError('Resend: unable to fetch data', 'application_error')
+  const back = (event: number, by: string) =>
+    query('update email_deliveries set attempted_at = attempted_at - $2::interval, maybe_sent_at = maybe_sent_at - $2::interval, created_at = created_at - $2::interval where event_id = $1', [event, by])
+  /** the emails of this event's notices that were asked for, by key (other tests' leftovers may go too) */
+  const asked = (event: number) => log.filter((c) => c.key.includes(`-event-${event}-`))
+  const statuses = async (event: number, kind: string) => (await rowsOf(event, kind)).map((r) => r.status)
+  const down = (error: () => Error) =>
+    answerWith(async () => {
+      throw error()
+    })
+
+  it.each([
+    ['event_cancelled', 'cancelled'],
+    ['event_changed', 'published'],
+  ] as const)('%s: a refused notice goes again after 5 minutes, once', async (kind, status) => {
+    const event = await newEvent({ status })
+    const people2 = [await registrant(event, 'registered'), await registrant(event, 'registered')]
+    await startAnnouncement(event, kind)
+    down(refusal)
+    await continueAnnouncement(event, kind, { failedOnly: false })
+    expect(await statuses(event, kind)).toStrictEqual(['failed', 'failed'])
+    answerWith(null)
+    log = []
+    await retryNotices()
+    expect(asked(event), 'not at once').toHaveLength(0)
+    await back(event, '5 minutes')
+    await retryNotices()
+    expect(asked(event).flatMap((c) => c.emails.map((m) => m.to)).sort()).toStrictEqual(people2.map((p) => p.email).sort())
+    expect(await statuses(event, kind)).toStrictEqual(['sent', 'sent'])
+    await back(event, '3 hours')
+    log = []
+    await retryNotices()
+    expect(asked(event)).toHaveLength(0)
+  })
+
+  it('three attempts at most, the third an hour after the second', async () => {
+    const event = await newEvent({ status: 'cancelled' })
+    await registrant(event, 'registered')
+    await startAnnouncement(event, 'event_cancelled')
+    down(refusal)
+    await continueAnnouncement(event, 'event_cancelled', { failedOnly: false })
+    await back(event, '5 minutes')
+    await retryNotices()
+    const keys = () => new Set(asked(event).map((c) => c.key)).size // an attempt asks up to three times, seconds apart, under one key
+    expect(keys()).toBe(2)
+    await back(event, '50 minutes')
+    await retryNotices()
+    expect(keys()).toBe(2)
+    await back(event, '10 minutes')
+    await retryNotices()
+    expect(keys()).toBe(3)
+    await back(event, '5 hours')
+    await retryNotices()
+    expect(keys()).toBe(3)
+    expect(await statuses(event, 'event_cancelled')).toStrictEqual(['failed'])
+  })
+
+  it.each([
+    ['event_cancelled', 'cancelled'],
+    ['event_changed', 'published'],
+  ] as const)('%s: sent but every answer lost: nobody gets a second one, whoever tries again', async (kind, status) => {
+    const event = await newEvent({ status })
+    const people2 = [await registrant(event, 'registered'), await registrant(event, 'registered')]
+    await startAnnouncement(event, kind)
+    const resend = provider()
+    answerWith(async (ms, key) => {
+      await resend.sendBatch(ms, key)
+      throw outage()
+    })
+    await continueAnnouncement(event, kind, { failedOnly: false })
+    expect(await statuses(event, kind)).toStrictEqual(['failed', 'failed'])
+    answerWith(resend.sendBatch)
+    if (kind === 'event_cancelled') {
+      await back(event, '5 minutes')
+      await retryNotices()
+    } else {
+      // the admin, before the cron
+      await continueAnnouncement(event, kind, { failedOnly: true })
+    }
+    expect(resend.delivered.sort()).toStrictEqual(people2.map((p) => p.email).sort())
+    expect(await statuses(event, kind)).toStrictEqual(['sent', 'sent'])
+  })
+
+  it('one that may have gone is not sent again once Resend may have forgotten its key, by the cron or the button', async () => {
+    const event = await newEvent({ status: 'cancelled' })
+    await registrant(event, 'registered')
+    await startAnnouncement(event, 'event_cancelled')
+    down(outage)
+    await continueAnnouncement(event, 'event_cancelled', { failedOnly: false })
+    // it may have been told, so a second cancellation doesn't count it either
+    expect(await cancellationRecipientCount(event)).toBe(0)
+    await back(event, '1 day')
+    answerWith(null)
+    log = []
+    await retryNotices()
+    expect(await continueAnnouncement(event, 'event_cancelled', { failedOnly: true })).toStrictEqual({ sent: 0, failed: 0, remaining: 0 })
+    expect(asked(event)).toHaveLength(0)
+    expect(await statuses(event, 'event_cancelled')).toStrictEqual(['failed'])
+  })
+
+  it('finishes a notice whose page was closed halfway', async () => {
+    const event = await newEvent({ status: 'cancelled' })
+    const person = await registrant(event, 'registered')
+    await startAnnouncement(event, 'event_cancelled')
+    await retryNotices()
+    expect(asked(event), 'the page may still be sending it').toHaveLength(0)
+    await back(event, '3 minutes')
+    await retryNotices()
+    expect(asked(event).flatMap((c) => c.emails.map((m) => m.to))).toStrictEqual([person.email])
+  })
+
+  it('someone who left since the change notice failed is not told of it', async () => {
+    const event = await newEvent()
+    const [stays, left] = [await registrant(event, 'registered'), await registrant(event, 'registered')]
+    await startAnnouncement(event, 'event_changed')
+    down(refusal)
+    await continueAnnouncement(event, 'event_changed', { failedOnly: false })
+    await query("update registrations set status = 'cancelled', cancelled_at = now() where event_id = $1 and user_id = (select id from profiles where email = $2)", [event, left.email])
+    await back(event, '5 minutes')
+    answerWith(null)
+    log = []
+    await retryNotices()
+    expect(asked(event).flatMap((c) => c.emails.map((m) => m.to))).toStrictEqual([stays.email])
+    expect((await statuses(event, 'event_changed')).sort()).toStrictEqual(['sent', 'skipped'])
+  })
+
+  it('never touches an announcement', async () => {
+    const event = await newEvent()
+    audience.list = people(1)
+    await startAnnouncement(event, 'announcement')
+    down(refusal)
+    await continueAnnouncement(event, 'announcement', { failedOnly: false })
+    await back(event, '3 hours')
+    log = []
+    await retryNotices()
+    expect(asked(event)).toHaveLength(0)
   })
 })

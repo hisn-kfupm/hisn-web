@@ -7,6 +7,7 @@ const data = vi.hoisted(() => ({
   progress: {} as Record<string, { total: number; sent: number; failed: number; queued: number }>,
   /** how many a cancellation would reach now (D2-14's cancellationRecipientCount) */
   pending: 0,
+  emails: { failed: 0, unsure: 0 },
 }))
 vi.mock('@/lib/db/prod', () => ({
   supabaseProdServer: async () => ({
@@ -17,6 +18,7 @@ vi.mock('@/lib/email/announce', () => ({
   announcementProgress: async (_id: number, kind: string) => data.progress[kind] ?? { total: 0, sent: 0, failed: 0, queued: 0 },
   cancellationRecipientCount: async () => data.pending,
 }))
+vi.mock('@/lib/email/outbox', () => ({ failedEmails: async () => data.emails }))
 vi.mock('@/app/admin/actions', () => ({}))
 vi.mock('next/navigation', () => ({ useRouter: () => ({ refresh: vi.fn() }) }))
 
@@ -37,6 +39,7 @@ beforeEach(() => {
   data.startedAt = null
   data.progress = {}
   data.pending = 0
+  data.emails = { failed: 0, unsure: 0 }
 })
 
 describe('NoticesSection', () => {
@@ -94,6 +97,21 @@ describe('NoticesSection', () => {
     data.pending = 1
     await show('published', 4)
     expect(canPreview('event_cancelled')).toBe(true)
+  })
+
+  it('registration emails that failed: how many, and the button to resend them, whatever the event’s status', async () => {
+    data.emails = { failed: 3, unsure: 0 }
+    for (const status of ['published', 'cancelled'] as const) {
+      const view = await show(status, 5)
+      expect(document.getElementById('admin-registration-emails')?.textContent).toContain(t('ar', 'admin.notice.failed', { n: fmtNum(3, 'ar') }))
+      expect(screen.getByRole('button', { name: t('ar', 'admin.notice.resend') })).toBeEnabled()
+      view!.unmount()
+    }
+  })
+
+  it('no registration email failed: nothing about them', async () => {
+    await show('published', 5)
+    expect(document.getElementById('admin-registration-emails')).toBeNull()
   })
 
   it('a change notice under way: its progress, and no new one until it is done', async () => {

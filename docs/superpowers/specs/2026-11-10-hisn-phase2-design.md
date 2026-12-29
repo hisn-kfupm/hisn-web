@@ -604,7 +604,8 @@ Unique (`event_id`, `user_id`); re-joining reuses the row. Access: user reads ow
 | `status` | text not null | `queued` / `sent` / `failed` / `skipped` (unsubscribed between snapshot and send; for `talent_open` also a purged person, §9.5) |
 | `provider_message_id`, `batch_key`, `error` | text null | |
 | `created_at`, `attempted_at` | timestamptz | |
-| `attempts` | int not null default 0 | `talent_open` only: attempts so far, 3 at most (§10.7) |
+| `attempts` | int not null default 0 | attempts so far, 3 at most before the admin's resend (§10.3, §10.7); the announcement leaves it at 0 |
+| `maybe_sent_at` | timestamptz null | the first attempt that may have gone out; null while none can have (§10.3). Not used by `talent_open` or the announcement |
 
 Server only; admin sees it through admin pages.
 
@@ -711,8 +712,11 @@ Deduplicated on normalized email. Unsubscribes are keyed on email. Each address 
 ### 10.3 Sending
 
 - **Outbox:** every email is first a `queued` row in `email_deliveries`, written in the same transaction as the action. The server action sends it immediately; `/api/cron/flush-email` (every 10 min, `CRON_SECRET`) sends rows queued for more than 2 minutes.
+- **Failed emails about a registration** (`confirmation`, `promoted`, `waitlist_joined`, `cancel_confirmation`, `event_changed`, `event_cancelled`) are tried up to **three times**: again 5 minutes after the first attempt and an hour after the second, by the cron. After that the row stays `failed` and the admin can resend it from the event's page.
+- **Never sent twice.** An attempt is counted before it sends, and only one run can count it. One the provider clearly refused can't have gone out, so another is safe. One whose answer was lost may have: it is only tried again under the same idempotency key and within 23 hours (Resend remembers a key for 24); after that nobody resends it, the admin included. A first-four-kinds row has its own key, `{kind}-{id}-{hash of the address}`.
+- A retry that no longer holds is `skipped`: the person cancelled or got a seat since, the event is cancelled or over, or (a change notice) the person is no longer registered.
 - **Announcements:** audience snapshotted into `email_deliveries` → Resend batch endpoint, up to 100 per batch, individual emails (no BCC) with their own unsubscribe headers. Idempotency key `{kind}-event-{id}-run-{r}-batch-{n}` stored in `batch_key` (unchanged by language; a batch may mix Arabic and English emails); automatic retries reuse it; `r` increases only on "resend to failed only". Unsubscribes re-checked before each batch. Confirm during setup that the batch endpoint honours idempotency keys.
-- Cancelled and changed notices use the same batch mechanism.
+- Cancelled and changed notices use the same batch mechanism. The cron also finishes one left in the queue (its page was closed).
 
 ### 10.4 Unsubscribe headers
 
@@ -765,7 +769,7 @@ Local/CI: mail catcher. Previews: separate Resend key, only `EMAIL_ALLOWLIST` ad
 | Seat frees before close | Earliest waitlisted promoted in the same transaction; "you have a seat" queued |
 | Seat frees after close | Stays empty; nobody promoted |
 | Several seats free at once (capacity raised) | Promote in waitlist order up to capacity |
-| Promoted person's email fails | Registration stands; delivery `failed`; admin can resend |
+| A registration email fails (confirmation, promotion, waitlist, cancellation, change) | Registration stands; delivery `failed`; tried again twice by the cron, then the admin can resend; never sent twice (§10.3) |
 | Capacity lowered below registrations | Allowed; warning; full; nobody removed; waitlist kept |
 | Event cancelled with a waitlist | Registered and waitlisted both notified |
 | Cancel / leave link reused, after start, or tampered | "Already done" / "has started" / error; no change |

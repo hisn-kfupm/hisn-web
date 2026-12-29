@@ -7,6 +7,7 @@ import { requireAdmin } from '@/lib/admin/require-admin'
 import { supabaseProdServer } from '@/lib/db/prod'
 import { announcementProgress, cancellationRecipientCount, continueAnnouncement, startAnnouncement, type NoticeKind } from '@/lib/email/announce'
 import { announcementAudience } from '@/lib/email/audience'
+import { failedEmails, resendFailed } from '@/lib/email/outbox'
 import { renderNoticePreview } from '@/lib/email/render'
 import type { FieldErrors } from '@/lib/forms/types'
 import { LOCALES, type Locale } from '@/lib/i18n/locale'
@@ -373,4 +374,15 @@ export async function notifyChangeAction(eventId: number): Promise<{ total: numb
     throw new Error(`notifyChangeAction: ${result.error}`)
   }
   return result
+}
+
+/**
+ * "Resend to failed" for the event's confirmation, promotion, waitlist and cancellation emails (spec §11): one more
+ * attempt now for each that failed, never one that may already have arrived. Answers what is still failed.
+ */
+export async function resendRegistrationEmails(eventId: number): Promise<{ failed: number; unsure: number }> {
+  await requireAdmin()
+  checkNotice(eventId)
+  await resendFailed(eventId)
+  return failedEmails(eventId)
 }
