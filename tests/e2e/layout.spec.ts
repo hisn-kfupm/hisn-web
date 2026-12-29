@@ -33,12 +33,14 @@ for (const width of [320, 390]) {
 }
 
 for (const width of [320, 1280]) {
-  test(`the old photo credits address opens the end of the privacy page, which fits ${width} px`, async ({ page }) => {
+  test(`the old photo credits address opens the credits on the privacy page, which fit ${width} px`, async ({ page }) => {
     await page.setViewportSize({ width, height: 844 })
     await page.goto('/credits')
     await expect(page).toHaveURL((url) => url.pathname === '/ar/privacy' && url.hash === '#privacy-credits')
     const credits = page.locator('#privacy-credits').filter({ visible: true })
-    await expect(credits.getByRole('heading', { name: 'حقوق الصور' })).toBeInViewport()
+    await expect(credits).toHaveAttribute('open')
+    await expect(credits.getByText('مصادر الصور', { exact: true })).toBeInViewport()
+    await expect(credits.locator('[data-credit]').first()).toBeInViewport()
     const outside = await credits.evaluate((el) =>
       [...el.querySelectorAll('p, li, a')].filter((x) => {
         const box = x.getBoundingClientRect()
@@ -48,3 +50,17 @@ for (const width of [320, 1280]) {
     expect(outside).toBe(0)
   })
 }
+
+test('the photo credits on the privacy page are one closed line that the keyboard opens and closes', async ({ page }) => {
+  await page.goto('/ar/privacy')
+  const credits = page.locator('#privacy-credits').filter({ visible: true })
+  const line = credits.getByText('مصادر الصور', { exact: true })
+  const first = credits.locator('[data-credit]').first()
+  await expect(line).toBeVisible()
+  await expect(first).toBeHidden()
+  await line.focus()
+  await page.keyboard.press('Enter')
+  await expect(first).toBeVisible()
+  await page.keyboard.press('Space')
+  await expect(first).toBeHidden()
+})

@@ -4,6 +4,7 @@ import { Fragment } from 'react'
 import type { Metadata } from 'next'
 import { Bdi } from '@/components/Bdi'
 import { PageHead } from '@/components/brand/PageHead'
+import { CreditsDisclosure } from '@/components/credits/CreditsDisclosure'
 import { CreditsList } from '@/components/credits/CreditsList'
 import { CONTACT_EMAIL } from '@/lib/config/contact'
 import { TALENT_RETENTION_MONTHS } from '@/lib/config/retention'
@@ -23,8 +24,8 @@ import { PRIVACY_SECTIONS, privacyArabic, type PrivacyBlock, type PrivacySection
 */
 
 /*
-  The stand-in photos' credits, the page's last section while the photos are in use (CC BY and CC BY-SA ask for the credit
-  to stay with the site). They are not part of the policy, so the contents menu leaves them out. Remove them once every
+  The stand-in photos' credits, one closed line at the end of the page while the photos are in use (CC BY and CC BY-SA ask
+  for the credit to stay with the site). They are not part of the policy, so the contents menu leaves them out. Remove them once every
   photo is Hisn's own. Read once, when the module loads. The path is spelled out (it is CREDITS_FILE in lib/data/credits)
   so the file tracer includes only this file, not the whole project.
 */
@@ -70,14 +71,11 @@ export default async function PrivacyPage({ params }: { params: Params }) {
                 </div>
               </section>
             ))}
-            {/* proxy.ts sends the old /credits page here */}
-            <section id="privacy-credits" aria-labelledby="privacy-credits-title" className="scroll-mt-[calc(var(--header-h)+1.5rem)] border-t border-line pt-8">
-              <h2 id="privacy-credits-title" className="text-h3 text-deep">
-                {t(locale, 'credits.title')}
-              </h2>
-              <p className="mt-2 mb-4 text-small text-muted">{t(locale, 'credits.intro')}</p>
+            {/* proxy.ts sends the old /credits page here, where it opens */}
+            <CreditsDisclosure id="privacy-credits" label={t(locale, 'credits.title')}>
+              <p className="mt-1 mb-4">{t(locale, 'credits.intro')}</p>
               <CreditsList locale={locale} credits={credits} />
-            </section>
+            </CreditsDisclosure>
           </article>
         </div>
       </div>

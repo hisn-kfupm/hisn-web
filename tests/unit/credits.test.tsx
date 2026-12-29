@@ -1,7 +1,8 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
-import { describe, expect, it } from 'vitest'
-import { render, screen, within } from '@testing-library/react'
+import { describe, expect, it, vi } from 'vitest'
+import { cleanup, render, screen, within } from '@testing-library/react'
+import userEvent from '@testing-library/user-event'
 import PrivacyPage from '@/app/[locale]/privacy/page'
 import { CreditsList } from '@/components/credits/CreditsList'
 import { Footer } from '@/components/Footer'
@@ -83,14 +84,45 @@ describe('the stand-in photo credits', () => {
 describe('the credits on the privacy page', () => {
   const credits = parseCredits(readFileSync(join(process.cwd(), CREDITS_FILE), 'utf8'))
 
-  it('are its last section, «حقوق الصور», with the intro and every photo', async () => {
+  const disclosure = (container: HTMLElement) => container.querySelector<HTMLDetailsElement>('details#privacy-credits')!
+
+  it('come last, as one closed line, «مصادر الصور»; the list shows only once it is clicked', async () => {
     const { container } = render(await PrivacyPage(inLocale('ar')))
-    const last = [...container.querySelectorAll('section')].at(-1)!
-    expect(last).toHaveAttribute('id', 'privacy-credits')
-    expect(within(last).getByRole('heading', { level: 2 })).toHaveTextContent(/^حقوق الصور$/)
-    expect(last).toHaveTextContent(t('ar', 'credits.intro'))
-    expect(last.querySelectorAll('[data-credit]')).toHaveLength(credits.length)
-    expect(container.querySelectorAll('[data-credit]')).toHaveLength(credits.length)
+    const details = disclosure(container)
+    expect(container.querySelector('article')!.lastElementChild).toBe(details)
+    expect(details.open).toBe(false)
+    const summary = within(details).getByText('مصادر الصور')
+    // a native <summary>: focusable, opened by Enter and Space, announced as collapsed or expanded
+    expect(summary.tagName).toBe('SUMMARY')
+    expect(summary).toBeVisible()
+    expect(within(details).getByText(t('ar', 'credits.intro'))).not.toBeVisible()
+    expect(details.querySelectorAll('[data-credit]')).toHaveLength(credits.length)
+    for (const row of details.querySelectorAll('[data-credit]')) expect(row).not.toBeVisible()
+
+    await userEvent.click(summary)
+    expect(details.open).toBe(true)
+    expect(within(details).getByText(t('ar', 'credits.intro'))).toBeVisible()
+    for (const row of details.querySelectorAll('[data-credit]')) expect(row).toBeVisible()
+    await userEvent.click(summary)
+    expect(details.open).toBe(false)
+  })
+
+  it('are open, and scrolled to, at the address the old credits page redirects to', async () => {
+    const scroll = vi.fn()
+    Element.prototype.scrollIntoView = scroll
+    try {
+      window.location.hash = '#privacy-contact'
+      const { container } = render(await PrivacyPage(inLocale('ar')))
+      expect(disclosure(container).open).toBe(false)
+      cleanup()
+      window.location.hash = '#privacy-credits'
+      const again = render(await PrivacyPage(inLocale('ar')))
+      expect(disclosure(again.container).open).toBe(true)
+      expect(scroll).toHaveBeenCalled()
+    } finally {
+      window.location.hash = ''
+      Reflect.deleteProperty(Element.prototype, 'scrollIntoView')
+    }
   })
 
   it.each(['ar', 'en'] as const)('are not in its contents menu (%s)', async (locale) => {
