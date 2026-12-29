@@ -8,6 +8,7 @@ import { buttonClass } from '@/components/ui/button'
 import { DEFAULT_LOCALE, isLocale } from '@/lib/i18n/locale'
 import { localePath } from '@/lib/i18n/paths'
 import { t } from '@/lib/i18n/t'
+import { reportError } from '@/lib/monitoring/report'
 
 /**
  * The error page in the address's language, read with useParams() (dev-1 D1-5), with its links in
@@ -17,7 +18,9 @@ export default function ErrorPage({ error, retry }: { error: unknown; retry: () 
   const params = useParams<{ locale?: string }>()
   const locale = params?.locale && isLocale(params.locale) ? params.locale : DEFAULT_LOCALE
   useEffect(() => {
-    console.error(error)
+    // an error with a digest came from the server, which has reported it (instrumentation.ts)
+    if (error instanceof Error && 'digest' in error) console.error(error)
+    else reportError(error, { level: 'error' })
   }, [error])
 
   return (

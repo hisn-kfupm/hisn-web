@@ -11,6 +11,8 @@ import { localeOf, pageLocale } from '@/lib/i18n/page-locale'
 import { t } from '@/lib/i18n/t'
 import { setRootLocale } from '@/tests/stubs/root-params'
 
+const report = vi.hoisted(() => ({ reportError: vi.fn() }))
+vi.mock('@/lib/monitoring/report', () => report)
 const route = vi.hoisted(() => ({ params: { locale: 'ar' } as Record<string, string> }))
 vi.mock('next/navigation', async (importOriginal) => ({
   ...(await importOriginal<typeof import('next/navigation')>()),
@@ -23,6 +25,7 @@ vi.mock('next/navigation', async (importOriginal) => ({
 afterEach(() => {
   setRootLocale('ar')
   route.params = { locale: 'ar' }
+  report.reportError.mockClear()
 })
 
 /** the internal links in a rendered tree */
@@ -71,6 +74,22 @@ describe('in English', () => {
       const links = internalLinks(container)
       expect(links).toContain('/en')
       for (const href of links) expect(href).toMatch(/^\/en(\/|$)/)
+    } finally {
+      logged.mockRestore()
+    }
+  })
+
+  it('the error page reports what broke in the browser, but not again what the server already reported', () => {
+    route.params = { locale: 'en' }
+    const logged = vi.spyOn(console, 'error').mockImplementation(() => {})
+    try {
+      const error = new Error('boom')
+      render(<ErrorPage error={error} retry={() => {}} />)
+      expect(report.reportError).toHaveBeenCalledExactlyOnceWith(error, { level: 'error' })
+      report.reportError.mockClear()
+      // Next marks a server error with a digest; instrumentation.ts has sent it, with its real message
+      render(<ErrorPage error={Object.assign(new Error('An error occurred in the Server Components render'), { digest: '123' })} retry={() => {}} />)
+      expect(report.reportError).not.toHaveBeenCalled()
     } finally {
       logged.mockRestore()
     }

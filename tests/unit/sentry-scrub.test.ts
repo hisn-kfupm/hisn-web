@@ -207,9 +207,9 @@ describe('sentryPrivacy, the options both Sentry.init calls spread', () => {
     expect(sentryPrivacy.dataCollection).toMatchObject({ userInfo: false, cookies: false, httpBodies: [], urlQueryParams: false, databaseQueryData: false, stackFrameVariables: false })
   })
 
-  // Nothing to check until A-15 installs Sentry; from then on, an init without them fails here.
   it('every Sentry.init spreads them, and none sets one itself or adds an integration that records more', () => {
     const files = readdirSync(process.cwd()).filter((name) => /^(?:sentry\.|instrumentation).*\.[jt]s$/.test(name))
+    expect(files.sort()).toEqual(['instrumentation-client.ts', 'instrumentation.ts', 'sentry.edge.config.ts', 'sentry.server.config.ts'])
     for (const file of files) {
       const source = readFileSync(file, 'utf8')
       if (/\binit\(/.test(source)) expect(source, file).toContain('...sentryPrivacy')
