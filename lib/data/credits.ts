@@ -1,6 +1,6 @@
 /**
- * The stand-in photos' credits. CC BY and CC BY-SA ask for them to stay with the site, so /credits
- * shows them, read from the table in public/images/stand-in/CREDITS.md: that file stays the one
+ * The stand-in photos' credits. CC BY and CC BY-SA ask for them to stay with the site, so the privacy
+ * page ends with them, read from the table in public/images/stand-in/CREDITS.md: that file stays the one
  * place to edit a credit.
  */
 export type Credit = {

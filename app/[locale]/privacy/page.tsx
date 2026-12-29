@@ -1,9 +1,14 @@
+import { readFileSync } from 'node:fs'
+import { join } from 'node:path'
 import { Fragment } from 'react'
 import type { Metadata } from 'next'
 import { Bdi } from '@/components/Bdi'
 import { PageHead } from '@/components/brand/PageHead'
+import { CreditsDisclosure } from '@/components/credits/CreditsDisclosure'
+import { CreditsList } from '@/components/credits/CreditsList'
 import { CONTACT_EMAIL } from '@/lib/config/contact'
 import { TALENT_RETENTION_MONTHS } from '@/lib/config/retention'
+import { parseCredits } from '@/lib/data/credits'
 import type { Locale } from '@/lib/i18n/locale'
 import { localePath } from '@/lib/i18n/paths'
 import { fmtNum } from '@/lib/i18n/number'
@@ -17,6 +22,14 @@ import { PRIVACY_SECTIONS, privacyArabic, type PrivacyBlock, type PrivacySection
   isn't written yet, so /en (hidden at launch) still says that each section is being prepared. The retention sentence
   follows TALENT_RETENTION_MONTHS (two years; null would mean undecided).
 */
+
+/*
+  The stand-in photos' credits, one closed line at the end of the page while the photos are in use (CC BY and CC BY-SA ask
+  for the credit to stay with the site). They are not part of the policy, so the contents menu leaves them out. Remove them once every
+  photo is Hisn's own. Read once, when the module loads. The path is spelled out (it is CREDITS_FILE in lib/data/credits)
+  so the file tracer includes only this file, not the whole project.
+*/
+const credits = parseCredits(readFileSync(join(process.cwd(), 'public', 'images', 'stand-in', 'CREDITS.md'), 'utf8'))
 
 type Params = Promise<{ locale: string }>
 
@@ -58,6 +71,11 @@ export default async function PrivacyPage({ params }: { params: Params }) {
                 </div>
               </section>
             ))}
+            {/* proxy.ts sends the old /credits page here, where it opens */}
+            <CreditsDisclosure id="privacy-credits" label={t(locale, 'credits.title')}>
+              <p className="mt-1 mb-4">{t(locale, 'credits.intro')}</p>
+              <CreditsList locale={locale} credits={credits} />
+            </CreditsDisclosure>
           </article>
         </div>
       </div>

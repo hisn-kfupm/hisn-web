@@ -95,10 +95,10 @@ describe('in English', () => {
     }
   })
 
-  it('the footer links stay in English: the sections, privacy and the image credits', () => {
+  it('the footer links stay in English: the sections and privacy', () => {
     const { container } = render(<Footer locale="en" />)
     const links = internalLinks(container)
-    expect(links).toEqual(expect.arrayContaining(['/en/events', '/en/library', '/en/talent', '/en/privacy', '/en/credits']))
+    expect(links).toEqual(expect.arrayContaining(['/en/events', '/en/library', '/en/talent', '/en/privacy']))
     for (const href of links) expect(href).toMatch(/^\/en\//)
     expect(container.querySelector('a[href^="mailto:"]')).not.toBeNull()
   })
