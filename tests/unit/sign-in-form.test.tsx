@@ -124,6 +124,18 @@ describe('SignInForm', () => {
     expect(screen.getByLabelText(s['signin.email'])).toBeInTheDocument()
   })
 
+  it.each([
+    ['invalid', 'البريد الإلكتروني غير صحيح'],
+    ['too_long', 'البريد الإلكتروني طويل جدًا'],
+  ])('says what is wrong with the address (%s) and marks the field', async (reason, message) => {
+    actions.sendCode.mockResolvedValueOnce({ ok: false, reason })
+    const { s, typeEmail, send } = show()
+    typeEmail('a@gmail')
+    await send()
+    expect(screen.getByRole('alert')).toHaveTextContent(message)
+    expect(screen.getByLabelText(s['signin.email'])).toHaveAttribute('aria-invalid', 'true')
+  })
+
   it('treats a request that never reaches the server as a failed send', async () => {
     actions.sendCode.mockRejectedValueOnce(new Error('offline'))
     const { s, typeEmail, send } = show()
