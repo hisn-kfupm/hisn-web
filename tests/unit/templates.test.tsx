@@ -163,7 +163,7 @@ describe('email templates', () => {
 
     it.each(['confirmation', 'promoted'] as const)('%s without one: no image but the logo, and no account link', async (kind) => {
       const html = await render(email(kind, locale))
-      expect(html.match(/<img[^>]*>/g)).toEqual([expect.stringContaining('/email/logo.png')])
+      expect(html.match(/<img[^>]*>/g)).toEqual([expect.stringContaining(`/email/header-${locale}.png`)])
       expect(html).not.toContain(`/${locale}/account`)
     })
   })

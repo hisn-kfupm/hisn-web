@@ -1,5 +1,5 @@
 import type { CSSProperties, ReactNode } from 'react'
-import { Button, Heading, Hr, Img, Link, Section, Text } from '@react-email/components'
+import { Button, Container, Heading, Hr, Img, Link, Section, Text } from '@react-email/components'
 import { CONTACT_EMAIL } from '@/lib/config/contact'
 import { siteUrl } from '@/lib/config/site-url'
 import type {
@@ -40,10 +40,11 @@ const MUTED = '#416166'
 
 export const styles = {
   body: { backgroundColor: PAGE, fontFamily: FONT, margin: '0', padding: '24px 0' },
-  container: { backgroundColor: '#FFFFFF', fontFamily: FONT, maxWidth: '560px', margin: '0 auto', border: `1px solid ${LINE}` },
-  band: { backgroundColor: DEEP, borderBottom: `4px solid ${MINT}`, padding: '20px 28px' },
-  // shown when images are off: the name takes these styles, in white on the band
-  logo: { color: '#FFFFFF', display: 'block', fontFamily: FONT, fontSize: '24px', fontWeight: 700, lineHeight: '64px' },
+  container: { backgroundColor: '#FFFFFF', fontFamily: FONT, maxWidth: '100%', margin: '0 auto', border: `1px solid ${LINE}` },
+  // no padding: the picture covers the band, and a dark mode recolours whatever it doesn't cover
+  band: { backgroundColor: DEEP, borderBottom: `4px solid ${MINT}`, padding: '0' },
+  // the colour and the font are for when images are off: the name takes them, in white on the band
+  header: { color: '#FFFFFF', display: 'block', fontFamily: FONT, fontSize: '24px', fontWeight: 700, height: 'auto', lineHeight: '104px', textIndent: '28px', width: '100%' },
   content: { padding: '32px 28px' },
   footer: { backgroundColor: PAGE, borderTop: `1px solid ${LINE}`, padding: '16px 28px' },
   heading: { color: DEEP, fontSize: '22px', lineHeight: '1.4', margin: '0 0 16px' },
@@ -76,12 +77,50 @@ function Box({ style, after = 0, children }: { style: CSSProperties; after?: num
 /** where an email's images come from: a mail app loads them from the open web, so never a relative address */
 const PUBLIC_SITE = 'https://hisn-sa.org'
 
-/** what every email has around its content: the logo on the deep band, and the contact address below */
-export function Frame({ locale, children }: { locale: Locale; children: ReactNode }) {
+/** the card's width on a computer; on a phone it is the screen's (styles.container) */
+const WIDTH = 560
+
+/** in every email's <head>: the design is for light only, so Apple Mail leaves its colours as they are in dark mode */
+export function LightOnly() {
+  return (
+    <>
+      <meta name="color-scheme" content="light" />
+      <meta name="supported-color-schemes" content="light" />
+    </>
+  )
+}
+
+/**
+ * The white card everything is on. Outlook on Windows ignores max-width, so the width is an attribute, and the table
+ * around it has a fixed layout: without it, the card would never get narrower than that on a phone. The language and
+ * direction are here because some clients (Gmail) drop <html> and <body>.
+ */
+export function Card({ locale, children }: { locale: Locale; children: ReactNode }) {
+  const language = { lang: locale, dir: dirFor(locale) }
+  return (
+    <table role="presentation" {...language} width="100%" border={0} cellPadding="0" cellSpacing="0" style={{ tableLayout: 'fixed' }}>
+      <tbody>
+        <tr>
+          <td align="center">
+            <Container {...language} width={WIDTH} style={styles.container}>
+              <Frame locale={locale}>{children}</Frame>
+            </Container>
+          </td>
+        </tr>
+      </tbody>
+    </table>
+  )
+}
+
+/**
+ * What every email has around its content: the band with the logo, and the contact address below. The band is one
+ * picture per language (the logo is on the side the text starts), because dark modes recolour backgrounds, not pictures.
+ */
+function Frame({ locale, children }: { locale: Locale; children: ReactNode }) {
   return (
     <>
       <Box style={styles.band}>
-        <Img src={new URL('/email/logo.png', siteUrl() ?? PUBLIC_SITE).href} width={132} height={64} alt={t(locale, 'brand.name')} style={styles.logo} />
+        <Img src={new URL(`/email/header-${locale}.png`, siteUrl() ?? PUBLIC_SITE).href} width={WIDTH} height={130} alt={t(locale, 'brand.name')} style={styles.header} />
       </Box>
       <Box style={styles.content}>{children}</Box>
       <Box style={styles.footer}>

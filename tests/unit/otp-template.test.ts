@@ -1,10 +1,10 @@
 // @vitest-environment node
-import { readFileSync } from 'node:fs'
+import { existsSync, readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { CONTACT_EMAIL } from '@/lib/config/contact'
 import type { Locale } from '@/lib/i18n/locale'
-import { expectHisnLook, logoFile } from '@/tests/fixtures/email-look'
+import { expectBandFile, expectHisnLook } from '@/tests/fixtures/email-look'
 
 /*
   The sign-in code email. Local Supabase reads supabase/templates/otp.html; for hisn-dev and hisn-prod it is pasted into
@@ -48,9 +48,7 @@ describe('the sign-in code email', () => {
   })
 })
 
-it('the logo file is sharp on a phone, solid, and small', () => {
-  const file = logoFile()
-  expect(file.width).toBeGreaterThanOrEqual(132 * 3)
-  expect(file.opaque).toBe(true)
-  expect(readFileSync(join(process.cwd(), 'public/email/logo.png')).length).toBeLessThan(30_000)
-})
+it.each(['ar', 'en'] as const)('the band is one solid picture, sharp on a phone, and small (%s)', (locale) => expectBandFile(locale))
+
+// emails sent before the band was a picture still load it
+it('the old logo file stays', () => expect(existsSync(join(process.cwd(), 'public/email/logo.png'))).toBe(true))

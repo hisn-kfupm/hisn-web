@@ -242,8 +242,8 @@ describe('renderDelivery', () => {
       const { row } = await registered(event, kind, locale)
       const { email, html } = await rendered(row)
       expect(email.attachments!.map((a) => a.filename)).toEqual([`hisn-event-${event}.ics`])
-      // the logo is the only image
-      expect(html.match(/<img[^>]*>/g)).toEqual([expect.stringContaining('/email/logo.png')])
+      // the band with the logo is the only image
+      expect(html.match(/<img[^>]*>/g)).toEqual([expect.stringContaining(`/email/header-${locale}.png`)])
       expect(html).not.toContain(`/${locale}/account`)
     },
   )
