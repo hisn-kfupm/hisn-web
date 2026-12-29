@@ -1,7 +1,7 @@
 // @vitest-environment node
 import { render } from '@react-email/render'
 import type { ReactElement } from 'react'
-import { describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { CONTACT_EMAIL } from '@/lib/config/contact'
 import { subject } from '@/lib/email/subject'
 import ArAnnouncement from '@/lib/email/templates/ar/Announcement'
@@ -25,6 +25,7 @@ import type { Locale } from '@/lib/i18n/locale'
 import { fmtNum } from '@/lib/i18n/number'
 import { t, type StringKey } from '@/lib/i18n/t'
 import { formatRiyadh, formatRiyadhTimeRange } from '@/lib/time/riyadh'
+import { expectHisnLook } from '@/tests/fixtures/email-look'
 
 // Sample values: the task's (dev-2 D2-3), and for the rest values approved for these tests.
 const event: EventEmailData = {
@@ -160,9 +161,9 @@ describe('email templates', () => {
       expect(await render(element, { plainText: true })).toContain(checkIn.accountUrl)
     })
 
-    it.each(['confirmation', 'promoted'] as const)('%s without one: no image and no account link', async (kind) => {
+    it.each(['confirmation', 'promoted'] as const)('%s without one: no image but the logo, and no account link', async (kind) => {
       const html = await render(email(kind, locale))
-      expect(html).not.toContain('<img')
+      expect(html.match(/<img[^>]*>/g)).toEqual([expect.stringContaining('/email/logo.png')])
       expect(html).not.toContain(`/${locale}/account`)
     })
   })
@@ -184,6 +185,20 @@ describe('email templates', () => {
       expect(html).not.toContain(`dir="${locale === 'ar' ? 'ltr' : 'rtl'}"`)
     },
   )
+
+  describe('the look', () => {
+    afterEach(() => void vi.unstubAllEnvs())
+
+    it.each(DELIVERY_KINDS.flatMap((kind) => (['ar', 'en'] as const).map((locale) => [kind, locale] as const)))('%s in %s looks like Hisn, and reads with images off', async (kind, locale) => {
+      vi.stubEnv('SITE_URL', 'https://site.test')
+      expectHisnLook(await render(email(kind, locale)), locale, 'https://site.test')
+    })
+
+    it('the logo comes from the public site when SITE_URL is unset', async () => {
+      vi.stubEnv('SITE_URL', '')
+      expectHisnLook(await render(email('confirmation', 'ar')), 'ar', 'https://hisn-sa.org')
+    })
+  })
 
   it('en/Confirmation links to the pages it is given, with their language', async () => {
     const html = await render(<EnConfirmation name={NAME} event={enEvent} cancelUrl="https://x.test/en/registrations/cancel?t=abc" checkIn={null} />)
