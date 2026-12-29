@@ -135,6 +135,18 @@ Supabase Auth limits sign-in by IP address. The site calls it from Vercel, so un
 
 To undo: turn the setting off, or remove the variable and redeploy. Sign-in works either way.
 
+## Sign-in email (`hisn-dev` and `hisn-prod`, each time `supabase/templates/otp.html` changes)
+
+Supabase sends the sign-in code itself, so its template is pasted by hand. Do it after the deploy that carries `public/email/logo.png`, on `hisn-dev` first, then `hisn-prod`.
+
+1. Open `<site address>/email/logo.png` in a private window: Hisn's logo appears.
+2. Supabase → the project → Authentication → URL Configuration → **Site URL** = that same site address, without a slash at the end. The logo's address starts with it.
+3. Authentication → Emails → Templates → **Magic Link**:
+   - Subject: `{{ if eq .Data.locale "en" }}{{ .Token }} — your Hisn sign-in code{{ else }}{{ .Token }} — رمز الدخول إلى حصن{{ end }}`
+   - Body, in the source view: delete what is there and paste the whole of `supabase/templates/otp.html`. Save.
+4. The same subject and body in **Confirm signup**: a person's first sign-in uses that one.
+5. Sign in with an address that has an account, then with a new one. Both emails show the logo and the code, and read well with images off.
+
 ## Launch day: hisn-sa.org
 
 Start only after A-9 step 5 ends with `COMMIT`. The teaser form is frozen from that point, so go straight on.
@@ -150,6 +162,7 @@ Do each step for every domain in the "Today" table above (`hisn-sa.org`, and `ww
 5. Wait for "Valid Configuration" and the certificate on each domain. Check with `dig` and `curl` (`307` to `/ar`).
 6. Vercel → new project → Settings → Environment Variables → Production → `SITE_URL` = `https://hisn-sa.org`.
 7. Redeploy: re-run the `deploy` job as in rehearsal step 4.
+   Then `hisn-prod` → Authentication → URL Configuration → **Site URL** = `https://hisn-sa.org`, so the sign-in email's logo loads from there.
 8. With the deploy from step 7 live and English hidden (`SITE_LOCALES` unset or `ar`), run `scripts/launch/arabic-sign-in-codes.sql` once on `hisn-prod`, so accounts made in English get their sign-in code in Arabic too. From the repo root at `main`, with `PROD_DB_URL` set as in `docs/runbooks/A-09-teaser-migration.md`:
 
    ```bash
@@ -169,6 +182,6 @@ Write the actual minutes per step in the launch notes.
 3. Vercel will ask for a `TXT` record at `_vercel` again, with a new value. Copy the value it shows now. In Cloudflare, add it as a **new** `TXT` record named `_vercel`; don't edit or reuse the switch's record.
 4. If the targets differ: set each Cloudflare record back to its "Today" value. Keep **DNS only**.
 5. Wait for "Valid Configuration" and the certificate on each domain (`curl` gets the teaser's `200`).
-6. Vercel → new project → Production → `SITE_URL` = the private production address. Then redeploy as in rehearsal step 4.
+6. Vercel → new project → Production → `SITE_URL` = the private production address, and the same address as `hisn-prod`'s Site URL. Then redeploy as in rehearsal step 4.
 7. Unfreeze the teaser: `docs/runbooks/A-09-teaser-migration.md` → Rollback, step 2.
 8. Once things have settled: Cloudflare → DNS → delete the `_vercel` `TXT` records added on launch day (the switch's and the rollback's).

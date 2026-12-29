@@ -3,7 +3,7 @@
 The phase 2 site for Hisn, a KFUPM initiative on defense industries: departments, events calendar with registration
 and waitlist, emails, recordings library, قاعدة المواهب (talent database), admin. Built in **Arabic and English**; launches with
 English hidden (`SITE_LOCALES`, default `ar`);
-the admin area is Arabic only. Next.js App Router + TypeScript, Supabase, Tailwind v4, Vercel.
+the admin and door-team areas are Arabic only. Next.js App Router + TypeScript, Supabase, Tailwind v4, Vercel.
 
 Spec: `docs/superpowers/specs/2026-11-10-hisn-phase2-design.md` (§). Plan: `docs/superpowers/plans/2026-11-12-hisn-phase2.md` (T).
 
@@ -27,7 +27,7 @@ Write the task's listed tests → run them and see them fail → implement → r
 - **Two languages.** Public pages live under `app/[locale]/` (`/ar`, `/en`) with `lang`/`dir` per locale; `/` redirects to `/ar`.
   `SITE_LOCALES` (build time, `lib/i18n/site-locales.ts`): unset or `ar` hides English (`/en` → `/ar`, no switcher or hreflang, Arabic
   emails); `ar,en` shows it. Keep writing both languages. Check a language from outside with `siteLocale()`, not `isLocale()`.
-  Admin (`/admin`) is Arabic only. Server-action files stay outside `app/[locale]`. A person's email language is `profiles.locale`.
+  Admin (`/admin`) and the door team (`/door`) are Arabic only. Server-action files stay outside `app/[locale]`. A person's email language is `profiles.locale`.
 - **No physical left/right CSS.** Logical only: `ms-* me-* ps-* pe-* start-* end-* text-start text-end`, `margin-inline-start`.
   Never `ml-/mr-/pl-/pr-/left-/right-/text-left/text-right`, `margin-left`, etc.
 - **Banned identifier `supabase`.** Name clients `supabaseProd…` / `supabaseTalent`.
@@ -45,9 +45,11 @@ Write the task's listed tests → run them and see them fail → implement → r
 - **HR-4:** no code path writes `profiles.is_admin`.
 - **HR-9:** the talent form opens only for people marked as attended (`has_attended()`), checked on the server. No email-domain check.
 - **Attendance** (spec §7.12): door QR, online QR + 8-digit code, manual mark. `check_in_online` is `service_role` only. A wrong code changes nothing.
+- **Door team** (spec §7.13): volunteers have no read policy on any table, only the `door_*`/`check_in`/`mark_attended`/`unmark_attended` functions,
+  which check `works_door()` themselves. Names of today's events only: never emails. Every page and action under `app/door/` calls `requireDoor()` first.
 - **HR-5:** signed links act only on POST; GET renders a confirm page.
 - **HR-8:** the talent form opens only when `TALENT_FORM_OPEN=true`, and only with final consent text in both languages
-  (`v1.ar.md` is binding; `v1.en.md` is its translation and says the Arabic prevails). It stays closed until A-30; launch waits for it.
+  (`v1.ar.md` is binding; `v1.en.md` is its translation and says the Arabic prevails). It is `true` in production and stays so.
 - Sign-in: 6-digit OTP, 10-minute expiry, resend after 60 s. `returnTo` accepts only same-site relative paths.
 - Almost full: `ALMOST_FULL_RATIO = 0.2`; `0 < seatsLeft ≤ max(1, floor(capacity × 0.2))`.
 - Announcement batches ≤ 100; idempotency key `{kind}-event-{id}-run-{r}-batch-{n}`.
