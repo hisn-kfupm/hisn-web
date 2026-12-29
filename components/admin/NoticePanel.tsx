@@ -22,7 +22,7 @@ import { t, type StringKey } from '@/lib/i18n/t'
 type Props = {
   eventId: number
   kind: NoticeKind
-  /** where this notice stands (announcementProgress, read by the page): a send can be resumed after a reload */
+  /** where this notice stands (noticeProgress, read by the page): a send can be resumed after a reload */
   progress?: NoticeProgress | null
   /** whether a new notice of this kind can start here (preview, then send) */
   canStart: boolean
@@ -51,6 +51,9 @@ const TONE = {
 /** the server's counts, or nothing for a notice that has no rows */
 const shown = (progress: NoticeProgress | null | undefined) => (progress && progress.total > 0 ? progress : null)
 
+/** the failed emails that can be sent again: not those that may have arrived, nor those that no longer hold */
+const resendable = (progress: NoticeProgress) => progress.failed - (progress.unsure ?? 0) - (progress.outdated ?? 0)
+
 /** the start action of each kind, as { total } or the refusal's name */
 async function startNotice(eventId: number, kind: NoticeKind): Promise<{ total: number } | { refusal: string }> {
   if (kind === 'event_cancelled') {
@@ -65,7 +68,7 @@ async function startNotice(eventId: number, kind: NoticeKind): Promise<{ total: 
  * Sending one notice from the admin (dev-2 D2-15, spec §7.11): the announcement, cancel & notify, or the change
  * notice. Preview (the email in Arabic and in English, as recipients get it in their own language, and how many it
  * reaches) → confirm → send in calls of up to 20 batches until nothing is left, showing «أُرسل N من M» from the
- * server's counts → resend to the failed only. A notice already under way (a reload, another admin) shows its
+ * server's counts → resend to the failed only, offered while some can be; the others are counted with the reason. A notice already under way (a reload, another admin) shows its
  * progress and can be continued. Every button is disabled while a call runs. The sending is a plain async loop,
  * not a React transition, so the rest of the page (a save, a status change, its refresh) never waits on it. The
  * panel's own words are Arabic only, like the whole admin.
@@ -82,7 +85,7 @@ export function NoticePanel({ eventId, kind, progress = null, canStart, pauseMs 
 
   // The page read again (a refresh after a save or a status change): take the server's word, unless this panel is
   // sending (its own counts are newer). Adjusted while rendering, when the page's numbers change.
-  const fromPage = `${progress?.total}:${progress?.sent}:${progress?.failed}:${progress?.queued}:${canStart}`
+  const fromPage = `${progress?.total}:${progress?.sent}:${progress?.failed}:${progress?.queued}:${progress?.unsure}:${progress?.outdated}:${canStart}`
   const [seen, setSeen] = useState(fromPage)
   if (fromPage !== seen) {
     setSeen(fromPage)
@@ -113,7 +116,7 @@ export function NoticePanel({ eventId, kind, progress = null, canStart, pauseMs 
       first = false
       setCounts(call.progress)
       if (call.remaining === 0) {
-        if (call.progress.failed === 0) setMessage({ tone: 'ok', key: 'admin.notice.done' })
+        if (resendable(call.progress) === 0) setMessage({ tone: 'ok', key: 'admin.notice.done' })
         return
       }
       if (call.sent + call.failed > 0) {
@@ -167,7 +170,9 @@ export function NoticePanel({ eventId, kind, progress = null, canStart, pauseMs 
         <div aria-live="polite" className="mt-3 text-small">
           <p className="font-semibold text-deep">{t('ar', 'admin.progress', { sent: digits(counts.sent), total: digits(counts.total) })}</p>
           {busy && <p className="mt-1 text-muted">{t('ar', 'admin.notice.sending')}</p>}
-          {counts.failed > 0 && <p className="mt-1 font-semibold text-danger">{t('ar', 'admin.notice.failed', { n: digits(counts.failed) })}</p>}
+          {resendable(counts) > 0 && <p className="mt-1 font-semibold text-danger">{t('ar', 'admin.notice.failed', { n: digits(resendable(counts)) })}</p>}
+          {Boolean(counts.unsure) && <p className="mt-1 font-semibold text-muted">{t('ar', 'admin.emails.unsure', { n: digits(counts.unsure!) })}</p>}
+          {Boolean(counts.outdated) && <p className="mt-1 font-semibold text-muted">{t('ar', `admin.notice.outdated.${kind}`, { n: digits(counts.outdated!) })}</p>}
         </div>
       )}
       {/* started with nobody to send to: no rows, so no counts */}
@@ -214,7 +219,7 @@ export function NoticePanel({ eventId, kind, progress = null, canStart, pauseMs 
             {t('ar', 'admin.notice.continue')}
           </Button>
         )}
-        {counts && counts.failed > 0 && (
+        {counts && resendable(counts) > 0 && (
           <Button size="sm" variant="secondary" disabled={busy} onClick={go(true)}>
             {t('ar', 'admin.notice.resend')}
           </Button>

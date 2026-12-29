@@ -102,7 +102,8 @@ $$;
 -- cancellation notices only. The announcement is as it was: its attempts stay 0 and maybe_sent_at null.
 
 -- cancellation_recipients: someone whose cancellation may have gone out counts as told, so a second one doesn't reach
--- them. Only that condition is new.
+-- them. And someone given a seat from the waitlist since they were told ('promoted') is to be told again, like someone
+-- who registered since. Only those two conditions are new.
 create or replace function public.cancellation_recipients(p_event_id bigint)
 returns table(registration_id bigint, email text, locale text)
 language sql
@@ -121,12 +122,12 @@ as $$
           and (d.status in ('sent', 'queued') or (d.status = 'failed' and d.maybe_sent_at is not null))
           and not exists (
             select 1 from public.email_deliveries a
-             where a.registration_id = r.id and a.kind in ('confirmation', 'waitlist_joined') and a.created_at > d.created_at))
+             where a.registration_id = r.id and a.kind in ('confirmation', 'waitlist_joined', 'promoted') and a.created_at > d.created_at))
    order by r.id;
 $$;
 
--- start_notice: a new cancellation supersedes only the failed emails that can't have gone out (the others' people are not
--- in it). Only that condition is new.
+-- start_notice: a new cancellation supersedes the failed emails that can't have gone out, and any earlier one of the
+-- people in it, so nobody is sent both. Only that condition is new.
 create or replace function public.start_notice(p_event_id bigint, p_kind text, p_recipients jsonb default null)
 returns integer
 language plpgsql
@@ -178,7 +179,8 @@ begin
       raise exception 'already_started' using errcode = 'P0001';
     end if;
     update public.email_deliveries set status = 'skipped', error = 'superseded by a later cancellation notice'
-     where event_id = p_event_id and kind = 'event_cancelled' and status = 'failed' and maybe_sent_at is null;
+     where event_id = p_event_id and kind = 'event_cancelled' and status = 'failed'
+       and (maybe_sent_at is null or registration_id in (select c.registration_id from public.cancellation_recipients(p_event_id) as c));
     insert into public.email_deliveries (event_id, registration_id, kind, email, locale)
     select p_event_id, c.registration_id, 'event_cancelled', c.email, c.locale
       from public.cancellation_recipients(p_event_id) as c
@@ -208,7 +210,8 @@ end;
 $$;
 
 -- claim_notice_batch: a claim counts an attempt, and marks its rows as possibly sent; retaken now also says that an
--- earlier attempt may have gone out. A row that stopped or may be tried again waits its turn (retry_due).
+-- earlier attempt may have gone out. A row that stopped or may be tried again waits its turn (retry_due). Once the event
+-- is over, a change notice that was tried before, or was queued before the end, is skipped.
 create or replace function public.claim_notice_batch(p_event_id bigint, p_kind text, p_run integer, p_size integer)
 returns table(id bigint, event_id bigint, registration_id bigint, kind text, email text, locale text, status text,
               batch_key text, created_at timestamptz, attempted_at timestamptz, retaken boolean)
@@ -219,6 +222,7 @@ as $$
 #variable_conflict use_column
 declare
   v_status text;
+  v_ends_at timestamptz;
   v_run integer := p_run;
   v_key text;
   v_retaken boolean;
@@ -234,7 +238,7 @@ begin
     raise exception 'invalid_run' using errcode = '22023';
   end if;
 
-  select status into v_status from public.events where id = p_event_id for update;
+  select status, ends_at into v_status, v_ends_at from public.events where id = p_event_id for update;
   if not found then
     raise exception 'not_found' using errcode = 'P0002';
   end if;
@@ -252,6 +256,13 @@ begin
      where event_id = p_event_id and kind = 'event_cancelled' and status = 'queued'
        and (attempted_at is null or attempted_at < now() - interval '5 minutes');
     return;
+  end if;
+
+  if p_kind = 'event_changed' and v_ends_at <= now() then
+    update public.email_deliveries set status = 'skipped', error = 'the event is over'
+     where event_id = p_event_id and kind = p_kind and status = 'queued'
+       and (attempted_at is null or attempted_at <= now() - interval '5 minutes')
+       and (attempts > 0 or created_at < v_ends_at);
   end if;
 
   -- given up: a third sender stopped, or it may have gone out and is past its key (an announcement has neither)
@@ -344,7 +355,7 @@ $$;
 -- p_due_only: the cron's turn, only rows with an attempt left whose turn has come; otherwise all of them, the admin's.
 -- Rows that can't have gone out (and every announcement) get new keys, under the next run, as before. Rows that may have
 -- keep the key they had, so the provider drops what it already took; past the key's time they stay failed. A change is
--- not told to someone no longer registered.
+-- not told to someone no longer registered, nor once the event is over.
 
 create function public.requeue_notice(p_event_id bigint, p_kind text, p_size integer, p_due_only boolean)
 returns integer
@@ -354,6 +365,7 @@ set search_path = public
 as $$
 declare
   v_run integer;
+  v_ends_at timestamptz;
 begin
   if p_kind is null or p_kind not in ('announcement', 'event_cancelled', 'event_changed') then
     raise exception 'invalid_kind' using errcode = '22023';
@@ -361,15 +373,16 @@ begin
   if p_size is null or p_size < 1 or p_size > 100 then
     raise exception 'invalid_size' using errcode = '22023';
   end if;
-  perform 1 from public.events where id = p_event_id for update;
+  select ends_at into v_ends_at from public.events where id = p_event_id for update;
   if not found then
     raise exception 'not_found' using errcode = 'P0002';
   end if;
 
   if p_kind = 'event_changed' then
-    update public.email_deliveries d set status = 'skipped', error = 'no longer registered'
+    update public.email_deliveries d
+       set status = 'skipped', error = case when v_ends_at <= now() then 'the event is over' else 'no longer registered' end
      where d.event_id = p_event_id and d.kind = p_kind and d.status = 'failed'
-       and not exists (select 1 from public.registrations r where r.id = d.registration_id and r.status = 'registered');
+       and (v_ends_at <= now() or not exists (select 1 from public.registrations r where r.id = d.registration_id and r.status = 'registered'));
   end if;
 
   update public.email_deliveries
@@ -418,7 +431,8 @@ end;
 $$;
 
 -- notices_due: the change and cancellation notices with something for the cron to do: a failed email whose next attempt
--- is due, or one left in the queue (its page was closed, or its sender stopped).
+-- is due, or one left in the queue (its page was closed, or its sender stopped). Nothing is sent once the event is over:
+-- a cancellation is left to the admin, and a change is looked at only to be skipped (claim_notice_batch, requeue_notice).
 create function public.notices_due()
 returns table(event_id bigint, kind text)
 language sql
@@ -430,6 +444,7 @@ as $$
     from public.email_deliveries d
     join public.events e on e.id = d.event_id
    where d.kind in ('event_changed', 'event_cancelled')
+     and (e.ends_at > now() or (d.kind = 'event_changed' and (d.attempts > 0 or d.created_at < e.ends_at)))
      and public.retry_due(d.attempts, d.attempted_at)
      and ((d.status = 'queued' and (d.attempted_at is not null or d.created_at < now() - interval '2 minutes')
            -- an unpublished event's change waits, and is not worth a look every time
@@ -439,12 +454,52 @@ as $$
    order by min(d.id)
 $$;
 
+-- notice_outdated: whether a failed notice email no longer holds, so that resending would drop it, or leave it waiting:
+-- the same reasons as in claim_notice_batch and requeue_notice. Internal.
+create function public.notice_outdated(d public.email_deliveries)
+returns boolean
+language sql
+stable
+set search_path = public
+as $$
+  select case d.kind
+           when 'event_cancelled' then e.status <> 'cancelled'
+           when 'event_changed' then e.status <> 'published' or e.ends_at <= now()
+             or not exists (select 1 from public.registrations r where r.id = d.registration_id and r.status = 'registered')
+           else e.status <> 'published' or exists (select 1 from public.email_unsubscribes u where u.email = d.email)
+         end
+    from public.events e
+   where e.id = d.event_id
+$$;
+
+-- notice_failures: of the failed emails of the latest notice of this kind, those that can't be resent, for the admin's
+-- page. unsure: may have arrived, and past its key; outdated: it no longer holds.
+create function public.notice_failures(p_event_id bigint, p_kind text)
+returns table(unsure integer, outdated integer)
+language sql
+stable
+security definer
+set search_path = public
+as $$
+  select (count(*) filter (where public.key_expired(d.maybe_sent_at)))::int,
+         (count(*) filter (where not public.key_expired(d.maybe_sent_at) and public.notice_outdated(d)))::int
+    from public.email_deliveries d
+   where d.event_id = p_event_id and d.kind = p_kind and d.status = 'failed'
+     -- the rows of one start share created_at
+     and d.created_at = (select max(l.created_at) from public.email_deliveries l where l.event_id = p_event_id and l.kind = p_kind)
+$$;
+
 -- Who may call what: as in the other migrations, every restriction is an explicit revoke. (create or replace keeps the
 -- grants of the functions that were there.)
 
 revoke execute on function public.retry_due(int, timestamptz) from public, anon, authenticated, service_role;
 revoke execute on function public.key_expired(timestamptz) from public, anon, authenticated, service_role;
 revoke execute on function public.requeue_notice(bigint, text, integer, boolean) from public, anon, authenticated, service_role;
+
+revoke execute on function public.notice_outdated(public.email_deliveries) from public, anon, authenticated, service_role;
+
+revoke execute on function public.notice_failures(bigint, text) from public, anon, authenticated;
+grant execute on function public.notice_failures(bigint, text) to service_role;
 
 revoke execute on function public.claim_delivery(bigint[], bigint, timestamptz) from public, anon, authenticated;
 grant execute on function public.claim_delivery(bigint[], bigint, timestamptz) to service_role;

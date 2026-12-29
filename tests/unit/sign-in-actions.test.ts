@@ -4,8 +4,8 @@ import type { Locale } from '@/lib/i18n/locale'
 
 const auth = vi.hoisted(() => ({ signInWithOtp: vi.fn(), verifyOtp: vi.fn() }))
 vi.mock('@/lib/db/prod', () => ({ supabaseProdServer: async () => ({ auth }) }))
-const attempts = vi.hoisted(() => ({ startCodeAttempt: vi.fn(), undo: vi.fn() }))
-vi.mock('@/lib/auth/code-attempts', () => ({ startCodeAttempt: attempts.startCodeAttempt }))
+const attempts = vi.hoisted(() => ({ startCodeAttempt: vi.fn(), rememberBrowser: vi.fn(), undo: vi.fn(), wrong: vi.fn() }))
+vi.mock('@/lib/auth/code-attempts', () => ({ startCodeAttempt: attempts.startCodeAttempt, rememberBrowser: attempts.rememberBrowser }))
 vi.mock('next/navigation', () => ({ redirect: vi.fn() }))
 vi.mock('@/lib/monitoring/report', () => ({ reportError: vi.fn() }))
 
@@ -21,7 +21,9 @@ beforeEach(() => {
   auth.signInWithOtp.mockResolvedValue({ data: {}, error: null })
   auth.verifyOtp.mockResolvedValue({ data: { user: {}, session: {} }, error: null })
   attempts.undo.mockResolvedValue(undefined)
-  attempts.startCodeAttempt.mockResolvedValue({ undo: attempts.undo })
+  attempts.wrong.mockResolvedValue(undefined)
+  attempts.rememberBrowser.mockResolvedValue(undefined)
+  attempts.startCodeAttempt.mockResolvedValue({ undo: attempts.undo, wrong: attempts.wrong })
 })
 
 // puts back console.warn after the tests that watch it
@@ -70,6 +72,16 @@ describe('sendCode', () => {
     auth.signInWithOtp.mockResolvedValue({ data: {}, error })
     expect(await sendCode('a@gmail.com', 'ar')).toStrictEqual({ ok: false, reason: 'send_failed' })
     expect(reportError).toHaveBeenCalledWith(error, { level: 'fatal', tags: { alert: 'sign-in' } })
+  })
+
+  // so its wrong codes are counted apart from everyone else's (review of #85)
+  it('remembers the browser a code was sent for, and no other', async () => {
+    await sendCode(' A@Gmail.com ', 'ar')
+    expect(attempts.rememberBrowser.mock.calls).toStrictEqual([['a@gmail.com']])
+    auth.signInWithOtp.mockResolvedValue({ data: {}, error: { status: 429, message: 'you can only request this after 30 seconds.' } })
+    vi.spyOn(console, 'warn').mockImplementation(() => {})
+    await sendCode('b@gmail.com', 'ar')
+    expect(attempts.rememberBrowser).toHaveBeenCalledTimes(1)
   })
 
   it('sends to the normalized address, creating the account, with the page language', async () => {
@@ -210,6 +222,7 @@ describe('verifyCode', () => {
       return { data: {}, error: { status: 403, message: 'Token has expired or is invalid' } }
     })
     expect(await verifyCode(' A@Gmail.com ', '123456')).toStrictEqual({ ok: false, reason: 'expired' })
+    expect(attempts.wrong).toHaveBeenCalledTimes(1)
     expect(attempts.undo).not.toHaveBeenCalled()
   })
 
@@ -220,6 +233,7 @@ describe('verifyCode', () => {
     auth.verifyOtp.mockResolvedValue({ data: {}, error: { status: 503, message: 'unavailable' } })
     await expect(verifyCode('a@gmail.com', '123456')).rejects.toThrow('sign-in code could not be checked')
     expect(attempts.undo).toHaveBeenCalledTimes(2)
+    expect(attempts.wrong).not.toHaveBeenCalled()
   })
 
   // P-1: no limit, no sign-in

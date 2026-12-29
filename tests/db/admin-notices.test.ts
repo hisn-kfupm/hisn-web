@@ -165,7 +165,7 @@ describe('notice actions, more', () => {
     await registrant(event, 'registered')
     await registrant(event, 'waitlisted')
     expect(await cancelAndNotifyAction(event)).toStrictEqual({ ok: true, total: 2 })
-    expect(await continueAction(event, 'event_cancelled', false)).toStrictEqual({ sent: 2, failed: 0, remaining: 0, progress: { total: 2, sent: 2, failed: 0, queued: 0 } })
+    expect(await continueAction(event, 'event_cancelled', false)).toStrictEqual({ sent: 2, failed: 0, remaining: 0, progress: { total: 2, sent: 2, failed: 0, queued: 0, unsure: 0, outdated: 0 } })
     expect(await deliveries(event)).toStrictEqual([
       { kind: 'event_cancelled', status: 'sent' },
       { kind: 'event_cancelled', status: 'sent' },
@@ -191,7 +191,7 @@ describe('notice actions, more', () => {
 
   // review fix (1 Dec): a cancelled event published again, and cancelled a second time
   it('published again after its cancellation was sent, then cancelled again: the preview counts only those registered since, and cancel & notify tells them', async () => {
-    const event = await newEvent()
+    const event = await newEvent({ capacity: 1 }) // full: nobody is given a seat when it is published again
     await registrant(event, 'registered')
     await registrant(event, 'waitlisted')
     expect(await cancelAndNotifyAction(event)).toStrictEqual({ ok: true, total: 2 })

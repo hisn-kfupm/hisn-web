@@ -2,7 +2,7 @@ import type { EventStatus } from '@/app/admin/actions'
 import { NoticePanel } from '@/components/admin/NoticePanel'
 import { RegistrationEmails } from '@/components/admin/RegistrationEmails'
 import { supabaseProdServer } from '@/lib/db/prod'
-import { announcementProgress, cancellationRecipientCount } from '@/lib/email/announce'
+import { cancellationRecipientCount, noticeProgress } from '@/lib/email/announce'
 import { failedEmails } from '@/lib/email/outbox'
 import { t } from '@/lib/i18n/t'
 
@@ -23,9 +23,9 @@ export async function NoticesSection({ id, status, registered }: { id: number; s
   const db = await supabaseProdServer()
   const [event, announcement, cancellation, change, untold, emails] = await Promise.all([
     db.from('events').select('announcement_started_at').eq('id', id).maybeSingle(),
-    announcementProgress(id, 'announcement'),
-    announcementProgress(id, 'event_cancelled'),
-    announcementProgress(id, 'event_changed'),
+    noticeProgress(id, 'announcement'),
+    noticeProgress(id, 'event_cancelled'),
+    noticeProgress(id, 'event_changed'),
     status === 'cancelled' ? cancellationRecipientCount(id) : Promise.resolve(0),
     failedEmails(id),
   ])

@@ -23,8 +23,8 @@ import { reportError } from '@/lib/monitoring/report'
   A failed change or cancellation notice is tried again by the cron (retryNotices): up to three attempts in all, 5
   minutes and then an hour apart. An attempt is one claim of the row, with the quick tries deliver() makes under its key.
   One the provider clearly refused goes under a new key; one whose answer was lost may have gone, so it keeps its key,
-  and past the time Resend keeps that (24 hours) it is left failed (supabase/migrations/…_email_retries.sql). The
-  announcement is tried again only by the admin.
+  and past the time Resend keeps that (24 hours) it is left failed (supabase/migrations/…_email_retries.sql). Once the
+  event is over the cron sends neither, and a change notice is dropped. The announcement is tried again only by the admin.
 */
 
 export type NoticeKind = 'announcement' | 'event_cancelled' | 'event_changed'
@@ -174,7 +174,8 @@ function resultsFor(rows: Claimed[], delivery: Delivery, kind: NoticeKind, key: 
     }
     return rows.map((row, i): Result => {
       const message = refused.get(i)
-      if (message !== undefined) return { id: row.id, status: 'failed', error: errorText(new Error(message)), maybe_sent: row.retaken }
+      // never sent, whatever became of an earlier attempt: that had the same key, and the provider's answer is for the key
+      if (message !== undefined) return { id: row.id, status: 'failed', error: errorText(new Error(message)), maybe_sent: false }
       // '' is an email the allowlist held back, or one the provider took whose id it didn't answer: never sent again
       return delivery.sent[i] ? { id: row.id, status: 'sent', provider_message_id: delivery.sent[i] } : { id: row.id, status: 'skipped' }
     })
@@ -344,4 +345,22 @@ export async function announcementProgress(eventId: number, kind: NoticeKind): P
   }
   const [total, sent, failedRows, queued] = await Promise.all([count(), count('sent'), count('failed'), count('queued')])
   return { total, sent, failed: failedRows, queued }
+}
+
+/**
+ * announcementProgress, and how many of the failed can't be resent (`failed` counts them too), for the admin's panel:
+ * - unsure: may have arrived, too long ago to try again without risking a second one;
+ * - outdated: no longer holds. The event is over or no longer published (a cancellation: published again), or the
+ *   person is no longer registered (an announcement: unsubscribed).
+ */
+export async function noticeProgress(
+  eventId: number,
+  kind: NoticeKind,
+): Promise<{ total: number; sent: number; failed: number; queued: number; unsure: number; outdated: number }> {
+  const [progress, { data, error }] = await Promise.all([
+    announcementProgress(eventId, kind),
+    supabaseProdService().rpc('notice_failures', { p_event_id: eventId, p_kind: kind }).single<{ unsure: number; outdated: number }>(),
+  ])
+  if (error) throw failure('notice_failures', error)
+  return { ...progress, unsure: data.unsure, outdated: data.outdated }
 }

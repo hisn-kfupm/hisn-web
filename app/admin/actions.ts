@@ -5,7 +5,7 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { eventErrors, eventSchema, riyadhLocalToUtc, type EventInput } from '@/lib/admin/event-schema'
 import { requireAdmin } from '@/lib/admin/require-admin'
 import { supabaseProdServer } from '@/lib/db/prod'
-import { announcementProgress, cancellationRecipientCount, continueAnnouncement, startAnnouncement, type NoticeKind } from '@/lib/email/announce'
+import { cancellationRecipientCount, continueAnnouncement, noticeProgress, startAnnouncement, type NoticeKind } from '@/lib/email/announce'
 import { announcementAudience } from '@/lib/email/audience'
 import { failedEmails, resendFailed } from '@/lib/email/outbox'
 import { renderNoticePreview } from '@/lib/email/render'
@@ -324,8 +324,11 @@ export async function sendAnnouncementAction(eventId: number): Promise<{ total: 
   return result
 }
 
-/** where a notice stands on the server (announcementProgress): total, sent, failed and queued */
-export type NoticeProgress = { total: number; sent: number; failed: number; queued: number }
+/**
+ * where a notice stands on the server (noticeProgress): total, sent, failed and queued; unsure and outdated are the
+ * failed that can't be resent (none when left out)
+ */
+export type NoticeProgress = { total: number; sent: number; failed: number; queued: number; unsure?: number; outdated?: number }
 
 /**
  * Sends a run of the notice's queued emails (up to 20 batches, about 30 seconds); failedOnly first puts the failed
@@ -342,7 +345,7 @@ export async function continueAction(
   checkNotice(eventId, kind)
   if (typeof failedOnly !== 'boolean') throw new Error('invalid notice request')
   const run = await continueAnnouncement(eventId, kind, { failedOnly })
-  return { ...run, progress: await announcementProgress(eventId, kind) }
+  return { ...run, progress: await noticeProgress(eventId, kind) }
 }
 
 /**

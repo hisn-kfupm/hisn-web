@@ -41,11 +41,12 @@ select results_eq(
            has_function_privilege('authenticated', p.oid, 'execute'), has_function_privilege('service_role', p.oid, 'execute')
       from pg_proc p
      where p.pronamespace = 'public'::regnamespace
-       and p.proname in ('claim_delivery', 'key_expired', 'notices_due', 'requeue_notice', 'retry_due', 'retry_failed_notice')
+       and p.proname in ('claim_delivery', 'key_expired', 'notice_failures', 'notice_outdated', 'notices_due', 'requeue_notice', 'retry_due', 'retry_failed_notice')
      order by 1$$,
-  $$values ('claim_delivery', false, false, true), ('key_expired', false, false, false), ('notices_due', false, false, true),
+  $$values ('claim_delivery', false, false, true), ('key_expired', false, false, false), ('notice_failures', false, false, true),
+           ('notice_outdated', false, false, false), ('notices_due', false, false, true),
            ('requeue_notice', false, false, false), ('retry_due', false, false, false), ('retry_failed_notice', false, false, true)$$,
-  'only the service key may call the three the site uses; the others are internal');
+  'only the service key may call the four the site uses; the others are internal');
 select tests.login_as(tests.create_user('c@retries.test'));
 select throws_ok($$select * from public.claim_delivery()$$, '42501', null, 'a signed-in person cannot claim emails');
 select tests.logout();

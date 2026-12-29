@@ -4,7 +4,7 @@ import { render, screen } from '@testing-library/react'
 /* dev-2 D2-15: which notice panels the edit page shows, with the database and D2-14's progress mocked */
 const data = vi.hoisted(() => ({
   startedAt: null as string | null,
-  progress: {} as Record<string, { total: number; sent: number; failed: number; queued: number }>,
+  progress: {} as Record<string, { total: number; sent: number; failed: number; queued: number; unsure?: number; outdated?: number }>,
   /** how many a cancellation would reach now (D2-14's cancellationRecipientCount) */
   pending: 0,
   emails: { failed: 0, unsure: 0 },
@@ -15,7 +15,7 @@ vi.mock('@/lib/db/prod', () => ({
   }),
 }))
 vi.mock('@/lib/email/announce', () => ({
-  announcementProgress: async (_id: number, kind: string) => data.progress[kind] ?? { total: 0, sent: 0, failed: 0, queued: 0 },
+  noticeProgress: async (_id: number, kind: string) => data.progress[kind] ?? { total: 0, sent: 0, failed: 0, queued: 0 },
   cancellationRecipientCount: async () => data.pending,
 }))
 vi.mock('@/lib/email/outbox', () => ({ failedEmails: async () => data.emails }))
@@ -112,6 +112,14 @@ describe('NoticesSection', () => {
   it('no registration email failed: nothing about them', async () => {
     await show('published', 5)
     expect(document.getElementById('admin-registration-emails')).toBeNull()
+  })
+
+  it('a notice’s failures that can’t go again: said, without the button', async () => {
+    data.progress.event_cancelled = { total: 5, sent: 2, failed: 3, queued: 0, unsure: 2, outdated: 1 }
+    await show('published', 5)
+    expect(panel('event_cancelled')?.textContent).toContain(t('ar', 'admin.emails.unsure', { n: fmtNum(2, 'ar') }))
+    expect(panel('event_cancelled')?.textContent).toContain(t('ar', 'admin.notice.outdated.event_cancelled', { n: fmtNum(1, 'ar') }))
+    expect(screen.queryByRole('button', { name: t('ar', 'admin.notice.resend') })).toBeNull()
   })
 
   it('a change notice under way: its progress, and no new one until it is done', async () => {

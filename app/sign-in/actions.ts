@@ -1,7 +1,7 @@
 'use server'
 import { redirect } from 'next/navigation'
 import { z } from 'zod'
-import { startCodeAttempt } from '@/lib/auth/code-attempts'
+import { rememberBrowser, startCodeAttempt } from '@/lib/auth/code-attempts'
 import { safeReturnTo } from '@/lib/auth/return-to'
 import { supabaseProdServer } from '@/lib/db/prod'
 import { normalizeEmail } from '@/lib/email/normalize'
@@ -48,13 +48,17 @@ export async function sendCode(email: string, locale: Locale): Promise<{ ok: tru
   const parsed = emailSchema.safeParse(email)
   if (!parsed.success) return { ok: false, reason: 'invalid' }
   try {
+    const address = normalizeEmail(parsed.data)
     const db = await supabaseProdServer()
     const { error } = await db.auth.signInWithOtp({
-      email: normalizeEmail(parsed.data),
+      email: address,
       // the code email's language: A-19's template switches on user_metadata.locale
       options: { shouldCreateUser: true, data: { locale: siteLocale(locale) } },
     })
-    if (!error) return { ok: true }
+    if (!error) {
+      await rememberBrowser(address)
+      return { ok: true }
+    }
     if (error.status === 429) {
       // either way the form asks the person to wait
       rateLimited(error)
@@ -77,7 +81,7 @@ const unavailable = (status: number | undefined) => status === 0 || status === 4
  * Step 2: checks the code; when it is right, signs in and goes back to returnTo (same-site only).
  * An outage is not the person's mistake, so it is thrown rather than answered 'wrong', and reported
  * (a per-person wait is only logged as a warning); the form then says the code could not be checked.
- * After too many wrong codes from this visitor it answers 'too_many' and checks nothing (lib/auth/code-attempts.ts).
+ * After too many wrong codes it answers 'too_many' and checks nothing (lib/auth/code-attempts.ts).
  */
 export async function verifyCode(email: string, code: string, returnTo?: string): Promise<{ ok: false; reason: 'wrong' | 'expired' | 'too_many' } | never> {
   if (typeof email !== 'string' || typeof code !== 'string') return { ok: false, reason: 'wrong' }
@@ -90,6 +94,7 @@ export async function verifyCode(email: string, code: string, returnTo?: string)
     // a code typed on an Arabic keypad arrives as ٠–٩
     ;({ error } = await db.auth.verifyOtp({ email: address, token: latinDigits(code), type: 'email' }))
     if (!error || unavailable(error.status)) await attempt.undo()
+    else await attempt.wrong()
   } catch (thrown) {
     reportError(thrown, { level: 'fatal', tags: ALERT })
     throw thrown
