@@ -196,6 +196,7 @@ The build plan is identical under every branch. Only the switch date and the tal
 |---|---|---|
 | Prod Supabase public (anon) key, Sentry DSN | Browser | Everyone (public by design) |
 | Prod Supabase service key | Vercel production env | Owner |
+| Prod Supabase secret API key (`SUPABASE_SECRET_KEY`: passes the visitor's IP address to Supabase Auth, §7.1; sent nowhere else) | Vercel production env, stored as Sensitive | Owner |
 | Talent write key (`hisn-talent` anon key: inserts rows, uploads CVs, and reads one person's own answers through `own_talent_entry`, §9.2) | Vercel production env, stored as Sensitive | Owner only |
 | Token signing secret, Resend API key, `SITE_URL`, `CRON_SECRET`, `RESEND_WEBHOOK_SECRET` (prod) | Vercel production env | Owner |
 | `TALENT_FORM_OPEN` (prod) | Vercel production env | Owner |
@@ -276,6 +277,8 @@ Title, description, 3–4 example roles, **upcoming events in this department**,
 2. Supabase sends a 6-digit code (valid 10 minutes), in the sign-in page's language (§10.6). "Resend code" after 60 seconds; the screen says to check junk.
 3. Code entered → signed in → returned to the page they came from. `returnTo` accepts only same-site relative paths (`/ar/…`, `/en/…`).
 4. From an event's register button, the button is ready on return; never registered automatically after the round trip.
+
+**Limits are per visitor.** The server passes the visitor's IP address, as Vercel saw it, to Supabase Auth (`Sb-Forwarded-For`, with a secret API key, server only), so Supabase's own limits on code requests, code checks and session renewals count each visitor apart. The site also limits wrong codes itself: in ten minutes, 5 from one visitor for one email address and 30 from one visitor in all; then the form says to wait. By visitor, so nobody can lock someone else's address. Right codes don't count (a hall may share one address). It stores keyed hashes for ten minutes, never the IP address or the email. If attempts can't be counted, no code is checked (P-1).
 
 This assumes decision D-2 option A (the sign-in email is the personal email). If D-2 picks option B, §7.1–7.2 and `profiles` change as described in §20.
 

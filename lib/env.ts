@@ -5,6 +5,7 @@ import { z } from 'zod'
 
 export type ServerEnv = {
   NEXT_PUBLIC_SUPABASE_URL: string; NEXT_PUBLIC_SUPABASE_ANON_KEY: string; SUPABASE_SERVICE_ROLE_KEY: string;
+  SUPABASE_SECRET_KEY?: string;               // sb_secret_…: only lib/auth/visitor.ts reads it, from process.env (the proxy)
   TOKEN_SECRET: string;                       // min 32 chars
   EMAIL_TRANSPORT: 'resend' | 'smtp'; RESEND_API_KEY?: string; SMTP_HOST?: string; SMTP_PORT?: number;
   SITE_URL: string; CRON_SECRET: string; EMAIL_ALLOWLIST?: string; NEXT_PUBLIC_SENTRY_DSN?: string;
@@ -20,6 +21,7 @@ const schema = z.object({
   NEXT_PUBLIC_SUPABASE_URL: z.preprocess(blankToUndefined, z.string().url()),
   NEXT_PUBLIC_SUPABASE_ANON_KEY: required,
   SUPABASE_SERVICE_ROLE_KEY: required,
+  SUPABASE_SECRET_KEY: optional,
   TOKEN_SECRET: z.preprocess(blankToUndefined, z.string().min(32)),
   EMAIL_TRANSPORT: z.preprocess(blankToUndefined, z.enum(['resend', 'smtp'])),
   RESEND_API_KEY: optional,

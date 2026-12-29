@@ -118,6 +118,19 @@ On 28 Nov the re-run also re-ran both migrate jobs (`migrate-dev` and `migrate-p
 | Switch (S1–S4 + redeploy) | ~8 |
 | Rollback (R1–R4 + redeploy) | ~6 |
 
+## Sign-in limits per visitor (once, before launch day)
+
+Supabase Auth limits sign-in by IP address. The site calls it from Vercel, so until this is done every visitor shares one limit. The order matters: the key and the deploy first, the setting last. Never paste the key anywhere but Vercel: it reads and writes everything in `hisn-prod`.
+
+1. Supabase → Hisn Prod → `hisn-prod` → Settings → API Keys → Secret keys → create a new one named `vercel_auth_ip`. It must start with `sb_secret_`; the older `service_role` key is not accepted for this.
+2. Vercel → `hisn-web` project → Settings → Environment Variables → add `SUPABASE_SECRET_KEY` with that key: **Production** only, **Sensitive** on.
+3. Redeploy: re-run the `deploy` job as in rehearsal step 4.
+4. Supabase → `hisn-prod` → Authentication → Rate Limits → turn on **IP address forwarding**.
+5. On the same page, look at the limits counted per IP address (code requests, code checks, session renewals). Everyone on the campus Wi-Fi may share one address: raise them if a full hall will sign in at once. The site itself allows one visitor 30 wrong codes in ten minutes, 5 for each email address.
+6. Check: sign in on a phone off the Wi-Fi. Supabase → `hisn-prod` → Logs → Auth: the `/verify` line shows the phone's own address, not one of Vercel's.
+
+To undo: turn the setting off, or remove the variable and redeploy. Sign-in works either way.
+
 ## Launch day: hisn-sa.org
 
 Start only after A-9 step 5 ends with `COMMIT`. The teaser form is frozen from that point, so go straight on.
@@ -133,8 +146,15 @@ Do each step for every domain in the "Today" table above (`hisn-sa.org`, and `ww
 5. Wait for "Valid Configuration" and the certificate on each domain. Check with `dig` and `curl` (`307` to `/ar`).
 6. Vercel → new project → Settings → Environment Variables → Production → `SITE_URL` = `https://hisn-sa.org`.
 7. Redeploy: re-run the `deploy` job as in rehearsal step 4.
-8. Back to A-17 for the checks after the switch.
-9. After launch, once no rollback is needed: Cloudflare → DNS → delete the `_vercel` `TXT` records added for the switch.
+8. With the deploy from step 7 live and English hidden (`SITE_LOCALES` unset or `ar`), run `scripts/launch/arabic-sign-in-codes.sql` once on `hisn-prod`, so accounts made in English get their sign-in code in Arabic too. From the repo root at `main`, with `PROD_DB_URL` set as in `docs/runbooks/A-09-teaser-migration.md`:
+
+   ```bash
+   psql "$PROD_DB_URL" -X -v ON_ERROR_STOP=1 -f scripts/launch/arabic-sign-in-codes.sql
+   ```
+
+   It prints `UPDATE` and the number of accounts changed; `UPDATE 0` is fine. Running it again changes nothing. Skip it if English is shown (`ar,en`).
+9. Back to A-17 for the checks after the switch.
+10. After launch, once no rollback is needed: Cloudflare → DNS → delete the `_vercel` `TXT` records added for the switch.
 
 Write the actual minutes per step in the launch notes.
 
