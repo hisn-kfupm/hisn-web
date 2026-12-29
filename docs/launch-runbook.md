@@ -126,7 +126,11 @@ Supabase Auth limits sign-in by IP address. The site calls it from Vercel, so un
 2. Vercel → `hisn-web` project → Settings → Environment Variables → add `SUPABASE_SECRET_KEY` with that key: **Production** only, **Sensitive** on.
 3. Redeploy: re-run the `deploy` job as in rehearsal step 4.
 4. Supabase → `hisn-prod` → Authentication → Rate Limits → turn on **IP address forwarding**.
-5. On the same page, look at the limits counted per IP address (code requests, code checks, session renewals). Everyone on the campus Wi-Fi may share one address: raise them well above a full hall signing in at once. The site's own limit is 500 wrong codes from one network in ten minutes, and it never counts right ones.
+5. On the same page, check the limits counted per IP address. Everyone on the campus Wi-Fi may share one address.
+   - Code checks (token verifications): keep at **60 per 5 minutes**. It is what slows down someone guessing codes. For a big event, raise it only to about the size of the hall, and lower it to 60 again afterwards.
+   - Sign-in requests (codes sent): can stay at **150**.
+
+   The site's own limit is 500 wrong codes from one network in ten minutes, and it never counts right ones.
 6. Check: sign in on a phone off the Wi-Fi. Supabase → `hisn-prod` → Logs → Auth: the `/verify` line shows the phone's own address, not one of Vercel's.
 
 To undo: turn the setting off, or remove the variable and redeploy. Sign-in works either way.
