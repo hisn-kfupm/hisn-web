@@ -33,7 +33,7 @@ test('a waitlisted person gets the seat when the registered one cancels from the
   // the only seat is taken
   await b.goto(eventPath)
   // visible only: while a page streams in, React can hold hidden copies of a block for a moment
-  await expect(b.getByText('اكتملت المقاعد', { exact: true }).filter({ visible: true })).toBeVisible()
+  await expect(b.getByRole('region', { name: t('ar', 'register.region') }).getByText('اكتملت المقاعد', { exact: true }).filter({ visible: true })).toBeVisible()
   await actSignedOut(b, eventPath, t('ar', 'waitlist.join'), emailB)
   await expect(b.getByText(t('ar', 'waitlist.position', { n: fmtNum(1, 'ar') }))).toBeVisible()
 

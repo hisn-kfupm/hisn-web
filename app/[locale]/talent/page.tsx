@@ -56,7 +56,7 @@ export default async function TalentPage({ params }: { params: Params }) {
         </div>
       </section>
 
-      <section aria-labelledby="talent-how-title" className="bg-box py-14 lg:py-20">
+      <section id="talent-how" aria-labelledby="talent-how-title" className="scroll-mt-(--header-h) bg-box py-14 lg:py-20">
         <div className="wrap">
           <SectionHead locale={locale} number={2} id="talent-how-title" title={t(locale, 'talent.how.title')} />
           {/* three bricks stepping down toward the inline-end, like the logo's tower */}
@@ -75,7 +75,7 @@ export default async function TalentPage({ params }: { params: Params }) {
       </section>
 
       {TALENT_FORM_OPEN ? (
-        <section aria-labelledby="talent-join-title" className="bg-page py-14 lg:py-20">
+        <section id="talent-join" aria-labelledby="talent-join-title" className="scroll-mt-(--header-h) bg-page py-14 lg:py-20">
           <div className="wrap">
             <SectionHead locale={locale} number={3} id="talent-join-title" title={t(locale, 'talent.form.title')} />
             <div className="mb-8 grid max-w-3xl gap-3">
@@ -107,9 +107,11 @@ export default async function TalentPage({ params }: { params: Params }) {
             </div>
           </section>
           {/* withdrawing never needs an open form (spec §7.7): someone who already sent it still sees their status */}
-          <Suspense>
-            <TalentArea locale={locale} open={false} />
-          </Suspense>
+          <div id="talent-join" className="scroll-mt-(--header-h)">
+            <Suspense>
+              <TalentArea locale={locale} open={false} />
+            </Suspense>
+          </div>
         </>
       )}
     </>

@@ -557,6 +557,8 @@
   "footer.privacy": "Privacy policy «مؤقت»",
   "footer.alerts": "Event alerts «مؤقت»",
   "footer.credits": "Image credits «مؤقت»",
+  "footer.supervision": "Supervised by the Deanship of Student Affairs «مؤقت»",
+  "footer.supervision.logo": "Logo of the Deanship of Student Affairs at King Fahd University of Petroleum and Minerals «مؤقت»",
 
   "credits.title": "Image credits «مؤقت»",
   "credits.kicker": "Image rights «مؤقت»",
@@ -600,6 +602,8 @@
   "home.talent.line": "Your major has a place in the defense sector. Start with your first event. «مؤقت»",
   "home.talent.body": "Hisn's talent pool is open to everyone who has attended one of our events. From it, we nominate the best match for the sector's opportunities. «مؤقت»",
   "home.talent.cta": "Join the talent pool «مؤقت»",
+  "home.talent.cta.open": "Join now «مؤقت»",
+  "home.talent.cta.joined": "Your talent pool file «مؤقت»",
   "home.recordings.title": "Latest recordings «مؤقت»",
   "home.recordings.all": "Library «مؤقت»",
   "home.recordings.none": "No recordings yet. «مؤقت»",

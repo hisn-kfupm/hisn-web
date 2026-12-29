@@ -74,8 +74,8 @@ function placeOf(key: string): { index: number; label: string } | undefined {
 }
 
 const OPEN_TO_ALL = "Hisn and the talent pool are open to everyone (founder's decision)"
-const STUDENTS = `Student-only wording: ${OPEN_TO_ALL}; please rewrite.`
-const KFUPM = `Student- and KFUPM-only wording: ${OPEN_TO_ALL}; please rewrite.`
+const STUDENTS = `Student-only wording in the English: ${OPEN_TO_ALL}; please rewrite.`
+const KFUPM = `Student- and KFUPM-only wording in the English: ${OPEN_TO_ALL}; please rewrite.`
 
 /** notes written by hand: the wording to fix, and keys that need context */
 const NOTES: Record<string, string> = {
@@ -90,7 +90,7 @@ const NOTES: Record<string, string> = {
   'dept.CAREER_READINESS.description': STUDENTS,
   'dept.DATA_ANALYSIS.description': STUDENTS,
   'dept.CAREER_READINESS.role4':
-    'Empty: this department has no fourth example role yet. Write one in both languages. If it should show only three roles, say so here and a developer will remove it.',
+    'The English is empty: translate the Arabic role.',
   'auth.signOut': 'Not shown on the site yet.',
   'footer.alerts': 'Not shown on the site yet.',
   'event.badge.almostFull': 'The Arabic is fixed by the founder and cannot change. English may be reworded.',

@@ -37,11 +37,11 @@ describe('stand-in images', () => {
     }
   })
 
-  it('every alt text is an ar.json key with a draft marker', () => {
+  it('every alt text is an ar.json key with final text', () => {
     const strings: Record<string, string> = ar
     for (const img of allImages) {
       expect(strings[img.alt], img.alt).toBeTruthy()
-      expect(strings[img.alt].endsWith('«مؤقت»'), img.alt).toBe(true)
+      expect(strings[img.alt], img.alt).not.toContain('«مؤقت»')
     }
   })
 

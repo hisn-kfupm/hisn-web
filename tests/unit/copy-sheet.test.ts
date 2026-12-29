@@ -70,7 +70,6 @@ describe('the sheet (export)', () => {
     for (const r of rows) {
       expect(r.arDraft).toBe(strip(AR[r.key]))
       expect(r.enDraft).toBe(strip(EN[r.key]))
-      // the marker, not the word: credits.intro says «الصور المؤقتة» on purpose
       expect(r.arDraft + r.enDraft).not.toMatch(/«\s*مؤقت\s*»/)
       expect([r.finalAr, r.finalEn]).toEqual(['', ''])
     }
@@ -108,7 +107,8 @@ describe('the sheet (export)', () => {
     expect(byKey.get('seats.left.few')?.note).toMatch(/3–10/)
     expect(byKey.get('event.badge.almostFull')?.note).toMatch(/fixed/i)
     expect(byKey.get('brand.slogan')?.note).toMatch(/Arabic approved/)
-    expect(byKey.get('nav.menuOpen')?.note ?? '').not.toMatch(/approved/)
+    expect(byKey.get('nav.menuOpen')?.note).toMatch(/Arabic approved/)
+    expect(byKey.get('nav.menuOpen')?.note).not.toMatch(/English approved/) // en.json is still a draft
   })
 })
 

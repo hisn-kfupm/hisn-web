@@ -88,8 +88,12 @@ describe('the stand-in photo credits', () => {
 })
 
 describe('Footer', () => {
-  it('links to the photo credits', () => {
+  it('links to the photo credits once, last in the footer and outside its menu (the licences ask for attribution)', () => {
     const { container } = render(<Footer locale="ar" />)
-    expect(within(container).getByRole('link', { name: t('ar', 'footer.credits') }).getAttribute('href')).toBe('/ar/credits')
+    const links = [...container.querySelectorAll('a')]
+    expect(links.filter((a) => a.getAttribute('href') === '/ar/credits')).toHaveLength(1)
+    expect(links.at(-1)).toHaveTextContent(/^حقوق الصور$/)
+    expect(links.at(-1)).toHaveAttribute('href', '/ar/credits')
+    expect(within(container).getByRole('navigation').querySelector('a[href="/ar/credits"]')).toBeNull()
   })
 })

@@ -1,9 +1,12 @@
+import { Suspense } from 'react'
 import type { Metadata } from 'next'
 import { cacheLife } from 'next/cache'
 import { Hero } from '@/components/hero/Hero'
 import { DepartmentTiles } from '@/components/home/DepartmentTiles'
 import { LatestRecordings } from '@/components/home/LatestRecordings'
 import { TalentBand } from '@/components/home/TalentBand'
+import { TalentCta } from '@/components/home/TalentCta'
+import { TalentCtaLink } from '@/components/home/TalentCtaLink'
 import { UpcomingEvents } from '@/components/home/UpcomingEvents'
 import { WhatWeDo } from '@/components/home/WhatWeDo'
 import { latestRecordings, upcomingEvents } from '@/lib/events/queries'
@@ -23,6 +26,9 @@ import { localeOf } from '@/lib/i18n/page-locale'
   cache key, and params are read outside the cached scope as the docs ask. The seat meters are therefore up to an hour old; the event page shows
   live seats. Admin saves can still refresh it: revalidatePath('/ar') and revalidatePath('/en')
   (there is no page at '/' since the move to app/[locale]).
+
+  The talent band sits outside that cache because its button depends on the visitor. Nothing else in it does, so it is
+  still prerendered, with "how to join" as the button until the visitor's own streams in (TalentCta).
 */
 /** the layout gives the title and description; the homepage adds its language versions */
 export async function generateMetadata({ params }: { params: Promise<{ locale: string }> }): Promise<Metadata> {
@@ -30,10 +36,23 @@ export async function generateMetadata({ params }: { params: Promise<{ locale: s
 }
 
 export default async function Home({ params }: { params: Promise<{ locale: string }> }) {
-  return bands(await localeOf(params))
+  const locale = await localeOf(params)
+  return (
+    <>
+      {await bands(locale)}
+      <TalentBand
+        locale={locale}
+        cta={
+          <Suspense fallback={<TalentCtaLink locale={locale} />}>
+            <TalentCta locale={locale} />
+          </Suspense>
+        }
+      />
+    </>
+  )
 }
 
-/** the page's bands in one language, cached for an hour (the locale is the cache key) */
+/** the bands that are the same for everyone, in one language, cached for an hour (the locale is the cache key) */
 async function bands(locale: Locale) {
   'use cache'
   cacheLife('hours')
@@ -48,7 +67,6 @@ async function bands(locale: Locale) {
       <UpcomingEvents locale={locale} number={2} events={upcoming} taken={taken} />
       <DepartmentTiles locale={locale} number={3} />
       <LatestRecordings locale={locale} number={4} recordings={recordings} />
-      <TalentBand locale={locale} />
     </>
   )
 }

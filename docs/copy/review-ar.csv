@@ -1,0 +1,707 @@
+﻿key,page,old,new
+meta.description,Every page · browser tab and search results,«حصن» مبادرة طلابية في جامعة الملك فهد للبترول والمعادن، تعمل على مدار العام حاضنةً لمواهب الصناعات الدفاعية: تعرّف الطلاب بالقطاع، وتؤهلهم لأدواره، وتصلهم بجهاته.,حصن مبادرة طلابية في جامعة الملك فهد للبترول والمعادن، مفتوحة للجميع. تعرّف بقطاع الصناعات الدفاعية، وتؤهّل لأدواره، وترشّح الكفاءات لفرصه على مدار العام.
+brand.about,Home · hero,«حصن» مبادرة طلابية في جامعة الملك فهد للبترول والمعادن، تعمل على مدار العام حاضنةً لمواهب الصناعات الدفاعية: تعرّف الطلاب بالقطاع، وتؤهلهم لأدواره، وتصلهم بجهاته.,حصن مبادرة طلابية في جامعة الملك فهد للبترول والمعادن، مفتوحة للجميع. تعرّف بقطاع الصناعات الدفاعية، وتؤهّل لأدواره، وترشّح الكفاءات لفرصه على مدار العام.
+a11y.skip,Every page · header and menu,تخطَّ إلى المحتوى,الانتقال إلى المحتوى
+header.home,Every page · header and menu,حصن، الصفحة الرئيسية,حصن، الصفحة الرئيسية
+header.nav,Every page · header and menu,التنقل الرئيسي,القائمة الرئيسية
+nav.menuOpen,Every page · header and menu,فتح القائمة,فتح القائمة
+nav.menuClose,Every page · header and menu,إغلاق القائمة,إغلاق القائمة
+auth.signIn,Every page · header and menu,تسجيل الدخول,تسجيل الدخول
+auth.accountMenu,Every page · header and menu,قائمة الحساب,قائمة الحساب
+dept.SECTOR_AWARENESS.summary,Department pages,ما القطاع الدفاعي، ومن يعمل فيه، ومن أين يبدأ الطالب.,ما القطاع الدفاعي، ومن يعمل فيه، ومن أين تبدأ.
+dept.CAREER_READINESS.summary,Department pages,السيرة والمقابلة وبناء المسار داخل جهات القطاع.,السيرة الذاتية والمقابلات وبناء المسار المهني في جهات القطاع.
+dept.SYSTEMS_INTEGRATION.summary,Department pages,كيف تُبنى الأنظمة المعقدة وتُختبر وتعمل معًا.,كيف تُبنى الأنظمة المعقدة وتُختبر وتعمل معًا.
+dept.CYBERSECURITY.summary,Department pages,حماية الأنظمة والبيانات، لمن يكتب الشيفرة ومن لا يكتبها.,حماية الأنظمة والبيانات، للتقنيين وغير التقنيين.
+dept.MANUFACTURING_DESIGN.summary,Department pages,من الفكرة إلى المنتج: المواد والتصميم وسلاسل الإمداد.,من الفكرة إلى المنتج: المواد والتصميم وسلاسل الإمداد.
+dept.DATA_ANALYSIS.summary,Department pages,قراءة البيانات واتخاذ القرار في صناعة تقوم على الدقة.,تحليل البيانات ودعم القرار في صناعة تقوم على الدقة.
+dept.SECTOR_AWARENESS.description,Department pages,يعرّف هذا القسم الطلاب بالقطاع الدفاعي كما هو: صناعات واسعة تشمل الطيران والفضاء والإلكترونيات والاتصالات والأمن السيبراني والتصنيع، لا السلاح وحده. نلتقي مختصين من جهات القطاع ليشرحوا أين يعملون وكيف يبدأ الطالب طريقه، مهما كان تخصصه.,يعرّف هذا القسم بالقطاع الدفاعي على حقيقته: صناعات واسعة تشمل الطيران والفضاء والإلكترونيات والاتصالات والأمن السيبراني والتصنيع، ولا تقتصر على السلاح. نستضيف مختصين من جهات القطاع يشرحون طبيعة عملهم، وكيف تبدأ طريقك فيه مهما كان تخصصك.
+dept.CAREER_READINESS.description,Department pages,يجهّز القسم الطالب لدخول القطاع: سيرة ذاتية تقرؤها جهات تقنية، ومقابلات تجريبية مع مختصي التوظيف، وورش في بناء المسار والتدريب الصيفي والتعاوني.,يهيّئك هذا القسم لدخول القطاع: سيرة ذاتية تناسب الجهات التقنية، ومقابلات تجريبية مع مختصي التوظيف، وورش في بناء المسار المهني والتدريب الصيفي والتعاوني.
+dept.SYSTEMS_INTEGRATION.description,Department pages,الطائرات والرادارات وأنظمة الاتصالات تجمع عشرات التخصصات في منتج واحد. يشرح القسم كيف تُكتب المتطلبات، وتُصمَّم الأنظمة، وتُختبر حتى تعمل معًا.,تجمع الطائرات والرادارات وأنظمة الاتصالات عشرات التخصصات في منتج واحد. يشرح هذا القسم كيف تُكتب المتطلبات، وتُصمَّم الأنظمة، وتُختبر حتى تعمل معًا.
+dept.CYBERSECURITY.description,Department pages,حماية الأنظمة والبيانات والبنى التحتية الحساسة. لقاءات لمن يكتب الشيفرة، ولمن يعمل في السياسات والحوكمة وإدارة المخاطر.,يتناول هذا القسم حماية الأنظمة والبيانات والبنى التحتية الحساسة، في لقاءات للمبرمجين وللعاملين في السياسات والحوكمة وإدارة المخاطر.
+dept.MANUFACTURING_DESIGN.description,Department pages,من الفكرة إلى المنتج: هندسة المواد، والتصميم الميكانيكي، والطباعة ثلاثية الأبعاد، والجودة، وسلاسل الإمداد التي يقوم عليها التوطين.,يتتبّع هذا القسم رحلة المنتج من الفكرة إلى التصنيع: هندسة المواد، والتصميم الميكانيكي، والطباعة ثلاثية الأبعاد، والجودة، وسلاسل الإمداد التي يقوم عليها التوطين.
+dept.DATA_ANALYSIS.description,Department pages,صناعة تقوم على الدقة، والبيانات تصنع قراراتها: من الصيانة التنبؤية إلى تخطيط الإمداد. يعرّف القسم الطلاب بتحليل البيانات وتصويرها والذكاء الاصطناعي في الصناعة.,تقوم هذه الصناعة على الدقة، وتستند قراراتها إلى البيانات: من الصيانة التنبؤية إلى تخطيط الإمداد. يعرّف هذا القسم بتحليل البيانات وعرضها بصريًا، وبتطبيقات الذكاء الاصطناعي في الصناعة.
+dept.SECTOR_AWARENESS.role1,Department pages,محلل أبحاث في القطاع,محلل أبحاث القطاع
+dept.SECTOR_AWARENESS.role2,Department pages,منسّق شراكات مع الجهات,منسّق شراكات
+dept.SECTOR_AWARENESS.role3,Department pages,أخصائي اتصال مؤسسي,أخصائي اتصال مؤسسي
+dept.SECTOR_AWARENESS.role4,Department pages,مستشار تطوير أعمال,أخصائي تطوير أعمال
+dept.CAREER_READINESS.role1,Department pages,أخصائي موارد بشرية تقنية,أخصائي موارد بشرية
+dept.CAREER_READINESS.role2,Department pages,مهندس في برنامج تطوير الخريجين,مهندس في برنامج تطوير الخريجين
+dept.CAREER_READINESS.role3,Department pages,منسّق برامج تدريب,منسّق برامج تدريب
+dept.CAREER_READINESS.role4,Department pages,,أخصائي استقطاب كفاءات
+dept.SYSTEMS_INTEGRATION.role1,Department pages,مهندس أنظمة,مهندس أنظمة
+dept.SYSTEMS_INTEGRATION.role2,Department pages,مهندس تكامل واختبار,مهندس تكامل واختبار
+dept.SYSTEMS_INTEGRATION.role3,Department pages,مهندس متطلبات,مهندس متطلبات
+dept.SYSTEMS_INTEGRATION.role4,Department pages,مدير مشروع تقني,مدير مشاريع تقنية
+dept.CYBERSECURITY.role1,Department pages,محلل مركز عمليات أمنية,محلل مركز عمليات أمنية
+dept.CYBERSECURITY.role2,Department pages,مختبر اختراق,مختبر اختراق
+dept.CYBERSECURITY.role3,Department pages,أخصائي حوكمة ومخاطر,أخصائي حوكمة ومخاطر
+dept.CYBERSECURITY.role4,Department pages,مهندس أمن الأنظمة المدمجة,مهندس أمن الأنظمة المدمجة
+dept.MANUFACTURING_DESIGN.role1,Department pages,مهندس تصنيع,مهندس تصنيع
+dept.MANUFACTURING_DESIGN.role2,Department pages,مهندس مواد,مهندس مواد
+dept.MANUFACTURING_DESIGN.role3,Department pages,مهندس جودة,مهندس جودة
+dept.MANUFACTURING_DESIGN.role4,Department pages,أخصائي سلاسل إمداد,أخصائي سلاسل إمداد
+dept.DATA_ANALYSIS.role1,Department pages,محلل بيانات,محلل بيانات
+dept.DATA_ANALYSIS.role2,Department pages,مهندس تعلّم آلي,مهندس تعلّم آلة
+dept.DATA_ANALYSIS.role3,Department pages,أخصائي ذكاء أعمال,محلل ذكاء أعمال
+dept.DATA_ANALYSIS.role4,Department pages,مهندس صيانة تنبؤية,مهندس صيانة تنبؤية
+dept.kicker,Department pages,القسم {n},القسم {n}
+dept.about.title,Department pages,عن القسم,عن القسم
+dept.roles.title,Department pages,أدوار يمكنك العمل فيها,أدوار يمكنك العمل فيها
+dept.events.title,Department pages,فعاليات القسم القادمة,فعاليات القسم القادمة
+dept.events.none,Department pages,لا فعاليات قادمة في هذا القسم الآن.,لا توجد فعاليات قادمة في هذا القسم حاليًا.
+dept.recordings.title,Department pages,تسجيلات القسم,تسجيلات القسم
+dept.recordings.none,Department pages,لا تسجيلات لهذا القسم بعد.,لا توجد تسجيلات لهذا القسم بعد.
+dept.siblings,Department pages,الأقسام الأخرى,الأقسام الأخرى
+dept.prev,Department pages,القسم السابق,القسم السابق
+dept.next,Department pages,القسم التالي,القسم التالي
+crumbs.label,Every page · breadcrumbs,مسار الصفحة,مسار التنقل
+crumbs.home,Every page · breadcrumbs,الرئيسية,الرئيسية
+library.kicker,Library,تسجيلات اللقاءات والورش,تسجيلات اللقاءات والورش
+library.intro,Library,فاتك لقاء؟ شاهد تسجيلات الفعاليات السابقة هنا، وتصفّحها حسب القسم.,شاهد تسجيلات الفعاليات السابقة، وتصفّحها حسب القسم.
+library.count.zero,Library,لا تسجيلات بعد,لا توجد تسجيلات بعد
+library.count.one,Library,تسجيل واحد,تسجيل واحد
+library.count.two,Library,تسجيلان,تسجيلان
+library.count.few,Library,{n} تسجيلات,{n} تسجيلات
+library.count.many,Library,{n} تسجيلًا,{n} تسجيلًا
+library.count.other,Library,{n} تسجيل,{n} تسجيل
+library.grid,Library,التسجيلات,التسجيلات
+library.filter.label,Library,تصفية التسجيلات حسب القسم,تصفية التسجيلات حسب القسم
+library.filter.all,Library,الكل,الكل
+library.play,Library,شغّل: {title},تشغيل: {title}
+library.empty,Library,لا تسجيلات لهذا القسم بعد.,لا توجد تسجيلات لهذا القسم بعد.
+library.emptyAll,Library,لا تسجيلات بعد. ستظهر هنا تسجيلات الفعاليات بعد انتهائها.,لا توجد تسجيلات بعد. ننشر هنا تسجيلات الفعاليات بعد انتهائها.
+talent.what.title,Talent pool page,ما قاعدة المواهب؟,ما هي قاعدة المواهب؟
+talent.what.body,Talent pool page,قائمة ينضم إليها باختياره من حضر فعالية من فعاليات «حصن»: طلاب، وخريجون، وموظفون، وخبراء. حين تطلب جهة في القطاع كفاءات، نرشّح لها الأنسب: للتدريب الصيفي والتعاوني، ولبرامج تطوير الخريجين، وللوظائف. لا تشترط تخصصًا معيّنًا؛ فلكل تخصص مكان في القطاع.,سجلّ للكفاءات المهتمة بقطاع الصناعات الدفاعية، ينضم إليه باختياره من حضر إحدى فعاليات حصن: من الطلاب والخريجين والموظفين والخبراء. وحين تطلب جهة في القطاع كفاءات، نرشّح لها الأنسب للتدريب الصيفي والتعاوني، وبرامج تطوير الخريجين، والوظائف. ولا نشترط تخصصًا بعينه؛ فلكل تخصص مكان في القطاع.
+talent.privacy.title,Talent pool page,بياناتك,بياناتك
+talent.privacy.body,Talent pool page,توضح سياسة الخصوصية ما نجمعه، ومن يطّلع عليه، وكيف تسحب بياناتك.,توضح سياسة الخصوصية ما نجمعه من بيانات، ومن يطّلع عليها، وكيف تنسحب أو تطلب حذفها.
+talent.privacy.link,Talent pool page,اقرأ سياسة الخصوصية,سياسة الخصوصية
+talent.how.title,Talent pool page,كيف تنضم؟,كيف تنضم؟
+talent.how.1.title,Talent pool page,احضر فعالية,احضر فعالية
+talent.how.1.body,Talent pool page,ابدأ بأي لقاء أو ورشة من فعاليات «حصن».,ابدأ بأي لقاء أو ورشة من فعاليات حصن، وهي مفتوحة للجميع.
+talent.how.2.title,Talent pool page,انضم إلى القاعدة,انضم إلى القاعدة
+talent.how.2.body,Talent pool page,بعد حضورك تملأ نموذجًا عن خبراتك واهتماماتك وترفق سيرتك الذاتية، وتُنقل بقية بياناتك من حسابك.,بعد حضورك، املأ نموذجًا عن خبراتك واهتماماتك وأرفق سيرتك الذاتية. وننقل بقية بياناتك من حسابك.
+talent.how.3.title,Talent pool page,نرشّحك للفرص,نرشّحك للفرص
+talent.how.3.body,Talent pool page,حين تتوفر فرصة تناسبك نرشّحك لها، ولا نشارك ملفك إلا مع الجهة التي رُشّحت لها.,حين تتوفر فرصة تناسبك نرشّحك لها، ولا نشارك ملفك إلا مع الجهة التي رشّحناك لها.
+talent.opensSoon.body,Talent pool page,نموذج الانضمام قيد الإعداد. إلى ذلك الحين، احضر فعالية لتكون أول من يعرف حين يفتح.,نموذج الانضمام قيد الإعداد. وحتى يُفتح، احضر إحدى فعالياتنا؛ فالانضمام متاح لمن حضر.
+talent.opensSoon.cta,Talent pool page,تصفّح الفعاليات,تصفّح الفعاليات
+talent.status.submitted,Talent pool page,انضممت إلى قاعدة المواهب في {date}.,انضممت إلى قاعدة المواهب في {date}.
+talent.status.withdrawn,Talent pool page,انسحبت من قاعدة المواهب في {date}.,انسحبت من قاعدة المواهب في {date}.
+talent.status.none,Talent pool page,لم تنضم إلى قاعدة المواهب بعد.,لم تنضم إلى قاعدة المواهب بعد.
+talent.error.required,Talent pool page,هذا السؤال مطلوب.,هذا الحقل مطلوب.
+talent.error.invalid,Talent pool page,تعذّر قبول هذه الإجابة. راجعها وأعد المحاولة.,الإجابة غير صالحة. راجعها ثم أعد المحاولة.
+talent.error.option,Talent pool page,اختر من الخيارات المعروضة.,اختر من الخيارات المتاحة.
+talent.error.other,Talent pool page,اكتب إجابتك في خانة «أخرى».,اكتب إجابتك في حقل «أخرى».
+talent.error.tooMany,Talent pool page,اخترت أكثر من العدد المسموح.,تجاوزت العدد المسموح من الخيارات.
+talent.error.tooShort,Talent pool page,الإجابة أقصر من المطلوب.,الإجابة أقصر من الحد الأدنى.
+talent.error.tooLong,Talent pool page,الإجابة أطول من المسموح. اختصرها.,الإجابة أطول من الحد المسموح. اختصرها.
+talent.error.number,Talent pool page,اكتب رقمًا فقط، مثل 3.45.,اكتب رقمًا فقط، مثل 3.45.
+talent.error.range,Talent pool page,الرقم خارج الحدود المسموحة.,الرقم خارج النطاق المسموح.
+talent.error.phone,Talent pool page,اكتب رقم جوال صحيحًا، مثل 0551234567، أو رقمًا دوليًا يبدأ بـ +.,اكتب رقم جوال صحيحًا، مثل 0551234567، أو رقمًا دوليًا يبدأ بـ +.
+talent.error.url,Talent pool page,اكتب رابطًا كاملًا يبدأ بـ https://.,اكتب الرابط كاملًا، بدءًا من https://.
+talent.error.linkedin,Talent pool page,اكتب رابط حسابك كاملًا، ويبدأ بـ https://www.linkedin.com.,اكتب رابط حسابك كاملًا، بدءًا من https://www.linkedin.com.
+talent.error.consent,Talent pool page,الموافقة مطلوبة لإرسال النموذج.,لا يمكن إرسال النموذج دون موافقتك.
+talent.error.cv.required,Talent pool page,أرفق سيرتك الذاتية بصيغة PDF.,أرفق سيرتك الذاتية بصيغة PDF.
+talent.error.cv.size,Talent pool page,اختر ملفًا غير فارغ لا يزيد حجمه على 5 ميجابايت.,اختر ملفًا غير فارغ، لا يتجاوز حجمه ٥ ميجابايت.
+talent.error.cv.type,Talent pool page,السيرة الذاتية تُقبل بصيغة PDF فقط.,نقبل السيرة الذاتية بصيغة PDF فقط.
+talent.error.cv.upload,Talent pool page,تعذّر رفع سيرتك الذاتية، ولم يُرسل النموذج. إجاباتك محفوظة هنا، فأعد المحاولة.,تعذّر رفع سيرتك الذاتية، ولم يُرسل النموذج. إجاباتك باقية في هذه الصفحة؛ أعد المحاولة.
+talent.error.cv.unreadable,Talent pool page,تعذّرت قراءة الملف. اختره مرة أخرى.,تعذّرت قراءة الملف. اختره مرة أخرى.
+talent.error.form,Talent pool page,تعذّرت قراءة النموذج. أعد المحاولة.,تعذّرت قراءة النموذج. أعد المحاولة.
+talent.error.fix,Talent pool page,راجع الحقول المشار إليها.,راجع الحقول المشار إليها.
+talent.error.closed,Talent pool page,نموذج قاعدة المواهب مغلق الآن.,نموذج قاعدة المواهب مغلق حاليًا.
+talent.error.notAttended,Talent pool page,يفتح النموذج لمن سُجّل حضوره في فعالية من فعاليات «حصن».,النموذج متاح لمن سُجّل حضوره في إحدى فعاليات حصن.
+talent.error.failed,Talent pool page,تعذّر إرسال النموذج. تأكد من اتصالك ثم أعد المحاولة.,تعذّر إرسال النموذج. تحقّق من اتصالك ثم أعد المحاولة.
+talent.error.signedOut,Talent pool page,انتهت جلستك. سجّل دخولك مرة أخرى ثم أعد المحاولة.,انتهت جلستك. سجّل الدخول ثم أعد المحاولة.
+talent.form.title,Talent pool page,انضم إلى قاعدة المواهب,الانضمام إلى قاعدة المواهب
+talent.signIn,Talent pool page,سجّل الدخول لتنضم,سجّل الدخول للانضمام
+talent.signIn.body,Talent pool page,تحتاج إلى حساب لتنضم إلى قاعدة المواهب.,يتطلب الانضمام إلى قاعدة المواهب حسابًا في حصن.
+talent.notAttended.title,Talent pool page,يفتح النموذج بعد حضورك فعالية,يُفتح النموذج بعد حضورك فعالية
+talent.notAttended.body,Talent pool page,سجّل في فعالية من فعاليات «حصن» واحضرها، ثم ارجع إلى هذه الصفحة لتنضم.,سجّل في إحدى فعاليات حصن واحضرها، ثم عُد إلى هذه الصفحة للانضمام.
+talent.profile.title,Talent pool page,من حسابك,بيانات من حسابك
+talent.profile.edit,Talent pool page,عدّلها في حسابك,تعديلها في الحساب
+talent.profile.missing,Talent pool page,حين ترسل النموذج نطلب منك إكمال بياناتك أولًا.,سنطلب منك إكمال بيانات حسابك عند إرسال النموذج.
+talent.step,Talent pool page,الخطوة {n} من {total},الخطوة {n} من {total}
+talent.next,Talent pool page,التالي,التالي
+talent.back,Talent pool page,السابق,السابق
+talent.optional,Talent pool page,اختياري,اختياري
+talent.choose,Talent pool page,اختر,اختر
+talent.other.label,Talent pool page,اكتب إجابتك,اكتب إجابتك
+talent.cv.label,Talent pool page,السيرة الذاتية,السيرة الذاتية
+talent.cv.hint,Talent pool page,ملف PDF واحد، لا يزيد حجمه على 5 ميجابايت. يُرفع حين ترسل النموذج.,ملف PDF واحد لا يتجاوز حجمه ٥ ميجابايت، ويُرفع عند إرسال النموذج.
+talent.cv.choose,Talent pool page,اختر ملف PDF,اختيار ملف PDF
+talent.cv.replace,Talent pool page,استبدلها بملف جديد,استبدال الملف
+talent.cv.onFile,Talent pool page,سيرتك الذاتية محفوظة لدينا، ولا يمكن عرضها هنا. تبقى كما هي ما لم تختر ملفًا جديدًا.,سيرتك الذاتية محفوظة لدينا، ولا يمكن عرضها هنا. وتبقى كما هي ما لم تختر ملفًا جديدًا.
+talent.cv.chosen,Talent pool page,الملف المختار:,الملف المختار:
+talent.cv.remove,Talent pool page,أزل الملف المختار,إزالة الملف المختار
+talent.cv.kept,Talent pool page,السيرة المحفوظة لدينا,السيرة الذاتية المحفوظة لدينا
+talent.cv.uploading,Talent pool page,جارٍ رفع سيرتك الذاتية…,جارٍ رفع سيرتك الذاتية…
+talent.consent.binding,Talent pool page,النص العربي المُلزِم,النص العربي المُلزِم
+talent.consent.privacy,Talent pool page,اقرأ سياسة الخصوصية (تُفتح في نافذة جديدة),سياسة الخصوصية (تُفتح في نافذة جديدة)
+talent.submit,Talent pool page,أرسل النموذج,إرسال النموذج
+talent.sending,Talent pool page,جارٍ الإرسال…,جارٍ الإرسال…
+talent.success.title,Talent pool page,وصلنا نموذجك,استلمنا نموذجك
+talent.success.body,Talent pool page,هذه إجاباتك كما أرسلتها. انسخها أو اطبعها إن أردت الاحتفاظ بنسخة منها.,هذه إجاباتك كما أرسلتها. يمكنك نسخها أو طباعتها للاحتفاظ بها.
+talent.success.copy,Talent pool page,انسخ الإجابات,نسخ الإجابات
+talent.success.copied,Talent pool page,نُسخت الإجابات.,نُسخت الإجابات.
+talent.success.print,Talent pool page,اطبع,طباعة
+talent.edit,Talent pool page,عدّل إجاباتك,تعديل إجاباتي
+talent.edit.loading,Talent pool page,جارٍ تحميل إجاباتك…,جارٍ تحميل إجاباتك…
+talent.edit.failed,Talent pool page,تعذّر تحميل إجاباتك. لم يتغير شيء فيها.,تعذّر تحميل إجاباتك، ولم يتغير منها شيء.
+talent.edit.retry,Talent pool page,أعد المحاولة,إعادة المحاولة
+talent.withdraw,Talent pool page,انسحب من القاعدة,الانسحاب من القاعدة
+talent.withdraw.title,Talent pool page,الانسحاب من قاعدة المواهب؟,هل تريد الانسحاب من قاعدة المواهب؟
+talent.withdraw.body,Talent pool page,لن تظهر في التصديرات القادمة. وما أُرسل إلى الجهات من قبل لا يمكن استرجاعه.,لن نرشّحك لفرص جديدة بعد انسحابك، ولا يمكن استرجاع ما شاركناه مع الجهات من قبل. والانسحاب لا يحذف بياناتك؛ وتوضح سياسة الخصوصية كيف تطلب حذفها.
+talent.withdraw.yes,Talent pool page,نعم، انسحب,نعم، تأكيد الانسحاب
+talent.withdraw.done,Talent pool page,انسحبت من قاعدة المواهب.,انسحبت من قاعدة المواهب.
+talent.withdraw.failed,Talent pool page,تعذّر الانسحاب، حاول مرة أخرى.,تعذّر الانسحاب. أعد المحاولة.
+account.events.title,Account page,فعالياتي,فعالياتي
+account.events.upcoming,Account page,القادمة,القادمة
+account.events.past,Account page,السابقة,السابقة
+account.events.none,Account page,لا فعاليات قادمة في حسابك بعد.,لا توجد فعاليات قادمة في حسابك.
+account.events.browse,Account page,تصفّح الفعاليات,تصفّح الفعاليات
+account.events.registered,Account page,مسجّل,مسجّل
+account.events.underWay,Account page,الفعالية جارية الآن,الفعالية جارية الآن
+account.events.cancelled,Account page,ألغينا تسجيلك.,أُلغي تسجيلك.
+account.events.left,Account page,غادرت قائمة الانتظار.,غادرت قائمة الانتظار.
+account.events.gone,Account page,لم يعد هذا التسجيل قائمًا.,لم يعد هذا التسجيل قائمًا.
+account.qr.label,Account page,رمز حضورك,رمز حضورك
+account.qr.hint,Account page,أبرزه عند الباب حين تصل. هذا الرمز لك وحدك، فلا تشاركه.,أبرز هذا الرمز عند الدخول. وهو خاص بك، فلا تشاركه.
+account.profile.title,Account page,بياناتي,بياناتي
+account.email,Account page,البريد الإلكتروني,البريد الإلكتروني
+account.email.note,Account page,تسجّل الدخول بهذا البريد، ولا يمكن تغييره.,هذا بريد تسجيل الدخول، ولا يمكن تغييره.
+account.majorOther,Account page,اكتب تخصصك,اكتب تخصصك
+account.emailLanguage,Account page,لغة رسائل البريد,لغة رسائل البريد
+account.emailLanguage.hint,Account page,تصلك رسائلنا بهذه اللغة، ولا تتغير بها لغة الموقع.,تصلك رسائلنا بهذه اللغة، ولا تتأثر بها لغة الموقع.
+account.save,Account page,احفظ التغييرات,حفظ التغييرات
+account.saving,Account page,جارٍ الحفظ…,جارٍ الحفظ…
+account.saved,Account page,حفظنا بياناتك.,حُفظت بياناتك.
+account.error.failed,Account page,تعذّر حفظ بياناتك. تأكد من اتصالك ثم أعد المحاولة.,تعذّر حفظ بياناتك. تحقّق من اتصالك ثم أعد المحاولة.
+account.error.signedOut,Account page,انتهت جلستك، فلم نحفظ بياناتك. سجّل دخولك مرة أخرى ثم أعد المحاولة.,انتهت جلستك ولم تُحفظ بياناتك. سجّل الدخول ثم أعد المحاولة.
+account.error.invalid,Account page,تعذّرت قراءة البيانات. أعد المحاولة.,تعذّرت قراءة البيانات. أعد المحاولة.
+account.noProfile,Account page,أكمل بياناتك لتسجّل في الفعاليات وتدير حسابك.,أكمل بياناتك لتسجّل في الفعاليات وتدير حسابك.
+account.completeProfile,Account page,أكمل بياناتك,إكمال البيانات
+account.talent.link,Account page,اذهب إلى قاعدة المواهب,الانتقال إلى قاعدة المواهب
+privacy.title,Privacy page,سياسة الخصوصية,سياسة الخصوصية
+privacy.kicker,Privacy page,بياناتك في «حصن»,بياناتك في حصن
+privacy.intro,Privacy page,توضح هذه الصفحة كيف يتعامل «حصن» مع بياناتك. النص النهائي قيد الإعداد.,توضح هذه السياسة ما تجمعه حصن من بياناتك الشخصية، وكيف تستخدمها وتحميها، وحقوقك فيها وفق نظام حماية البيانات الشخصية في المملكة العربية السعودية.
+privacy.index,Privacy page,محتويات الصفحة,محتويات الصفحة
+privacy.pending,Privacy page,نص هذا القسم قيد الإعداد.,يُنشر نص هذا القسم قريبًا.
+privacy.collect.title,Privacy page,البيانات التي نجمعها,البيانات التي نجمعها
+privacy.use.title,Privacy page,كيف نستخدمها,كيف نستخدمها
+privacy.access.title,Privacy page,من يطّلع عليها,من يطّلع عليها
+privacy.retention.title,Privacy page,مدة الاحتفاظ,مدة الاحتفاظ
+privacy.retention.unset,Privacy page,لم تُحدَّد بعد مدة الاحتفاظ ببيانات قاعدة المواهب.,لم تُحدَّد مدة الاحتفاظ ببيانات قاعدة المواهب.
+privacy.retention.set,Privacy page,نحتفظ ببيانات قاعدة المواهب {months} شهرًا من آخر تحديث لها.,نحتفظ ببيانات قاعدة المواهب {months} شهرًا من آخر تحديث لها.
+privacy.rights.title,Privacy page,حقوقك,حقوقك
+privacy.contact.title,Privacy page,للتواصل,التواصل
+privacy.contact.body,Privacy page,لأي سؤال عن بياناتك، راسلنا على,لطلب متعلق ببياناتك أو استفسار عن هذه السياسة، راسلنا على
+signin.kicker,Sign-in,حسابك في «حصن»,حسابك في حصن
+signin.email,Sign-in,بريدك الإلكتروني,بريدك الإلكتروني
+signin.personalHint,Sign-in,استخدم بريدك الشخصي — يبقى معك بعد التخرج,استخدم بريدك الشخصي ليبقى حسابك متاحًا لك دائمًا.
+signin.institutionalWarning,Sign-in,يبدو أنه بريد جامعي، وقد يتوقف بعد تخرّجك. ننصحك باستخدام بريدك الشخصي.,يبدو أن هذا بريد جهة تعليمية، وقد يتوقف إن غادرتها. ننصحك باستخدام بريدك الشخصي.
+signin.send,Sign-in,أرسل الرمز,إرسال الرمز
+signin.codeSentTo,Sign-in,أرسلنا رمزًا من ٦ أرقام إلى,أرسلنا رمزًا من ٦ أرقام إلى
+signin.code,Sign-in,الرمز,الرمز
+signin.verify,Sign-in,تأكيد,تأكيد
+signin.checkJunk,Sign-in,الرمز صالح لعشر دقائق. إن لم يصلك، فتفقّد مجلد الرسائل غير المرغوب فيها.,الرمز صالح لعشر دقائق. إن لم يصلك، فتحقّق من مجلد الرسائل غير المرغوب فيها.
+signin.resend,Sign-in,أعد إرسال الرمز,إعادة إرسال الرمز
+signin.resendIn,Sign-in,يمكنك طلب رمز جديد بعد {time},يمكنك طلب رمز جديد بعد {time}
+signin.changeEmail,Sign-in,استخدم بريدًا آخر,استخدام بريد آخر
+signin.error.invalid,Sign-in,اكتب عنوان بريد إلكتروني صحيحًا.,البريد الإلكتروني غير صحيح.
+signin.error.rate_limited,Sign-in,طلبت رموزًا كثيرة في وقت قصير. انتظر بضع دقائق ثم حاول مجددًا.,طلبت رموزًا كثيرة في وقت قصير. انتظر بضع دقائق ثم أعد المحاولة.
+signin.error.send_failed,Sign-in,تعذّر إرسال الرمز. حاول مرة أخرى بعد قليل.,تعذّر إرسال الرمز. أعد المحاولة بعد قليل.
+signin.error.wrong,Sign-in,الرمز غير صحيح. تأكد منه وأعد المحاولة.,الرمز غير صحيح. تحقّق منه ثم أعد المحاولة.
+signin.error.expired,Sign-in,الرمز غير صحيح أو انتهت صلاحيته. تأكد منه، أو اطلب رمزًا جديدًا.,الرمز غير صحيح أو انتهت صلاحيته. تحقّق منه، أو اطلب رمزًا جديدًا.
+signin.error.unavailable,Sign-in,تعذّر التحقق من الرمز الآن. تأكد من اتصالك، أو أعد المحاولة بعد دقائق.,تعذّر التحقق من الرمز. تحقّق من اتصالك، أو أعد المحاولة بعد دقائق.
+profile.error.name,Profile step and account page,اكتب اسمك الكامل بالعربية، من حرفين إلى ١٠٠ حرف.,اكتب اسمك الكامل بالعربية، من حرفين إلى ١٠٠ حرف.
+profile.error.major,Profile step and account page,اختر تخصصك.,اختر تخصصك.
+profile.error.majorOther,Profile step and account page,اكتب اسم تخصصك، من حرفين إلى ٨٠ حرفًا.,اكتب اسم تخصصك، من حرفين إلى ٨٠ حرفًا.
+profile.error.level,Profile step and account page,اختر المرحلة العلمية.,اختر المرحلة العلمية.
+profile.error.gender,Profile step and account page,اختر الجنس.,اختر الجنس.
+profile.error.announcements,Profile step and account page,حدّد إن كنت تريد أن تصلك الإعلانات.,حدّد ما إذا كنت ترغب في تلقّي الإعلانات.
+profile.error.locale,Profile step and account page,اختر لغة رسائل البريد.,اختر لغة رسائل البريد.
+profile.error.invalid,Profile step and account page,تعذّرت قراءة البيانات. أعد المحاولة.,تعذّرت قراءة البيانات. أعد المحاولة.
+profile.error.failed,Profile step and account page,تعذّر حفظ بياناتك. تأكد من اتصالك ثم أعد المحاولة.,تعذّر حفظ بياناتك. تحقّق من اتصالك ثم أعد المحاولة.
+profile.error.signedOut,Profile step and account page,انتهت جلستك، فلم نحفظ بياناتك. سجّل دخولك مرة أخرى ثم أعد المحاولة.,انتهت جلستك ولم تُحفظ بياناتك. سجّل الدخول ثم أعد المحاولة.
+profile.saving,Profile step and account page,جارٍ حفظ بياناتك…,جارٍ حفظ بياناتك…
+profile.title,Profile step and account page,أكمل بياناتك,أكمل بياناتك
+profile.intro,Profile step and account page,نسألك عنها مرة واحدة، ثم نكمل ما بدأته.,نطلب هذه البيانات مرة واحدة، ثم تتابع ما بدأته.
+profile.majorOther,Profile step and account page,اكتب تخصصك,اكتب تخصصك
+profile.choose,Profile step and account page,اختر من القائمة,اختر من القائمة
+profile.save,Profile step and account page,احفظ وتابع,حفظ ومتابعة
+profile.close,Profile step and account page,إغلاق,إغلاق
+notFound.events,Page not found,تصفّح الفعاليات,تصفّح الفعاليات
+footer.nav,Every page · footer,روابط الموقع,روابط الموقع
+footer.contact,Every page · footer,للتواصل,تواصل معنا
+footer.privacy,Every page · footer,سياسة الخصوصية,سياسة الخصوصية
+footer.alerts,Every page · footer,قائمة التنبيهات,قائمة التنبيهات
+footer.credits,Every page · footer,مصادر الصور,حقوق الصور
+footer.supervision,Every page · footer,,بإشراف عمادة شؤون الطلاب
+footer.supervision.logo,Every page · footer,,شعار عمادة شؤون الطلاب في جامعة الملك فهد للبترول والمعادن
+credits.title,Photo credits page,مصادر الصور,مصادر الصور
+credits.kicker,Photo credits page,حقوق الصور,حقوق الصور
+credits.intro,Photo credits page,الصور المؤقتة في الموقع مأخوذة من ويكيميديا كومنز، ونستخدمها وفق شروطها إلى أن تتوفر صور «حصن» الخاصة. تظهر مصغّرة ومقصوصة وبتدرّج لوني، وهذه مصادرها ومؤلفوها وتراخيصها.,صور الموقع الحالية من ويكيميديا كومنز، ونستخدمها وفق تراخيصها إلى أن تتوفر صور حصن الخاصة. عدّلنا مقاساتها وألوانها، وهذه مصادرها ومؤلفوها وتراخيصها.
+credits.author,Photo credits page,المؤلف,المؤلف
+credits.license,Photo credits page,الترخيص,الترخيص
+credits.publicDomain,Photo credits page,ملكية عامة,ملكية عامة
+home.hero.primary,Home · hero,الفعاليات القادمة,الفعاليات القادمة
+hero.search.label,Home · hero,ما تخصصك؟,ما تخصصك؟
+hero.search.placeholder,Home · hero,اكتب اسم تخصصك، مثل: علوم الحاسب,اكتب اسم تخصصك، مثل: علوم الحاسب
+hero.search.placeholderShort,Home · hero,مثل: علوم الحاسب,مثل: علوم الحاسب
+hero.search.clear,Home · hero,مسح البحث,مسح البحث
+hero.search.results,Home · hero,التخصصات المطابقة,التخصصات المطابقة
+hero.search.count.zero,Home · hero,لا يوجد تخصص بهذا الاسم,لا يوجد تخصص بهذا الاسم
+hero.search.count.one,Home · hero,تخصص واحد مطابق,تخصص واحد مطابق
+hero.search.count.two,Home · hero,تخصصان مطابقان,تخصصان مطابقان
+hero.search.count.few,Home · hero,{n} تخصصات مطابقة,{n} تخصصات مطابقة
+hero.search.count.many,Home · hero,{n} تخصصًا مطابقًا,{n} تخصصًا مطابقًا
+hero.search.count.other,Home · hero,{n} تخصص مطابق,{n} تخصص مطابق
+hero.found.title,Home · hero,لتخصصك مكان في حصن,لتخصصك مكان في حصن
+hero.found.status,Home · hero,وجدنا لبنتك: {name},وجدنا لبنتك: {name}
+hero.found.events,Home · hero,الفعاليات القادمة,الفعاليات القادمة
+hero.found.departments,Home · hero,تعرّف على الأقسام,تعرّف على الأقسام
+hero.found.close,Home · hero,إغلاق النتيجة,إغلاق النتيجة
+home.next.label,Home · hero,الفعالية القادمة,الفعالية القادمة
+home.next.none,Home · hero,لا توجد فعالية قادمة الآن، وسنعلن الجديد قريبًا.,لا توجد فعالية قادمة حاليًا، وسنعلن الجديد قريبًا.
+home.verbs.title,Home · what we do,ماذا نفعل,ماذا نقدّم
+home.verbs.1.word,Home · what we do,تعرّف,نعرّف
+home.verbs.1.line,Home · what we do,تعرّف الطلاب بالقطاع: ما هو، ومن يعمل فيه، وأين يجد كل تخصص مكانه.,نعرّف بالقطاع: طبيعته، ومن يعمل فيه، ومكان كل تخصص منه.
+home.verbs.2.word,Home · what we do,تؤهّل,نؤهّل
+home.verbs.2.line,Home · what we do,تؤهّلهم لأدواره بورش ولقاءات مع أهل الصناعة على مدار العام.,نؤهّلك لأدوار القطاع بورش ولقاءات مع مختصيه على مدار العام.
+home.verbs.3.word,Home · what we do,تصل,نرشّح
+home.verbs.3.line,Home · what we do,تصل من حضر فعالياتها بجهات القطاع عبر قاعدة مواهب، ترشّح منها الأنسب لكل فرصة.,نصل من حضر فعالياتنا بجهات القطاع عبر قاعدة المواهب، ونرشّح منها الأنسب لكل فرصة.
+home.events.title,Home · upcoming events,الفعاليات القادمة,الفعاليات القادمة
+home.events.all,Home · upcoming events,كل الفعاليات,كل الفعاليات
+home.events.none,Home · upcoming events,لا توجد فعاليات قادمة الآن.,لا توجد فعاليات قادمة حاليًا.
+home.departments.title,Home · departments,الأقسام,الأقسام
+home.departments.intro,Home · departments,ستة أقسام تغطي مجالات الصناعات الدفاعية، ولكل تخصص مكان في واحد منها على الأقل.,ستة أقسام تغطي مجالات الصناعات الدفاعية، ولكل تخصص مكان في واحد منها على الأقل.
+home.talent.line,Home · talent pool band,تخصصك له مكان في القطاع الدفاعي. ابدأ من أول لقاء.,لتخصصك مكان في القطاع الدفاعي. ابدأ بأول فعالية.
+home.talent.body,Home · talent pool band,قاعدة مواهب «حصن» مفتوحة لكل من حضر فعالية من فعالياتنا، ومنها نرشّح الأنسب لفرص القطاع.,قاعدة مواهب حصن مفتوحة لكل من حضر إحدى فعالياتنا، ومنها نرشّح الأنسب لفرص القطاع.
+home.talent.cta,Home · talent pool band,انضم لقاعدة المواهب,كيف تنضم إلى قاعدة المواهب؟
+home.talent.cta.open,Home · talent pool band,,انضم الآن
+home.talent.cta.joined,Home · talent pool band,,ملفك في قاعدة المواهب
+home.recordings.title,Home · latest recordings,أحدث التسجيلات,أحدث التسجيلات
+home.recordings.all,Home · latest recordings,المكتبة,كل التسجيلات
+home.recordings.none,Home · latest recordings,لا توجد تسجيلات بعد.,لا توجد تسجيلات بعد.
+event.format.online,Event cards and event page,عن بُعد,عن بُعد
+event.format.inPerson,Event cards and event page,حضوري,حضوري
+event.seats.open,Event cards and event page,التسجيل مفتوح,التسجيل مفتوح
+event.card.details,Event cards and event page,التفاصيل والتسجيل,التفاصيل والتسجيل
+event.riyadhTime,Event cards and event page,بتوقيت الرياض,بتوقيت الرياض
+event.facts,Event cards and event page,تفاصيل الفعالية,تفاصيل الفعالية
+event.fact.date,Event cards and event page,اليوم,التاريخ
+event.fact.time,Event cards and event page,الوقت,الوقت
+event.fact.place,Event cards and event page,المكان,المكان
+event.fact.presenter,Event cards and event page,يقدّمها,يقدّمها
+event.about,Event cards and event page,عن الفعالية,عن الفعالية
+event.ledger.label,Event cards and event page,سجلّ الفعالية,بيانات الفعالية
+event.ledger.closes,Event cards and event page,يُغلق التسجيل,يُغلق التسجيل
+event.ledger.capacity,Event cards and event page,عدد المقاعد,عدد المقاعد
+event.ledger.noCapacity,Event cards and event page,بلا حدّ للمقاعد,المقاعد غير محدودة
+event.ledger.department,Event cards and event page,القسم,القسم
+event.more,Event cards and event page,فعاليات قادمة من القسم نفسه,فعاليات قادمة من القسم نفسه
+event.addToCalendar,Event cards and event page,أضفها إلى تقويمك,إضافة إلى التقويم
+register.region,Event page · registration,التسجيل في الفعالية,التسجيل في الفعالية
+register.yourBrick,Event page · registration,لبنتك,لبنتك
+register.note.open,Event page · registration,احجز مقعدك، وتصلك التفاصيل بالبريد.,احجز مقعدك، وستصلك التفاصيل بالبريد.
+register.note.signIn,Event page · registration,تحتاج إلى تسجيل الدخول أولًا.,سجّل الدخول أولًا لحجز مقعدك.
+register.note.registered,Event page · registration,مقعدك محجوز، وتصلك التفاصيل بالبريد.,مقعدك محجوز، وستصلك التفاصيل بالبريد.
+register.note.full,Event page · registration,انضم إلى قائمة الانتظار، ونراسلك إن فرغ مقعد.,انضم إلى قائمة الانتظار، ونراسلك إذا توفر مقعد.
+register.note.waitlisted,Event page · registration,نراسلك بالبريد إن فرغ مقعد.,سنراسلك بالبريد إذا توفر مقعد.
+register.note.closed,Event page · registration,انتهى وقت التسجيل في هذه الفعالية.,انتهت مدة التسجيل في هذه الفعالية.
+register.note.cancelled,Event page · registration,لن تُقام هذه الفعالية في موعدها.,لن تُقام هذه الفعالية في موعدها.
+register.note.ended,Event page · registration,أُقيمت هذه الفعالية.,أُقيمت هذه الفعالية.
+register.pending,Event page · registration,لحظة…,لحظة من فضلك…
+register.error,Event page · registration,تعذّر إتمام الطلب، حاول مرة أخرى.,تعذّر إتمام الطلب. أعد المحاولة.
+register.started,Event page · registration,بدأت الفعالية، فلا يمكن إلغاء التسجيل الآن.,بدأت الفعالية، ولا يمكن إلغاء التسجيل الآن.
+register.notFound,Event page · registration,لم نجد هذه الفعالية.,لم نجد هذه الفعالية.
+register.confirm.cancel.title,Event page · registration,إلغاء تسجيلك في الفعالية؟,هل تريد إلغاء تسجيلك؟
+register.confirm.cancel.body,Event page · registration,يعود مقعدك متاحًا لغيرك، ويمكنك التسجيل مجددًا ما دامت المقاعد متاحة.,سيُتاح مقعدك لغيرك، ويمكنك التسجيل مجددًا ما دامت المقاعد متاحة.
+register.confirm.cancel.yes,Event page · registration,نعم، ألغِ التسجيل,نعم، إلغاء التسجيل
+register.confirm.leave.title,Event page · registration,مغادرة قائمة الانتظار؟,هل تريد مغادرة قائمة الانتظار؟
+register.confirm.leave.body,Event page · registration,تفقد ترتيبك في القائمة إن غادرتها.,ستفقد ترتيبك في القائمة إذا غادرتها.
+register.confirm.leave.yes,Event page · registration,نعم، غادر القائمة,نعم، مغادرة القائمة
+register.confirm.keep,Event page · registration,تراجع,تراجع
+waitlist.position,Event page · registration,ترتيبك في قائمة الانتظار: {n},ترتيبك في قائمة الانتظار: {n}
+waitlist.on,Event page · registration,أنت في قائمة الانتظار,أنت في قائمة الانتظار
+cancel.registration,Cancel page (the cancel link in emails),تسجيلك,تسجيلك في الفعالية
+cancel.waitlist,Cancel page (the cancel link in emails),مكانك في قائمة الانتظار,مكانك في قائمة الانتظار
+cancel.invalid,Cancel page (the cancel link in emails),هذا الرابط غير صالح. يمكنك الإلغاء من صفحة الفعالية بعد تسجيل الدخول.,هذا الرابط غير صالح. يمكنك الإلغاء من صفحة الفعالية بعد تسجيل الدخول.
+cancel.started,Cancel page (the cancel link in emails),بدأت الفعالية، فلا يمكن إلغاء التسجيل الآن.,بدأت الفعالية، ولا يمكن إلغاء التسجيل الآن.
+cancel.result.cancelled,Cancel page (the cancel link in emails),تمّ الإلغاء، وتصلك رسالة تأكيد بالبريد.,اكتمل الإلغاء، وستصلك رسالة تأكيد بالبريد.
+cancel.result.already,Cancel page (the cancel link in emails),سبق إلغاء هذا التسجيل.,سبق إلغاء هذا التسجيل.
+cancel.result.started,Cancel page (the cancel link in emails),بدأت الفعالية، فلا يمكن إلغاء التسجيل الآن.,بدأت الفعالية، ولا يمكن إلغاء التسجيل الآن.
+cancel.result.invalid,Cancel page (the cancel link in emails),هذا الرابط غير صالح. يمكنك الإلغاء من صفحة الفعالية بعد تسجيل الدخول.,هذا الرابط غير صالح. يمكنك الإلغاء من صفحة الفعالية بعد تسجيل الدخول.
+unsub.page,Unsubscribe page (the link in announcement emails),إلغاء الاشتراك,إلغاء الاشتراك
+unsub.title,Unsubscribe page (the link in announcement emails),إيقاف إعلانات حصن عن هذا البريد؟,هل تريد إيقاف إعلانات حصن على هذا البريد؟
+unsub.body,Unsubscribe page (the link in announcement emails),لن تصلك إعلانات الفعاليات الجديدة بعد الآن، وتبقى رسائل الفعاليات التي تسجّل فيها كما هي.,لن تصلك إعلانات الفعاليات الجديدة، وستستمر رسائل الفعاليات التي تسجّل فيها.
+unsub.confirm,Unsubscribe page (the link in announcement emails),نعم، أوقف الإعلانات,نعم، إيقاف الإعلانات
+unsub.result.done,Unsubscribe page (the link in announcement emails),تمّ، لن تصلك إعلانات حصن بعد الآن.,أوقفنا إعلانات حصن على هذا البريد.
+unsub.already,Unsubscribe page (the link in announcement emails),سبق إيقاف إعلانات حصن عن هذا البريد.,سبق إيقاف إعلانات حصن على هذا البريد.
+unsub.invalid,Unsubscribe page (the link in announcement emails),هذا الرابط غير صالح.,هذا الرابط غير صالح.
+calendar.meta.title,Events calendar,تقويم الفعاليات,تقويم الفعاليات
+calendar.timezone,Events calendar,الأوقات كلها بتوقيت الرياض.,جميع الأوقات بتوقيت الرياض.
+calendar.prev,Events calendar,الشهر السابق: {month},الشهر السابق: {month}
+calendar.next,Events calendar,الشهر التالي: {month},الشهر التالي: {month}
+calendar.today,Events calendar,اليوم,اليوم
+calendar.nav,Events calendar,التنقل بين الأشهر,التنقل بين الأشهر
+calendar.backToToday,Events calendar,إلى الشهر الحالي,العودة إلى الشهر الحالي
+calendar.count.zero,Events calendar,لا فعاليات هذا الشهر,لا توجد فعاليات هذا الشهر
+calendar.count.one,Events calendar,فعالية واحدة هذا الشهر,فعالية واحدة هذا الشهر
+calendar.count.two,Events calendar,فعاليتان هذا الشهر,فعاليتان هذا الشهر
+calendar.count.few,Events calendar,{n} فعاليات هذا الشهر,{n} فعاليات هذا الشهر
+calendar.count.many,Events calendar,{n} فعالية هذا الشهر,{n} فعالية هذا الشهر
+calendar.count.other,Events calendar,{n} فعالية هذا الشهر,{n} فعالية هذا الشهر
+calendar.grid.label,Events calendar,تقويم {month},تقويم {month}
+calendar.list.label,Events calendar,فعاليات {month} يومًا بيوم,فعاليات {month} حسب اليوم
+calendar.empty,Events calendar,لا فعاليات في هذا الشهر.,لا توجد فعاليات في هذا الشهر.
+calendar.empty.body,Events calendar,في الجدار مكان ينتظر لبنته القادمة.,في الجدار مكان ينتظر لبنته القادمة.
+calendar.nextEvent,Events calendar,الفعالية القادمة,الفعالية القادمة
+calendar.nextEvent.month,Events calendar,انتقل إلى {month},الانتقال إلى {month}
+calendar.recording,Events calendar,التسجيل متاح,التسجيل متاح
+notFound.title,Page not found,لم نجد هذه الصفحة,لم نجد هذه الصفحة
+notFound.body,Page not found,ربما تغيّر الرابط أو حُذفت الصفحة. جرّب إحدى هذه الصفحات.,ربما تغيّر الرابط أو حُذفت الصفحة. يمكنك المتابعة من إحدى هذه الصفحات.
+notFound.home,Page not found,العودة إلى الرئيسية,العودة إلى الرئيسية
+error.title,Error page,حدث خطأ غير متوقع,حدث خطأ غير متوقع
+error.body,Error page,تعذّر عرض هذه الصفحة الآن. حاول مرة أخرى بعد لحظات.,تعذّر عرض هذه الصفحة. أعد المحاولة بعد لحظات.
+error.retry,Error page,حاول مجددًا,إعادة المحاولة
+error.home,Error page,العودة إلى الرئيسية,العودة إلى الرئيسية
+seats.left,Event cards and event page,تبقّى {n} مقعدًا,تبقّى {n} مقعدًا
+seats.left.zero,Event cards and event page,اكتملت المقاعد,اكتملت المقاعد
+seats.left.one,Event cards and event page,تبقّى مقعد واحد,تبقّى مقعد واحد
+seats.left.two,Event cards and event page,تبقّى مقعدان,تبقّى مقعدان
+seats.left.few,Event cards and event page,تبقّت {n} مقاعد,تبقّت {n} مقاعد
+seats.left.many,Event cards and event page,تبقّى {n} مقعدًا,تبقّى {n} مقعدًا
+seats.left.other,Event cards and event page,تبقّى {n} مقعد,تبقّى {n} مقعد
+img.hero-circuit-traces,Photo descriptions (read aloud by screen readers),مسارات نحاسية على لوحة دوائر إلكترونية خضراء,مسارات نحاسية على لوحة دوائر إلكترونية خضراء
+img.hero-satellite-cleanroom,Photo descriptions (read aloud by screen readers),مهندسون ببدلات واقية يجهّزون قمرًا صناعيًا في غرفة نظيفة,مهندسون ببدلات واقية يجهّزون قمرًا صناعيًا في غرفة نظيفة
+img.hero-jet-engine-fan,Photo descriptions (read aloud by screen readers),شفرات مروحة محرك نفّاث من الأمام,شفرات مروحة محرك نفاث من الأمام
+img.hero-data-centre-aisle,Photo descriptions (read aloud by screen readers),ممر بين خزائن الخوادم في مركز بيانات,ممر بين خزائن الخوادم في مركز بيانات
+img.hero-soldering-board,Photo descriptions (read aloud by screen readers),يد تلحم مكوّنًا على لوحة إلكترونية,يد تلحم مكوّنًا على لوحة إلكترونية
+img.hero-kfupm-tower,Photo descriptions (read aloud by screen readers),برج الماء ومبانٍ في جامعة الملك فهد للبترول والمعادن بالظهران,برج الماء ومبانٍ في جامعة الملك فهد للبترول والمعادن بالظهران
+img.hero-3d-printer,Photo descriptions (read aloud by screen readers),طابعة ثلاثية الأبعاد تبني قطعة طبقةً فوق طبقة,طابعة ثلاثية الأبعاد تبني قطعة طبقةً فوق طبقة
+img.verb-learn-auditorium,Photo descriptions (read aloud by screen readers),قاعة ممتلئة تستمع إلى متحدثة على المنصة,قاعة ممتلئة تستمع إلى متحدثة على المنصة
+img.verb-qualify-workshop,Photo descriptions (read aloud by screen readers),طلاب حول طاولة ورشة يعملون على دوائر إلكترونية,طلاب حول طاولة ورشة يعملون على دوائر إلكترونية
+img.verb-connect-showcase,Photo descriptions (read aloud by screen readers),طلاب يشرحون مشروعهم الهندسي لزوار أمام ملصق علمي,طلاب يشرحون مشروعهم الهندسي للزوار أمام ملصق علمي
+img.dept-awareness-aircraft-hangar,Photo descriptions (read aloud by screen readers),طائرة ركاب قيد التجميع داخل حظيرة واسعة,طائرة ركاب قيد التجميع داخل حظيرة واسعة
+img.dept-qualification-student-shop,Photo descriptions (read aloud by screen readers),طلاب بنظارات واقية في ورشة تصنيع جامعية,طلاب بنظارات واقية في ورشة تصنيع جامعية
+img.dept-systems-control-room,Photo descriptions (read aloud by screen readers),غرفة تحكم بشاشات متعددة ومهندسة تتابع الأنظمة,مهندسة تتابع الأنظمة في غرفة تحكم متعددة الشاشات
+img.dept-cyber-server-cables,Photo descriptions (read aloud by screen readers),كابلات شبكة موصولة بخوادم في خزانة بيانات,كابلات شبكة موصولة بخوادم في خزانة بيانات
+img.dept-manufacturing-laser-cutter,Photo descriptions (read aloud by screen readers),آلة قطع بالليزر في مصنع حديث,آلة قطع بالليزر في مصنع حديث
+img.dept-data-monitor-wall,Photo descriptions (read aloud by screen readers),جدار شاشات يعرض رسومًا بيانية ومؤشرات في غرفة تحكم,جدار شاشات يعرض رسومًا بيانية ومؤشرات في غرفة تحكم
+img.event-panel-discussion,Photo descriptions (read aloud by screen readers),متحدثان في جلسة حوارية أمام الجمهور,متحدثان في جلسة حوارية أمام الجمهور
+img.event-talk-audience,Photo descriptions (read aloud by screen readers),جمهور يتابع جلسة في قاعة فعاليات,جمهور يتابع جلسة في قاعة فعاليات
+img.event-lecture-laptops,Photo descriptions (read aloud by screen readers),طلاب بحواسيبهم في مدرج جامعي,طلاب بحواسيبهم في مدرج جامعي
+img.event-workshop-tables,Photo descriptions (read aloud by screen readers),مشاركون في ورشة عمل حول طاولات طويلة,مشاركون في ورشة عمل حول طاولات طويلة
+img.event-lecture-slide,Photo descriptions (read aloud by screen readers),محاضر يشرح معادلة على الشاشة أمام الحضور,محاضر يشرح معادلة على الشاشة أمام الحضور
+img.talent-design-showcase,Photo descriptions (read aloud by screen readers),فريق طلابي يعرض مشروعه في معرض هندسي,فريق طلابي يعرض مشروعه في معرض هندسي
+img.notfound-empty-socket,Photo descriptions (read aloud by screen readers),مقبس كهربائي فارغ في مستودع خالٍ,مقبس كهربائي فارغ في مستودع خالٍ
+email.greeting,Emails,مرحبًا,مرحبًا
+email.footer.contact,Emails,للاستفسار:,للاستفسار:
+email.event.date,Emails,التاريخ,التاريخ
+email.event.time,Emails,الوقت,الوقت
+email.event.riyadhTime,Emails,بتوقيت الرياض,بتوقيت الرياض
+email.event.place,Emails,المكان,المكان
+email.event.online,Emails,عن بُعد,عن بُعد
+email.event.presenter,Emails,يقدّمها,يقدّمها
+email.event.meetingLink,Emails,رابط الحضور,رابط الحضور
+email.event.page,Emails,صفحة الفعالية,صفحة الفعالية
+email.checkIn.body,Emails,أبرز هذا الرمز عند الباب حين تصل. هو لك وحدك، فلا تشاركه.,أبرز هذا الرمز عند الدخول. وهو خاص بك، فلا تشاركه.
+email.checkIn.alt,Emails,رمز حضورك,رمز حضورك
+email.checkIn.account,Emails,لا يظهر لك الرمز؟ افتحه من حسابك,إذا لم يظهر الرمز، فافتحه من حسابك
+email.calendar,Emails,أرفقنا ملف تقويم لتضيف الفعالية إلى تقويمك.,أرفقنا ملف تقويم لإضافة الفعالية إلى تقويمك.
+email.cancel.prompt,Emails,إن تعذّر عليك الحضور فألغِ تسجيلك ليستفيد غيرك من المقعد.,إذا تعذّر حضورك، فألغِ تسجيلك ليستفيد غيرك من المقعد.
+email.cancel.link,Emails,إلغاء التسجيل,إلغاء التسجيل
+email.confirmation.subject,Emails,تأكيد تسجيلك: {title},تأكيد تسجيلك: {title}
+email.confirmation.heading,Emails,تم تسجيلك في الفعالية,تأكّد تسجيلك في الفعالية
+email.confirmation.body,Emails,حجزنا لك مقعدًا في هذه الفعالية:,حجزنا لك مقعدًا في هذه الفعالية:
+email.promoted.subject,Emails,أصبح لك مقعد: {title},توفّر لك مقعد: {title}
+email.promoted.heading,Emails,أصبح لك مقعد,توفّر لك مقعد
+email.promoted.body,Emails,فرغ مقعد في هذه الفعالية، فنقلناك من قائمة الانتظار إلى قائمة المسجّلين:,توفّر مقعد في هذه الفعالية، فنقلناك من قائمة الانتظار إلى قائمة المسجّلين:
+email.waitlist_joined.subject,Emails,أنت في قائمة الانتظار: {title},أنت في قائمة الانتظار: {title}
+email.waitlist_joined.heading,Emails,أنت في قائمة الانتظار,أنت في قائمة الانتظار
+email.waitlist_joined.body,Emails,اكتملت مقاعد هذه الفعالية، فأضفناك إلى قائمة انتظارها:,اكتملت مقاعد هذه الفعالية، فأضفناك إلى قائمة الانتظار:
+email.waitlist_joined.position,Emails,ترتيبك في القائمة: {n},ترتيبك في القائمة: {n}
+email.waitlist_joined.next,Emails,إن فرغ مقعد قبل إغلاق التسجيل نقلناك إليه تلقائيًا، وراسلناك بالتفاصيل.,إذا توفر مقعد قبل إغلاق التسجيل، فسنحجزه لك تلقائيًا ونراسلك بالتفاصيل.
+email.waitlist_joined.leavePrompt,Emails,إن غيّرت رأيك فيمكنك مغادرة القائمة.,إذا لم تعد ترغب في الحضور، فيمكنك مغادرة القائمة.
+email.waitlist_joined.leave,Emails,مغادرة قائمة الانتظار,مغادرة قائمة الانتظار
+email.cancel_confirmation.subject,Emails,تأكيد الإلغاء: {title},تأكيد الإلغاء: {title}
+email.cancel_confirmation.heading.registration,Emails,أُلغي تسجيلك,أُلغي تسجيلك
+email.cancel_confirmation.heading.waitlist,Emails,غادرت قائمة الانتظار,غادرت قائمة الانتظار
+email.cancel_confirmation.body.registration,Emails,ألغينا تسجيلك في هذه الفعالية:,ألغينا تسجيلك في هذه الفعالية:
+email.cancel_confirmation.body.waitlist,Emails,أزلناك من قائمة انتظار هذه الفعالية:,أزلناك من قائمة انتظار هذه الفعالية:
+email.cancel_confirmation.again,Emails,يمكنك التسجيل مجددًا من صفحة الفعالية ما دام التسجيل مفتوحًا.,يمكنك التسجيل مجددًا من صفحة الفعالية ما دام التسجيل مفتوحًا.
+email.event_cancelled.subject,Emails,أُلغيت الفعالية: {title},أُلغيت الفعالية: {title}
+email.event_cancelled.heading,Emails,أُلغيت الفعالية,أُلغيت الفعالية
+email.event_cancelled.body,Emails,نعتذر إليك، فقد أُلغيت هذه الفعالية ولن تُقام في موعدها:,نعتذر عن إلغاء هذه الفعالية، ولن تُقام في موعدها:
+email.event_cancelled.nothing,Emails,لا يلزمك أي إجراء.,لا يلزمك أي إجراء.
+email.event_changed.subject,Emails,تحديث على الفعالية: {title},تحديث على الفعالية: {title}
+email.event_changed.heading,Emails,تغيّرت تفاصيل الفعالية,تغيّرت تفاصيل الفعالية
+email.event_changed.body,Emails,عدّلنا تفاصيل فعالية سجّلت فيها، وهذه تفاصيلها المحدّثة:,عدّلنا تفاصيل فعالية سجّلت فيها، وهذه تفاصيلها المحدّثة:
+email.event_changed.calendar,Emails,أرفقنا ملف تقويم بالتفاصيل الجديدة.,أرفقنا ملف تقويم بالتفاصيل المحدّثة.
+email.talent_open.subject,Emails,نموذج قاعدة المواهب مفتوح لك: {title},يمكنك الآن الانضمام إلى قاعدة المواهب: {title}
+email.talent_open.heading,Emails,نموذج قاعدة المواهب مفتوح لك,يمكنك الآن الانضمام إلى قاعدة المواهب
+email.talent_open.body,Emails,شكرًا لحضورك هذه الفعالية:,شكرًا لحضورك هذه الفعالية:
+email.talent_open.next,Emails,بحضورك صار بإمكانك الانضمام إلى قاعدة المواهب. تملأ نموذجًا قصيرًا عن اهتماماتك ومهاراتك وترفق سيرتك الذاتية بصيغة PDF.,أتاح لك حضورك الانضمام إلى قاعدة مواهب حصن، ومنها نرشّح الأنسب لفرص القطاع. املأ النموذج عن خبراتك واهتماماتك، وأرفق سيرتك الذاتية بصيغة PDF.
+email.talent_open.open,Emails,افتح النموذج,فتح النموذج
+email.announcement.subject,Emails,فعالية جديدة: {title},فعالية جديدة: {title}
+email.announcement.heading,Emails,فعالية جديدة من حصن,فعالية جديدة من حصن
+email.announcement.body,Emails,يسرّنا أن ندعوك إلى هذه الفعالية:,يسرّنا أن ندعوك إلى هذه الفعالية:
+email.announcement.register,Emails,سجّل الآن,سجّل الآن
+email.announcement.why,Emails,وصلتك هذه الرسالة لأنك مشترك في إعلانات حصن.,وصلتك هذه الرسالة لأنك مشترك في إعلانات حصن.
+email.announcement.unsubscribe,Emails,إلغاء الاشتراك,إلغاء الاشتراك
+admin.area,Admin,لوحة الإدارة,لوحة الإدارة
+admin.home,Admin,حصن، لوحة الإدارة,حصن، لوحة الإدارة
+admin.toSite,Admin,عرض الموقع,عرض الموقع
+admin.events.title,Admin,الفعاليات,الفعاليات
+admin.events.new,Admin,فعالية جديدة,فعالية جديدة
+admin.events.upcoming,Admin,القادمة,القادمة
+admin.events.past,Admin,السابقة,السابقة
+admin.events.none,Admin,لا فعاليات هنا.,لا توجد فعاليات.
+admin.events.edit,Admin,تعديل: {title},تعديل: {title}
+admin.edit,Admin,تعديل,تعديل
+admin.col.title,Admin,الفعالية,الفعالية
+admin.col.date,Admin,الموعد,الموعد
+admin.col.status,Admin,الحالة,الحالة
+admin.col.seats,Admin,المسجّلون / المقاعد,المسجّلون / المقاعد
+admin.col.waitlist,Admin,الانتظار,الانتظار
+admin.col.announce,Admin,الإعلان,الإعلان
+admin.col.actions,Admin,إجراءات,الإجراءات
+admin.status.draft,Admin,مسودة,مسودة
+admin.status.published,Admin,منشورة,منشورة
+admin.status.cancelled,Admin,ملغاة,ملغاة
+admin.announce.notSent,Admin,لم يُرسل,لم يُرسل
+admin.announce.started,Admin,بدأ الإرسال,بدأ الإرسال
+admin.form.back,Admin,كل الفعاليات,كل الفعاليات
+admin.form.editTitle,Admin,تعديل الفعالية,تعديل الفعالية
+admin.form.section.about,Admin,عن الفعالية,عن الفعالية
+admin.form.section.time,Admin,الموعد,الموعد
+admin.form.section.place,Admin,الشكل والمكان,نوع الفعالية ومكانها
+admin.form.section.seats,Admin,المقاعد,المقاعد
+admin.form.section.english,Admin,النص الإنجليزي,النص الإنجليزي
+admin.form.section.englishHint,Admin,اختياري. إن تركته فارغًا تعرض الصفحة الإنجليزية النص العربي.,اختياري. إذا تُرك فارغًا، تعرض الصفحة الإنجليزية النص العربي.
+admin.form.section.media,Admin,الصورة والتسجيل,الصورة والتسجيل
+admin.form.save,Admin,حفظ,حفظ
+admin.form.saving,Admin,جارٍ الحفظ…,جارٍ الحفظ…
+admin.form.saved,Admin,حُفظت الفعالية.,حُفظت الفعالية.
+admin.form.draftNote,Admin,تُحفظ الفعالية الجديدة مسودة، ولا تظهر في الموقع حتى تُنشر.,تُحفظ الفعالية الجديدة مسودةً، ولا تظهر في الموقع إلا بعد نشرها.
+admin.form.fixErrors,Admin,لم تُحفظ الفعالية. صحّح الحقول المشار إليها ثم احفظ.,لم تُحفظ الفعالية. صحّح الحقول المشار إليها ثم احفظ.
+admin.field.title,Admin,عنوان الفعالية,عنوان الفعالية
+admin.field.description,Admin,الوصف,وصف الفعالية
+admin.field.department,Admin,القسم,القسم
+admin.field.departmentNone,Admin,بلا قسم,بلا قسم
+admin.field.presenter,Admin,المقدّم,المقدّم
+admin.field.optional,Admin,اختياري.,اختياري.
+admin.field.startsAt,Admin,يبدأ,وقت البدء
+admin.field.endsAt,Admin,ينتهي,وقت الانتهاء
+admin.field.closesAt,Admin,يُغلق التسجيل,وقت إغلاق التسجيل
+admin.field.closesAtHint,Admin,اختياري. إن تركته فارغًا يُغلق التسجيل عند بدء الفعالية.,اختياري. إذا تُرك فارغًا، يُغلق التسجيل عند بدء الفعالية.
+admin.field.format,Admin,شكل الفعالية,نوع الفعالية
+admin.field.location,Admin,المكان,المكان
+admin.field.locationHint,Admin,مطلوب للفعالية الحضورية.,مطلوب للفعالية الحضورية.
+admin.field.meetingUrl,Admin,رابط الاجتماع,رابط الاجتماع
+admin.field.meetingUrlHint,Admin,لا يظهر في الموقع؛ يصل إلى المسجّلين في رسائل البريد.,لا يظهر في الموقع، ويصل إلى المسجّلين بالبريد.
+admin.field.capacity,Admin,عدد المقاعد,عدد المقاعد
+admin.field.capacityHint,Admin,اتركه فارغًا إن لم يكن للمقاعد حد.,يُترك فارغًا إذا كانت المقاعد غير محدودة.
+admin.field.titleEn,Admin,العنوان بالإنجليزية,العنوان بالإنجليزية
+admin.field.descriptionEn,Admin,الوصف بالإنجليزية,الوصف بالإنجليزية
+admin.field.imageUrl,Admin,رابط الصورة,رابط الصورة
+admin.field.imageUrlHint,Admin,اختياري. بلا صورة تظهر صورة من صور القسم.,اختياري. إذا تُرك فارغًا، تظهر صورة من صور القسم.
+admin.field.recordingUrl,Admin,رابط التسجيل على يوتيوب,رابط التسجيل على يوتيوب
+admin.field.recordingUrlHint,Admin,يُضاف بعد الفعالية، فيظهر التسجيل في المكتبة.,يُضاف بعد الفعالية، فيظهر التسجيل في المكتبة.
+admin.error.title,Admin,اكتب عنوان الفعالية.,اكتب عنوان الفعالية.
+admin.error.description,Admin,اكتب وصف الفعالية.,اكتب وصف الفعالية.
+admin.error.department,Admin,اختر قسمًا من القائمة.,اختر قسمًا من القائمة.
+admin.error.startsAt,Admin,اختر تاريخ البدء ووقته.,حدّد تاريخ البدء ووقته.
+admin.error.endsAt,Admin,اختر موعد انتهاء بعد موعد البدء.,حدّد وقت انتهاء بعد وقت البدء.
+admin.error.closesAt,Admin,اختر تاريخًا ووقتًا صحيحين، أو اترك الحقل فارغًا.,حدّد تاريخًا ووقتًا صحيحين، أو اترك الحقل فارغًا.
+admin.error.format,Admin,اختر شكل الفعالية.,اختر نوع الفعالية.
+admin.error.location,Admin,اكتب مكان الفعالية الحضورية.,اكتب مكان الفعالية الحضورية.
+admin.error.meetingUrl,Admin,أضف رابطًا صحيحًا للاجتماع، فالفعالية عن بُعد.,أضف رابط اجتماع صحيحًا للفعالية التي تُقام عن بُعد.
+admin.error.capacity,Admin,اكتب عددًا صحيحًا من ١ فأكثر، أو اترك الحقل فارغًا.,اكتب عددًا صحيحًا لا يقل عن ١، أو اترك الحقل فارغًا.
+admin.error.imageUrl,Admin,اكتب رابطًا صحيحًا للصورة، أو اترك الحقل فارغًا.,اكتب رابط صورة صحيحًا، أو اترك الحقل فارغًا.
+admin.error.recordingUrl,Admin,الرابط يجب أن يكون لفيديو على يوتيوب.,اكتب رابط مقطع على يوتيوب.
+admin.error.invalid,Admin,تعذّرت قراءة البيانات. أعد المحاولة.,تعذّرت قراءة البيانات. أعد المحاولة.
+admin.error.notFound,Admin,لم نجد هذه الفعالية؛ ربما حُذفت.,لم نجد هذه الفعالية، وربما حُذفت.
+admin.error.saveFailed,Admin,تعذّر الحفظ. تأكد من اتصالك وأعد المحاولة.,تعذّر الحفظ. تحقّق من اتصالك ثم أعد المحاولة.
+admin.notFound.title,Admin,لم نجد هذه الفعالية,لم نجد هذه الفعالية
+admin.notFound.body,Admin,ربما حُذفت، أو الرابط غير صحيح.,ربما حُذفت، أو أن الرابط غير صحيح.
+admin.capacityWarning,Admin,عدد المسجّلين ({registered}) أكبر من عدد المقاعد الجديد ({capacity}). لا يُلغى تسجيل أحد، ولا تُقبل تسجيلات جديدة حتى تتوفر مقاعد.,عدد المسجّلين ({registered}) أكبر من عدد المقاعد الجديد ({capacity}). لن يُلغى أي تسجيل، ولن تُقبل تسجيلات جديدة حتى تتوفر مقاعد.
+admin.notNotified,Admin,لم يُبلَّغ المسجّلون ({n}) بهذا التغيير.,لم يُبلَّغ المسجّلون ({n}) بهذا التغيير.
+admin.status.label,Admin,حالة الفعالية,حالة الفعالية
+admin.status.publish,Admin,نشر الفعالية,نشر الفعالية
+admin.status.unpublish,Admin,إعادتها مسودة,إعادتها إلى مسودة
+admin.status.cancel,Admin,إلغاء الفعالية,إلغاء الفعالية
+admin.status.republish,Admin,نشرها من جديد,إعادة نشرها
+admin.status.delete,Admin,حذف الفعالية,حذف الفعالية
+admin.status.cancelTitle,Admin,إلغاء الفعالية؟,هل تريد إلغاء الفعالية؟
+admin.status.cancelBody,Admin,الإلغاء من هنا لا يرسل إشعارًا للمسجّلين، وتبقى تسجيلاتهم محفوظة.,لا يرسل هذا الإلغاء إشعارًا إلى المسجّلين، وتبقى تسجيلاتهم محفوظة.
+admin.status.cancelYes,Admin,نعم، ألغِ الفعالية,نعم، إلغاء الفعالية
+admin.status.deleteTitle,Admin,حذف الفعالية؟,هل تريد حذف الفعالية؟
+admin.status.deleteBody,Admin,تُحذف الفعالية نهائيًا ولا يمكن استرجاعها.,تُحذف الفعالية نهائيًا، ولا يمكن استرجاعها.
+admin.status.deleteYes,Admin,نعم، احذفها,نعم، حذف الفعالية
+admin.status.keep,Admin,تراجع,تراجع
+admin.status.changed,Admin,تغيّرت حالة الفعالية.,تغيّرت حالة الفعالية.
+admin.status.reason.missingMeetingUrl,Admin,أضف رابط الاجتماع واحفظ الفعالية قبل نشرها.,أضف رابط الاجتماع واحفظ الفعالية قبل نشرها.
+admin.status.reason.hasRegistrationsDraft,Admin,لا يمكن إعادتها مسودة وفيها مسجّلون أو قائمة انتظار.,لا يمكن إعادة الفعالية إلى مسودة وفيها مسجّلون أو قائمة انتظار.
+admin.status.reason.hasRegistrationsDelete,Admin,لا يمكن حذف فعالية لها تسجيلات، ولو ملغاة. ألغِها بدلًا من ذلك.,لا يمكن حذف فعالية لها تسجيلات، حتى الملغاة منها. ألغِ الفعالية بدلًا من حذفها.
+admin.status.reason.failed,Admin,تعذّر التغيير. أعد المحاولة.,تعذّر تغيير الحالة. أعد المحاولة.
+admin.notice.section,Admin,الإعلان والإشعارات,الإعلان والإشعارات
+admin.notice.heading.announcement,Admin,إعلان الفعالية,إعلان الفعالية
+admin.notice.heading.event_cancelled,Admin,إلغاء الفعالية مع إشعار المسجّلين,إلغاء الفعالية وإشعار المسجّلين
+admin.notice.heading.event_changed,Admin,إشعار المسجّلين بالتغيير,إشعار المسجّلين بالتغيير
+admin.notice.preview,Admin,معاينة الرسالة,معاينة الرسالة
+admin.notice.previewAr,Admin,النسخة العربية,النسخة العربية
+admin.notice.previewEn,Admin,النسخة الإنجليزية,النسخة الإنجليزية
+admin.notice.subject,Admin,الموضوع:,الموضوع:
+admin.notice.recipients,Admin,عدد المستلمين: {n},عدد المستلمين: {n}
+admin.notice.send.announcement,Admin,إرسال الإعلان,إرسال الإعلان
+admin.notice.send.event_cancelled,Admin,إلغاء الفعالية وإرسال الإشعار,إلغاء الفعالية وإرسال الإشعار
+admin.notice.send.event_changed,Admin,إرسال الإشعار,إرسال الإشعار
+admin.notice.confirm.title.announcement,Admin,إرسال الإعلان الآن؟,هل تريد إرسال الإعلان الآن؟
+admin.notice.confirm.title.event_cancelled,Admin,إلغاء الفعالية وإشعار المسجّلين؟,هل تريد إلغاء الفعالية وإشعار المسجّلين؟
+admin.notice.confirm.title.event_changed,Admin,إشعار المسجّلين الآن؟,هل تريد إشعار المسجّلين الآن؟
+admin.notice.confirm.body,Admin,عدد المستلمين: {n}. لا يمكن التراجع بعد بدء الإرسال.,عدد المستلمين: {n}. لا يمكن التراجع بعد بدء الإرسال.
+admin.notice.confirm.yes,Admin,نعم، أرسل,نعم، إرسال
+admin.progress,Admin,أُرسل {sent} من {total},أُرسل {sent} من {total}
+admin.notice.done,Admin,اكتمل الإرسال.,اكتمل الإرسال.
+admin.notice.failed,Admin,تعذّر إرسال {n}.,تعذّر إرسال {n}.
+admin.notice.resend,Admin,إعادة الإرسال للمتعذّر فقط,إعادة الإرسال لمن لم تصلهم
+admin.notice.continue,Admin,متابعة الإرسال,متابعة الإرسال
+admin.notice.sending,Admin,جارٍ الإرسال… أبقِ الصفحة مفتوحة.,جارٍ الإرسال… أبقِ هذه الصفحة مفتوحة.
+admin.notice.waiting,Admin,توقف الإرسال مؤقتًا: الفعالية غير منشورة، أو يُرسل من صفحة أخرى. تابع بعد قليل.,توقّف الإرسال لأن الفعالية غير منشورة، أو لأن الإرسال جارٍ من صفحة أخرى. تابع بعد قليل.
+admin.notice.nobody,Admin,لا أحد ليصله هذا الإشعار.,لا يوجد مستلمون لهذا الإشعار.
+admin.notice.error.already_started,Admin,أُرسل هذا من قبل.,سبق إرسال هذا الإشعار.
+admin.notice.error.in_progress,Admin,إشعار سابق ما زال قيد الإرسال؛ تابعه أولًا.,ما زال إشعار سابق قيد الإرسال. أكمله أولًا.
+admin.notice.error.not_published,Admin,انشر الفعالية أولًا.,انشر الفعالية أولًا.
+admin.notice.error.failed,Admin,تعذّر الإرسال. تأكد من اتصالك وأعد المحاولة.,تعذّر الإرسال. تحقّق من اتصالك ثم أعد المحاولة.
+admin.notify,Admin,إشعار المسجّلين,إشعار المسجّلين
+admin.announce.complete,Admin,اكتمل,اكتمل الإرسال
+admin.registrations.title,Admin,المسجّلون,المسجّلون
+admin.registrations.back,Admin,صفحة الفعالية,صفحة الفعالية
+admin.registrations.link,Admin,المسجّلون والحضور,المسجّلون والحضور
+admin.registrations.attended,Admin,حضر {n} من {total},حضر {n} من {total}
+admin.registrations.notOpen,Admin,يُفتح تسجيل الحضور قبل بدء الفعالية بثلاث ساعات، ما دامت منشورة.,يُفتح تسجيل الحضور قبل بدء الفعالية بثلاث ساعات، ما دامت منشورة.
+admin.registrations.search,Admin,ابحث بالاسم أو البريد,البحث بالاسم أو البريد
+admin.registrations.none,Admin,لا مسجّلين في هذه الفعالية بعد.,لا يوجد مسجّلون في هذه الفعالية بعد.
+admin.registrations.noMatch,Admin,لا نتائج لهذا البحث.,لا توجد نتائج مطابقة.
+admin.registrations.col.attendance,Admin,الحضور,الحضور
+admin.registrations.via.door,Admin,عند الباب,عند الباب
+admin.registrations.via.online,Admin,عن بُعد,عن بُعد
+admin.registrations.via.manual,Admin,يدوي,يدوي
+admin.registrations.mark,Admin,تسجيل حضور,تسجيل حضور
+admin.registrations.markFor,Admin,تسجيل حضور {name},تسجيل حضور {name}
+admin.registrations.undo,Admin,تراجع,تراجع
+admin.registrations.undoFor,Admin,تراجع عن حضور {name},تراجع عن حضور {name}
+admin.registrations.undoTitle,Admin,التراجع عن حضور {name}؟,هل تريد التراجع عن حضور {name}؟
+admin.registrations.undoBody,Admin,إن كانت هذه الفعالية الوحيدة التي حضرها هذا الشخص، يُغلق نموذج قاعدة المواهب أمامه.,إذا كانت هذه الفعالية الوحيدة التي حضرها هذا الشخص، فسيُغلق نموذج قاعدة المواهب أمامه.
+admin.registrations.undoYes,Admin,نعم، تراجع عن الحضور,نعم، التراجع عن الحضور
+admin.registrations.undoKeep,Admin,إبقاء الحضور,إبقاء الحضور
+admin.registrations.result.marked,Admin,سُجّل الحضور.,سُجّل الحضور.
+admin.registrations.result.unmarked,Admin,أُلغي تسجيل الحضور.,أُلغي تسجيل الحضور.
+admin.registrations.result.already,Admin,الحضور مسجّل من قبل.,سبق تسجيل الحضور.
+admin.registrations.result.notMarked,Admin,لا حضور مسجّلًا لهذا الشخص.,لا يوجد حضور مسجّل لهذا الشخص.
+admin.registrations.result.notRegistered,Admin,لم يعد هذا الشخص مسجّلًا في الفعالية.,لم يعد هذا الشخص مسجّلًا في الفعالية.
+admin.registrations.result.notOpen,Admin,تسجيل الحضور غير مفتوح لهذه الفعالية الآن.,تسجيل الحضور لهذه الفعالية غير مفتوح الآن.
+admin.registrations.result.notFound,Admin,لم نجد هذا التسجيل؛ ربما حُذف الحساب.,لم نجد هذا التسجيل، وربما حُذف الحساب.
+admin.registrations.result.failed,Admin,تعذّر الحفظ. تأكد من اتصالك وأعد المحاولة.,تعذّر الحفظ. تحقّق من اتصالك ثم أعد المحاولة.
+admin.checkin.title,Admin,تسجيل الحضور عند الباب,تسجيل الحضور عند الباب
+admin.checkin.link,Admin,ماسح رموز الحضور,ماسح رموز الحضور
+admin.checkin.hint,Admin,يعمل المسح من قبل بدء الفعالية بثلاث ساعات حتى نهايتها. من تعذّر مسح رمزه، سجّل حضوره من قائمة المسجّلين.,يعمل المسح من ثلاث ساعات قبل بدء الفعالية حتى نهايتها. وإذا تعذّر مسح رمز أحد الحضور، فسجّل حضوره من قائمة المسجّلين.
+admin.checkin.list,Admin,قائمة المسجّلين,قائمة المسجّلين
+admin.checkin.camera,Admin,صورة الكاميرا,صورة الكاميرا
+admin.checkin.starting,Admin,جارٍ تشغيل الكاميرا…,جارٍ تشغيل الكاميرا…
+admin.checkin.ready,Admin,وجّه الكاميرا إلى رمز الحضور,وجّه الكاميرا إلى رمز الحضور
+admin.checkin.checking,Admin,جارٍ التحقق…,جارٍ التحقق…
+admin.checkin.refused,Admin,لم يُسمح باستخدام الكاميرا. اسمح بها لهذا الموقع من إعدادات المتصفح ثم أعد تحميل الصفحة، أو سجّل الحضور من قائمة المسجّلين.,لم يُسمح باستخدام الكاميرا. فعّل الإذن لهذا الموقع من إعدادات المتصفح ثم أعد تحميل الصفحة، أو سجّل الحضور من قائمة المسجّلين.
+admin.checkin.unavailable,Admin,تعذّر تشغيل الكاميرا. تأكد من أن الجهاز فيه كاميرا لا يستخدمها تطبيق آخر، أو سجّل الحضور من قائمة المسجّلين.,تعذّر تشغيل الكاميرا. تأكد من وجود كاميرا في الجهاز لا يستخدمها تطبيق آخر، أو سجّل الحضور من قائمة المسجّلين.
+admin.checkin.retry,Admin,تشغيل الكاميرا من جديد,إعادة تشغيل الكاميرا
+admin.checkin.result.checkedIn,Admin,سُجّل الحضور,سُجّل الحضور
+admin.checkin.result.already,Admin,سُجّل حضوره من قبل,سبق تسجيل حضوره
+admin.checkin.result.wrongEvent,Admin,هذا الرمز لفعالية أخرى,هذا الرمز لفعالية أخرى
+admin.checkin.result.notRegistered,Admin,غير مسجّل في الفعالية، أو أُلغي هذا التسجيل,غير مسجّل في الفعالية، أو أُلغي تسجيله
+admin.checkin.result.notOpen,Admin,تسجيل الحضور غير مفتوح الآن,تسجيل الحضور غير مفتوح الآن
+admin.checkin.result.notFound,Admin,لم نجد هذا التسجيل,لم نجد هذا التسجيل
+admin.checkin.result.invalid,Admin,الرمز غير صالح,الرمز غير صالح
+admin.checkin.result.failed,Admin,تعذّر الاتصال. امسح الرمز مرة أخرى.,تعذّر الاتصال. امسح الرمز مرة أخرى.
+attend.title,Online event · attendance page,تأكيد الحضور,تأكيد الحضور
+attend.link,Online event · attendance page,أكّد حضورك,أكّد حضورك
+attend.signIn.body,Online event · attendance page,سجّل دخولك بالبريد الذي سجّلت به في الفعالية، ثم تعود إلى هنا لتؤكد حضورك.,سجّل الدخول بالبريد الذي سجّلت به في الفعالية، ثم نعيدك إلى هنا لتأكيد حضورك.
+attend.notRegistered,Online event · attendance page,هذا الحساب غير مسجّل في الفعالية، فلا يمكن تأكيد حضورك به.,هذا الحساب غير مسجّل في الفعالية، ولا يمكن تأكيد الحضور به.
+attend.toEvent,Online event · attendance page,صفحة الفعالية,صفحة الفعالية
+attend.before,Online event · attendance page,لم تبدأ الفعالية بعد. يُفتح تأكيد الحضور عند بدايتها.,لم تبدأ الفعالية بعد. يُفتح تأكيد الحضور عند بدايتها.
+attend.over,Online event · attendance page,انتهى وقت تأكيد الحضور في هذه الفعالية.,انتهى وقت تأكيد الحضور في هذه الفعالية.
+attend.confirm.body,Online event · attendance page,قرأنا الرمز. بقي أن تؤكد حضورك.,قرأنا الرمز. بقي أن تؤكد حضورك.
+attend.confirm.button,Online event · attendance page,أكّد الحضور,تأكيد الحضور
+attend.code.label,Online event · attendance page,رمز الحضور,رمز الحضور
+attend.code.hint,Online event · attendance page,اكتب الأرقام الثمانية الظاهرة على شاشة اللقاء، أو امسح الرمز بكاميرا جوالك. يتغير الرمز كل دقيقة.,اكتب الأرقام الثمانية الظاهرة على شاشة اللقاء، أو امسح الرمز بكاميرا جوالك. يتغير الرمز كل دقيقة.
+attend.done,Online event · attendance page,سجّلنا حضورك، شكرًا لك.,سُجّل حضورك. شكرًا لك.
+attend.already,Online event · attendance page,سبق أن أكّدت حضورك في هذه الفعالية.,سبق أن أكّدت حضورك في هذه الفعالية.
+attend.signedOut,Online event · attendance page,انتهت جلستك، فلم نسجّل حضورك. سجّل دخولك مرة أخرى.,انتهت جلستك ولم يُسجّل حضورك. سجّل الدخول مرة أخرى.
+attend.error.wrongCode,Online event · attendance page,الرمز غير صحيح أو انتهت مدته. اكتب الرمز الظاهر على الشاشة الآن.,الرمز غير صحيح أو انتهت صلاحيته. اكتب الرمز الظاهر على الشاشة الآن.
+attend.error.failed,Online event · attendance page,تعذّر تأكيد حضورك. تأكد من اتصالك ثم أعد المحاولة.,تعذّر تأكيد حضورك. تحقّق من اتصالك ثم أعد المحاولة.
+attend.screen.title,Online event · QR screen (shown on a shared display),تسجيل الحضور,تسجيل الحضور
+attend.screen.qr,Online event · QR screen (shown on a shared display),رمز تسجيل الحضور,رمز تسجيل الحضور
+attend.screen.scan,Online event · QR screen (shown on a shared display),امسح الرمز بكاميرا جوالك لتأكيد حضورك,امسح الرمز بكاميرا جوالك لتأكيد حضورك
+attend.screen.type,Online event · QR screen (shown on a shared display),تتابع اللقاء من جوالك؟ اكتب الرمز في هذه الصفحة:,تتابع من جوالك؟ اكتب الرمز في هذه الصفحة:
+attend.screen.changes,Online event · QR screen (shown on a shared display),يتغير الرمز كل دقيقة.,يتغير الرمز كل دقيقة.
+attend.screen.before,Online event · QR screen (shown on a shared display),لم تبدأ الفعالية بعد. يظهر الرمز هنا عند بدايتها.,لم تبدأ الفعالية بعد. يظهر الرمز هنا عند بدايتها.
+attend.screen.ended,Online event · QR screen (shown on a shared display),انتهت الفعالية، وأُغلق تسجيل الحضور.,انتهت الفعالية، وأُغلق تسجيل الحضور.
+attend.screen.gone,Online event · QR screen (shown on a shared display),لم يعد هذا الرابط يعمل.,لم يعد هذا الرابط صالحًا.
+attend.screen.offline,Online event · QR screen (shown on a shared display),انقطع الاتصال. نحاول من جديد…,انقطع الاتصال. نعيد المحاولة…
+admin.screen.copy,Admin,انسخ رابط شاشة الحضور,نسخ رابط شاشة الحضور
+admin.screen.note,Admin,اعرض هذه الشاشة أثناء اللقاء. الرابط خاص: كل من يملكه يستطيع عرض رمز الحضور، فلا تنشره.,اعرض هذه الشاشة أثناء اللقاء. الرابط خاص، ومن يملكه يمكنه عرض رمز الحضور، فلا تنشره.
+admin.screen.copied,Admin,نُسخ الرابط.,نُسخ الرابط.
+admin.screen.copyFailed,Admin,تعذّر النسخ. انسخ الرابط من هنا:,تعذّر النسخ. انسخ الرابط من هنا:
+admin.screen.link,Admin,رابط شاشة الحضور,رابط شاشة الحضور
+content/privacy/v1.ar.md#collect,Privacy page · full text,نص هذا القسم قيد الإعداد.,"نجمع من البيانات ما يلزم لتقديم خدماتنا. وتبيّن النماذج الحقول الاختيارية؛ أما الحقول المطلوبة فلا يمكن إتمام الطلب دونها.
+بيانات الحساب
+البريد الإلكتروني، والاسم بالعربية، والتخصص، والمرحلة العلمية، والجنس، ولغة رسائل البريد، ورغبتك في تلقّي الإعلانات.
+الفعاليات
+الفعاليات التي سجّلت فيها أو انضممت إلى قوائم انتظارها، وما حضرته منها، وسجلّ الرسائل التي أرسلناها إليك.
+قاعدة المواهب
+• بياناتك الشخصية ووسائل التواصل: الاسم بالإنجليزية، والجنسية، ورقم الجوال، ومدينة الإقامة.
+• تعليمك وخبراتك ومهاراتك ولغاتك واهتماماتك المهنية، وروابط حساباتك المهنية وأعمالك.
+• سيرتك الذاتية بصيغة PDF.
+• وقت موافقتك، ونسخة نص الموافقة ولغته.
+لا نطلب بيانات حساسة، مثل البيانات الصحية، فلا تُضِفها إلى إجاباتك أو سيرتك الذاتية.
+قائمة التنبيهات
+البريد الإلكتروني لمن اشترك فيها.
+البيانات التقنية
+• ملفات تعريف الارتباط اللازمة لتسجيل الدخول وتأكيد الحضور. ولا نستخدم ملفات إعلانية.
+• بيانات تسجّلها الأنظمة المشغّلة للموقع، مثل عنوان الإنترنت ونوع المتصفح ووقت الزيارة.
+• تُعرض تسجيلات الفعاليات وصورها المصغّرة من يوتيوب، فيتلقى عند عرضها بيانات تقنية من جهازك وفق سياسته."
+content/privacy/v1.ar.md#use,Privacy page · full text,نص هذا القسم قيد الإعداد.,"• إدارة حسابك وتسجيلك في الفعاليات وحضورك، وإرسال الرسائل المتعلقة بها.
+• إرسال إعلانات الفعاليات إذا اخترت تلقّيها. ويمكنك إيقافها في أي وقت من حسابك أو من الرابط في أسفل كل إعلان.
+• فرز بيانات قاعدة المواهب وتحليلها، لترشيحك لفرص تناسبك في التدريب أو التوظيف أو البحث العلمي.
+• إعداد إحصاءات مجمّعة لعمادة شؤون الطلاب والجهات الشريكة، مثل الأعداد حسب المرحلة العلمية والتخصص والجنس، دون مشاركة سجلات الأفراد.
+• حماية الموقع ومعالجة أعطاله.
+الأساس النظامي
+نعالج بيانات الحساب والفعاليات لتقديم الخدمة التي طلبتها. ونرسل الإعلانات ونعالج بيانات قاعدة المواهب بناءً على موافقتك، ويحقّ لك سحبها في أي وقت، دون أن يؤثر ذلك في ما سبقه من معالجة.
+لا نبيع بياناتك، ولا نستخدمها في غير هذه الأغراض."
+content/privacy/v1.ar.md#access,Privacy page · full text,نص هذا القسم قيد الإعداد.,"داخل حصن
+لا يطّلع على بيانات قاعدة المواهب إلا أعضاء حصن المخوّلون.
+الجهات
+لا نشارك قاعدة المواهب كاملةً مع أي جهة. وإنما نشارك ملفك فقط عند ترشيحك لفرصة تناسبك، ومع الجهة التي رشّحناك لها وحدها. ويشمل ملفك جميع ما أدخلته في النموذج، وسيرتك الذاتية، والفعاليات التي حضرتها مع حصن. ولا يمكن استرجاع ملف سبقت مشاركته.
+مزوّدو الخدمات التقنية
+نستعين بمزوّدي خدمات لاستضافة الموقع، وحفظ البيانات والملفات، وإرسال البريد. ويعالجون البيانات نيابةً عنا ولتقديم هذه الخدمات. وقد تُحفظ البيانات أو تُعالَج لديهم خارج المملكة العربية السعودية، ونلتزم في ذلك بأحكام نظام حماية البيانات الشخصية ولوائحه.
+الجهات المختصة
+نفصح عن البيانات للجهات المختصة إذا ألزمتنا الأنظمة بذلك."
+content/privacy/v1.ar.md#retention,Privacy page · full text,,"• يُعدّ تحديثًا إرسالُ النموذج أو تعديله أو الانسحاب من القاعدة. وبعد انتهاء المدة نحذف بياناتك في القاعدة وسيرتك الذاتية.
+• الانسحاب يوقف ترشيحك لفرص جديدة، ولا يحذف بياناتك قبل انتهاء المدة. ولحذفها قبل ذلك، أرسل إلينا طلبًا.
+• نحتفظ ببيانات حسابك وتسجيلك في الفعاليات وحضورك ما دام حسابك قائمًا، ونحذفها عند طلبك حذف الحساب.
+• بعد إيقاف الإعلانات أو حذف بياناتك من قاعدة المواهب، قد نحتفظ بعنوان بريدك وحده حتى لا نرسل إليك رسائل لا ترغب فيها."
+content/privacy/v1.ar.md#rights,Privacy page · full text,نص هذا القسم قيد الإعداد.,"يكفل لك نظام حماية البيانات الشخصية الحق في:
+• العلم بما نجمعه من بياناتك، وغرض جمعه وأساسه النظامي.
+• الوصول إلى بياناتك، وطلب نسخة منها بصيغة واضحة.
+• تصحيح بياناتك أو إكمالها أو تحديثها.
+• طلب حذف بياناتك.
+• سحب موافقتك في أي وقت.
+كيف تمارس حقوقك
+يمكنك تعديل بيانات حسابك من صفحة «حسابي»، وتعديل إجاباتك أو الانسحاب من صفحة قاعدة المواهب. ولبقية الطلبات، راسلنا من البريد المسجّل في حسابك على العنوان المذكور في نهاية هذه الصفحة. وقد نطلب ما يثبت هويتك حمايةً لبياناتك.
+نستجيب لطلبك خلال ٣٠ يومًا. وإذا احتاج الطلب إلى جهد إضافي، فقد نمدّد المدة ٣٠ يومًا أخرى، ونبلغك بذلك وأسبابه مسبقًا. وإذا صحّحنا بياناتك أو حذفناها بعد مشاركتها مع جهة رشّحناك لها، أبلغنا تلك الجهة.
+حماية بياناتك
+نقصر الوصول إلى البيانات على المخوّلين. وإذا وقع تسرّب قد يضرّ ببياناتك أو حقوقك، أبلغناك وأبلغنا الجهة المختصة وفق النظام.
+التواصل بخصوص بياناتك
+إذا كان لديك أي استفسار أو ملاحظة بخصوص بياناتك، يسعدنا تواصلك معنا عبر hisn@kfupm.edu.sa، وسنعمل على معالجتها في أقرب وقت."
+content/privacy/v1.ar.md#contact,Privacy page · full text,,"حصن مبادرة طلابية في جامعة الملك فهد للبترول والمعادن، وهي المسؤولة عن معالجة بياناتك وفق هذه السياسة. وإذا حدّثنا السياسة، نشرنا النسخة الجديدة في هذه الصفحة مع تاريخها.
+آخر تحديث: ٢٨ ديسمبر ٢٠٢٦."

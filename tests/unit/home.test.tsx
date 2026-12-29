@@ -1,4 +1,5 @@
 import { afterAll, beforeAll, beforeEach, describe, expect, it, vi } from 'vitest'
+import { use } from 'react'
 import { render, screen, within } from '@testing-library/react'
 import { cacheLife } from 'next/cache'
 import Home from '@/app/[locale]/page'
@@ -15,6 +16,8 @@ vi.mock('@/lib/events/seats', () => import('@/tests/fixtures/event-seats'))
 const inLocale = (locale: 'ar' | 'en') => ({ params: Promise.resolve({ locale }) })
 
 vi.mock('next/cache', () => ({ cacheLife: vi.fn() }))
+// the visitor's own button never resolves here, so its fallback shows: what the prerendered page holds
+vi.mock('@/components/home/TalentCta', () => ({ TalentCta: () => use(new Promise<never>(() => {})) }))
 
 const NOW = new Date('2026-11-15T09:00:00Z')
 beforeAll(() => {
@@ -145,7 +148,8 @@ describe('homepage', () => {
     expect(band.querySelectorAll('img')).toHaveLength(1)
     const links = within(band).getAllByRole('link')
     expect(links).toHaveLength(1)
-    expect(links[0].getAttribute('href')).toBe('/ar/talent')
+    // the default, before the visitor's own state streams in (tests/unit/talent-cta.test.tsx)
+    expect(links[0].getAttribute('href')).toBe('/ar/talent#talent-how')
     expect(links[0].textContent).toContain(t('ar', 'home.talent.cta'))
   })
 
