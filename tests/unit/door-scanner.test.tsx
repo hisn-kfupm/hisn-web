@@ -4,18 +4,19 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 
 /*
   A-24: the door scanner (spec §7.12). The camera, the decoder and the action are mocked here;
-  tests/db/attendance-actions.test.ts runs the real action, and the page, against the database.
+  tests/db/attendance-actions.test.ts and door.test.ts run the real ones, and the pages, against the database.
 */
-vi.mock('@/app/admin/attendance-actions', () => ({ checkIn: vi.fn() }))
 vi.mock('@/lib/attendance/decode', async (original) => ({ ...(await original<typeof import('@/lib/attendance/decode')>()), decodeQr: vi.fn() }))
 
-import { checkIn } from '@/app/admin/attendance-actions'
 import { DoorScanner } from '@/components/admin/DoorScanner'
 import { decodeQr } from '@/lib/attendance/decode'
+import type { CheckInAnswer } from '@/lib/attendance/mark'
 import { t, type StringKey } from '@/lib/i18n/t'
 import { formatRiyadh } from '@/lib/time/riyadh'
 
-type Answer = Awaited<ReturnType<typeof checkIn>>
+type Answer = CheckInAnswer
+const checkIn = vi.fn<(eventId: number, scanned: string) => Promise<Answer>>()
+const scanner = () => <DoorScanner eventId={7} checkIn={checkIn} list={{ href: '/the/list', label: 'القائمة' }} />
 
 /** a camera track that can be stopped by the page or ended by the phone */
 class FakeTrack extends EventTarget {
@@ -43,7 +44,7 @@ const status = () => screen.getByRole('status')
 const live = () => tracks.filter((track) => track.stop.mock.calls.length === 0).length
 
 async function open() {
-  const view = render(<DoorScanner eventId={7} />)
+  const view = render(scanner())
   await run(0)
   return view
 }
@@ -53,7 +54,7 @@ beforeEach(() => {
   tracks = []
   hidden = false
   getUserMedia.mockReset().mockImplementation(openCamera)
-  vi.mocked(checkIn).mockReset().mockResolvedValue({ result: 'checked_in', name: 'سارة أحمد', at: '2026-12-28T15:00:00Z' })
+  checkIn.mockReset().mockResolvedValue({ result: 'checked_in', name: 'سارة أحمد', at: '2026-12-28T15:00:00Z' })
   show(null)
   vi.stubGlobal('navigator', Object.assign(Object.create(window.navigator), { mediaDevices: { getUserMedia } }))
   vi.spyOn(document, 'hidden', 'get').mockImplementation(() => hidden)
@@ -121,7 +122,7 @@ describe('the camera', () => {
   it('is given back when the page is left before the camera has opened', async () => {
     let allow = () => {}
     getUserMedia.mockImplementation(() => new Promise((resolve) => (allow = () => resolve(openCamera()))))
-    const { unmount } = render(<DoorScanner eventId={7} />)
+    const { unmount } = render(scanner())
     unmount()
     allow()
     await run(0)
@@ -133,11 +134,11 @@ describe('the camera', () => {
     ['refused', () => getUserMedia.mockRejectedValue(new DOMException('no', 'NotAllowedError')), 'admin.checkin.refused'],
     ['missing', () => getUserMedia.mockRejectedValue(new DOMException('no', 'NotFoundError')), 'admin.checkin.unavailable'],
     ['not offered by the browser', () => vi.stubGlobal('navigator', {}), 'admin.checkin.unavailable'],
-  ])('%s → says so and links to the registrations list', async (_case, arrange, key) => {
+  ])('%s → says so and links to the list to mark from', async (_case, arrange, key) => {
     arrange()
     await open()
     expect(status()).toHaveTextContent(t('ar', key))
-    expect(screen.getByRole('link', { name: t('ar', 'admin.checkin.list') })).toHaveAttribute('href', '/admin/events/7/registrations')
+    expect(screen.getByRole('link', { name: 'القائمة' })).toHaveAttribute('href', '/the/list')
   })
 
   it('refused, then allowed: "try again" starts it', async () => {
@@ -169,7 +170,7 @@ describe('the answers', () => {
     [{ result: 'not_found' }, 'admin.checkin.result.notFound'],
     [{ result: 'invalid' }, 'admin.checkin.result.invalid'],
   ])('$result: in words and an icon, inside the live region', async (answer, key) => {
-    vi.mocked(checkIn).mockResolvedValue(answer)
+    checkIn.mockResolvedValue(answer)
     await open()
     show('code')
     await run(200)
@@ -181,7 +182,7 @@ describe('the answers', () => {
   })
 
   it('already: says when', async () => {
-    vi.mocked(checkIn).mockResolvedValue({ result: 'already', name: 'سارة أحمد', at: '2026-12-28T15:00:00Z' })
+    checkIn.mockResolvedValue({ result: 'already', name: 'سارة أحمد', at: '2026-12-28T15:00:00Z' })
     await open()
     show('code')
     await run(200)
@@ -189,7 +190,7 @@ describe('the answers', () => {
   })
 
   it('a request that fails → says so, and the same code is tried again after 5 seconds', async () => {
-    vi.mocked(checkIn).mockRejectedValueOnce(new Error('offline'))
+    checkIn.mockRejectedValueOnce(new Error('offline'))
     await open()
     show('code')
     await run(1000)
@@ -201,7 +202,7 @@ describe('the answers', () => {
   })
 
   it('a request that never answers does not stop the scanner', async () => {
-    vi.mocked(checkIn).mockReturnValueOnce(new Promise(() => {}))
+    checkIn.mockReturnValueOnce(new Promise(() => {}))
     await open()
     show('a')
     await run(200)
@@ -243,12 +244,12 @@ describe('scanning', () => {
       show(code)
       await run(300)
     }
-    expect(vi.mocked(checkIn).mock.calls.map(([, code]) => code)).toEqual(['a', 'b'])
+    expect(checkIn.mock.calls.map(([, code]) => code)).toEqual(['a', 'b'])
   })
 
   it('sends one code at a time: a second one waits for the first answer', async () => {
     let answer: (value: Answer) => void = () => {}
-    vi.mocked(checkIn).mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
+    checkIn.mockReturnValueOnce(new Promise((resolve) => (answer = resolve)))
     await open()
     show('a')
     await run(200)

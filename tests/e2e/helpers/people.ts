@@ -2,7 +2,7 @@ import { expect, type Page } from '@playwright/test'
 import type { DeliveryKind } from '@/lib/email/types'
 import type { Locale } from '@/lib/i18n/locale'
 import { t, type StringKey } from '@/lib/i18n/t'
-import { createEvent, pgAdmin } from '../../db/helpers'
+import { createEvent, createUser, pgAdmin } from '../../db/helpers'
 import { latestCodeFor } from './mail'
 
 /*
@@ -40,6 +40,25 @@ export async function cleanUp(): Promise<void> {
   }
   emails.length = 0
   events.length = 0
+}
+
+/** a person with a profile who can sign in with the emailed code */
+export async function signInReady(email: string, opts: { isAdmin?: boolean } = {}): Promise<{ id: string; email: string }> {
+  const user = await createUser({ email, ...opts })
+  // tests.create_user's row is bare; Supabase Auth signs in only a complete one (as supabase/seed.sql writes them)
+  const db = await pgAdmin()
+  try {
+    await db.query(
+      `update auth.users set instance_id = '00000000-0000-0000-0000-000000000000', aud = 'authenticated', role = 'authenticated',
+              email_confirmed_at = now(), confirmation_token = '', recovery_token = '', email_change = '', email_change_token_new = '',
+              raw_app_meta_data = '{"provider": "email", "providers": ["email"]}', raw_user_meta_data = '{}', created_at = now(), updated_at = now()
+        where id = $1`,
+      [user.id],
+    )
+  } finally {
+    await db.end()
+  }
+  return user
 }
 
 /** on the sign-in page: the email, then the code that arrives for it */

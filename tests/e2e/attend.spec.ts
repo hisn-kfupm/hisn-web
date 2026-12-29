@@ -1,9 +1,9 @@
 import { expect, test } from '@playwright/test'
 import { t } from '@/lib/i18n/t'
-import { addRegistration, createUser, pgAdmin } from '../db/helpers'
+import { addRegistration } from '../db/helpers'
 import { attendedVia, screenPath } from './helpers/attendance'
 import { readQr } from './helpers/qr'
-import { cleanUp, newEmail, newEvent, signIn } from './helpers/people'
+import { cleanUp, newEmail, newEvent, signIn, signInReady } from './helpers/people'
 
 /*
   A-26 (spec §7.12): the QR screen of an online event on a shared display, and an attendee's phone. The phone scans it,
@@ -17,21 +17,7 @@ const running = () => newEvent({ format: 'online', startsIn: '-10 minutes' })
 /** a registered person who can sign in */
 async function registered(eventId: number, tag: string): Promise<string> {
   const email = newEmail(tag)
-  const user = await createUser({ email })
-  await addRegistration(user.id, eventId)
-  // tests.create_user's row is bare; Supabase Auth signs in only a complete one (as supabase/seed.sql writes them)
-  const db = await pgAdmin()
-  try {
-    await db.query(
-      `update auth.users set instance_id = '00000000-0000-0000-0000-000000000000', aud = 'authenticated', role = 'authenticated',
-              email_confirmed_at = now(), confirmation_token = '', recovery_token = '', email_change = '', email_change_token_new = '',
-              raw_app_meta_data = '{"provider": "email", "providers": ["email"]}', raw_user_meta_data = '{}', created_at = now(), updated_at = now()
-        where id = $1`,
-      [user.id],
-    )
-  } finally {
-    await db.end()
-  }
+  await addRegistration((await signInReady(email)).id, eventId)
   return email
 }
 

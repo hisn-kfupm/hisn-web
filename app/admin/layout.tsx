@@ -1,9 +1,6 @@
 import type { Metadata } from 'next'
 import type { ReactNode } from 'react'
-import Link from 'next/link'
-import { plex } from '@/app/fonts'
-import { Logo } from '@/components/brand/Logo'
-import { SkipLink } from '@/components/ui/SkipLink'
+import { AreaDocument } from '@/components/admin/AreaDocument'
 import { requireAdmin } from '@/lib/admin/require-admin'
 import { t } from '@/lib/i18n/t'
 import '../globals.css'
@@ -29,24 +26,8 @@ export const instant = false
 export default async function AdminLayout({ children }: { children: ReactNode }) {
   await requireAdmin()
   return (
-    <html lang="ar" dir="rtl" className={plex.variable}>
-      <body className="min-h-dvh bg-page text-text antialiased">
-        <SkipLink locale="ar" />
-        <header data-band="dark" className="on-dark bg-deep-600 text-on-dark">
-          <div className="wrap flex h-16 items-center gap-4">
-            <Link href="/admin" aria-label={t('ar', 'admin.home')} className="shrink-0">
-              <Logo tone="reversed" height={34} idPrefix="admin" />
-            </Link>
-            <span className="border-s border-white/20 ps-4 text-label text-mint">{t('ar', 'admin.area')}</span>
-            <Link href="/ar" className="ms-auto inline-flex min-h-11 items-center text-small font-semibold text-white">
-              <span className="draw-line pb-0.5">{t('ar', 'admin.toSite')}</span>
-            </Link>
-          </div>
-        </header>
-        <main id="main" tabIndex={-1} className="wrap py-10 outline-none lg:py-14">
-          {children}
-        </main>
-      </body>
-    </html>
+    <AreaDocument home="/admin" homeLabel={t('ar', 'admin.home')} area={t('ar', 'admin.area')}>
+      {children}
+    </AreaDocument>
   )
 }
