@@ -702,7 +702,7 @@ Access: `anon` (the site's write-only key) INSERT only. Nothing else for `anon`/
 
 ### 10.1 Senders and types
 
-From `حصن <noreply@hisn-sa.org>`; Reply-To `hisn@kfupm.edu.sa`. One template per kind per language: RTL Arabic from `ar.json`, LTR English from `en.json`. Each email is sent in the recipient's language (§10.6). All of them share one look, tables and inline styles only: the logo on deep green (`{SITE_URL}/email/logo.png`, with «حصن» in its place when images are off), the content, and the contact address. The sign-in code's template is `supabase/templates/otp.html`, pasted into both Supabase projects by hand (`docs/launch-runbook.md`).
+From `حصن <noreply@hisn-sa.org>`; Reply-To `hisn@kfupm.edu.sa`. One template per kind per language: RTL Arabic from `ar.json`, LTR English from `en.json`. Each email is sent in the recipient's language (§10.6). All of them share one look, tables and inline styles only: a deep green band with the logo, which is one picture per language (`{SITE_URL}/email/header-ar.png`, `header-en.png`) so that dark modes don't recolour it, with «حصن» in its place when images are off, the content, and the contact address. The sign-in code's template is `supabase/templates/otp.html`, pasted into both Supabase projects by hand (`docs/launch-runbook.md`).
 
 | Email | Trigger | Class |
 |---|---|---|

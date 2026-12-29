@@ -137,15 +137,15 @@ To undo: turn the setting off, or remove the variable and redeploy. Sign-in work
 
 ## Sign-in email (`hisn-dev` and `hisn-prod`, each time `supabase/templates/otp.html` changes)
 
-Supabase sends the sign-in code itself, so its template is pasted by hand. Do it after the deploy that carries `public/email/logo.png`, on `hisn-dev` first, then `hisn-prod`.
+Supabase sends the sign-in code itself, so its template is pasted by hand. Do it after the deploy that carries `public/email/header-ar.png` and `header-en.png`, on `hisn-dev` first, then `hisn-prod`.
 
-1. Open `<site address>/email/logo.png` in a private window: Hisn's logo appears.
-2. Supabase → the project → Authentication → URL Configuration → **Site URL** = that same site address, without a slash at the end. The logo's address starts with it.
+1. Open `<site address>/email/header-ar.png` in a private window, then `header-en.png`: each shows Hisn's logo on a dark green band.
+2. Supabase → the project → Authentication → URL Configuration → **Site URL** = that same site address, without a slash at the end. The picture's address starts with it.
 3. Authentication → Emails → Templates → **Magic Link**:
    - Subject: `{{ if eq .Data.locale "en" }}{{ .Token }} — your Hisn sign-in code{{ else }}{{ .Token }} — رمز الدخول إلى حصن{{ end }}`
    - Body, in the source view: delete what is there and paste the whole of `supabase/templates/otp.html`. Save.
 4. The same subject and body in **Confirm signup**: a person's first sign-in uses that one.
-5. Sign in with an address that has an account, then with a new one. Both emails show the logo and the code, and read well with images off.
+5. Sign in with an address that has an account, then with a new one. Both emails show the logo and the code, and read well with images off. With the phone in dark mode, the whole band stays dark green.
 
 ## Launch day: hisn-sa.org
 
