@@ -11,6 +11,9 @@ import { redirect } from 'next/navigation'
 import { reportError } from '@/lib/monitoring/report'
 import { sendCode, verifyCode } from '@/app/sign-in/actions'
 
+/** a well-formed address of exactly `length` characters */
+const addressOf = (length: number) => `${'a'.repeat(64)}@${`${'b'.repeat(49)}.`.repeat(3)}${'c'.repeat(length - 219)}.com`
+
 beforeEach(() => {
   vi.clearAllMocks()
   auth.signInWithOtp.mockResolvedValue({ data: {}, error: null })
@@ -27,6 +30,42 @@ describe('sendCode', () => {
   it('rejects something that is not an email without asking Supabase', async () => {
     expect(await sendCode('bad', 'ar')).toStrictEqual({ ok: false, reason: 'invalid' })
     expect(auth.signInWithOtp).not.toHaveBeenCalled()
+  })
+
+  // 254 is the longest address that can receive mail, and the database's limit; Supabase itself refuses only from 256
+  it('rejects an address over 254 characters without asking Supabase or alerting', async () => {
+    expect(await sendCode(addressOf(255), 'ar')).toStrictEqual({ ok: false, reason: 'too_long' })
+    expect(auth.signInWithOtp).not.toHaveBeenCalled()
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  it('accepts exactly 254 characters, not counting spaces around them', async () => {
+    expect(await sendCode(` ${addressOf(254)} `, 'ar')).toStrictEqual({ ok: true })
+    expect(auth.signInWithOtp).toHaveBeenCalledWith(expect.objectContaining({ email: addressOf(254) }))
+  })
+
+  // an address our check lets through but Supabase refuses (its answers, the first two from local Supabase): the
+  // person's typo, not an outage
+  it.each([
+    ['validation_failed', 'Unable to validate email address: invalid format', 'invalid'],
+    ['validation_failed', 'An email address is too long', 'too_long'],
+    ['email_address_invalid', 'Email address "a@example.com" is invalid', 'invalid'],
+  ])('answers an address Supabase refuses (%s: %s) with %s, without an alert', async (code, message, reason) => {
+    auth.signInWithOtp.mockResolvedValue({ data: {}, error: { status: 400, code, message } })
+    expect(await sendCode('a@gmail.com', 'ar')).toStrictEqual({ ok: false, reason })
+    expect(reportError).not.toHaveBeenCalled()
+  })
+
+  // a 400 that isn't about the address is still a failure of ours, so it still alerts
+  it.each([
+    ['email_address_not_authorized', 'Email address "a@gmail.com" cannot be used as it is not authorized'],
+    ['validation_failed', 'Only an email address or phone number should be provided'],
+    ['email_provider_disabled', 'Email logins are disabled'],
+  ])('keeps the fatal alert for any other refusal (%s: %s)', async (code, message) => {
+    const error = { status: 400, code, message }
+    auth.signInWithOtp.mockResolvedValue({ data: {}, error })
+    expect(await sendCode('a@gmail.com', 'ar')).toStrictEqual({ ok: false, reason: 'send_failed' })
+    expect(reportError).toHaveBeenCalledWith(error, { level: 'fatal', tags: { alert: 'sign-in' } })
   })
 
   it('sends to the normalized address, creating the account, with the page language', async () => {

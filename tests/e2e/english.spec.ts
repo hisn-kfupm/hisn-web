@@ -42,7 +42,10 @@ test('the English journey: sign-in code, profile step and confirmation in Englis
 
   // the profile step saved the page's language as the email language
   await page.goto('/en/account')
-  await expect(page.locator('input[name="locale"][value="en"]')).toBeChecked()
+  const english = page.locator('input[name="locale"][value="en"]')
+  // while the page streams in, a hidden copy of the form sits beside the shown one until React swaps it in
+  await expect(english).toHaveCount(1)
+  await expect(english).toBeChecked()
 })
 
 test('the language switcher keeps the page and its query', { tag: '@english' }, async ({ page }) => {

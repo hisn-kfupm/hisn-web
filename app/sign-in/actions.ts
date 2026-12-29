@@ -15,10 +15,12 @@ import { reportError } from '@/lib/monitoring/report'
   Failures that can lock everyone out are reported (spec §11): sign-in is the one email that can't
   wait for the outbox. Of the 429s, only Supabase's per-person wait between codes ("…after N seconds")
   is expected, so it is only logged as a warning; any other, such as the project's hourly email cap,
-  means nobody can sign in and is reported.
+  means nobody can sign in and is reported. A mistyped address is the person's to fix: told apart, never reported.
 */
 
 const emailSchema = z.string().trim().email()
+/** the longest address that can receive mail (RFC 5321), as in newsletter_signup */
+const MAX_EMAIL_LENGTH = 254
 const ALERT = { alert: 'sign-in' }
 
 /** Supabase's per-person wait: "For security purposes, you can only request this after N seconds." */
@@ -30,8 +32,18 @@ function rateLimited(error: { message: string }): void {
   else reportError(error, { level: 'error', tags: ALERT })
 }
 
+/** Supabase refused the address itself, which our own check let through; null for any other failure */
+function addressProblem(error: { code?: string; message: string }): 'invalid' | 'too_long' | null {
+  if (error.code === 'email_address_invalid') return 'invalid'
+  // also the code of requests that are malformed in other ways, hence the message
+  if (error.code !== 'validation_failed') return null
+  if (/email address is too long/i.test(error.message)) return 'too_long'
+  return /unable to validate email address/i.test(error.message) ? 'invalid' : null
+}
+
 /** Step 1: emails a 6-digit code to the address, creating the account on a first sign-in. */
-export async function sendCode(email: string, locale: Locale): Promise<{ ok: true } | { ok: false; reason: 'invalid' | 'rate_limited' | 'send_failed' }> {
+export async function sendCode(email: string, locale: Locale): Promise<{ ok: true } | { ok: false; reason: 'invalid' | 'too_long' | 'rate_limited' | 'send_failed' }> {
+  if (typeof email === 'string' && email.trim().length > MAX_EMAIL_LENGTH) return { ok: false, reason: 'too_long' }
   const parsed = emailSchema.safeParse(email)
   if (!parsed.success) return { ok: false, reason: 'invalid' }
   try {
@@ -47,6 +59,8 @@ export async function sendCode(email: string, locale: Locale): Promise<{ ok: tru
       rateLimited(error)
       return { ok: false, reason: 'rate_limited' }
     }
+    const problem = addressProblem(error)
+    if (problem) return { ok: false, reason: problem }
     reportError(error, { level: 'fatal', tags: ALERT })
   } catch (thrown) {
     // the server's own setup or auth-js failed: nobody can sign in

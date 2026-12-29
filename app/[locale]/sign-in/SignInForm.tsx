@@ -161,7 +161,7 @@ export function SignInForm({ locale, returnTo, labels }: Props) {
           autoFocus={back}
           value={email}
           onChange={(event) => setEmail(event.target.value)}
-          aria-invalid={error === 'invalid' || undefined}
+          aria-invalid={error === 'invalid' || error === 'too_long' || undefined}
           aria-describedby={cn(`${id}-hint`, university && `${id}-warning`, error && errorId)}
           className={fieldClass}
         />
