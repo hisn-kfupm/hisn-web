@@ -563,7 +563,7 @@ RLS on every table. All timestamps `timestamptz`, UTC, displayed Asia/Riyadh.
 | `email` | text not null | = verified sign-in email; not updatable |
 | `full_name_ar` | text not null | 2–100 chars |
 | `major_code` | text not null | check: codes in `data/majors.json` |
-| `major_other` | text null | required (2–80 chars) when `major_code` is `OTHER` or `ENG_OTHER`, null otherwise |
+| `major_other` | text null | 2–80 chars; required when `major_code = 'OTHER'`; for `ENG_OTHER` the site requires it and the database allows null (profiles saved before revision 2.7); null otherwise |
 | `academic_level_code` | text not null | check: codes in `data/academic-levels.json` |
 | `gender` | text not null | `male` / `female` |
 | `announcements_opt_in` | boolean not null default false | |
@@ -871,7 +871,7 @@ Saudi Arabia has no daylight saving time.
 - Talent key: insert succeeds; select on `talent_entries` and `private.talent_export` denied; `own_talent_entry` returns only the given person's latest submission, and null after a withdrawal.
 - Talent insert without consent or consent version rejected; withdrawal with content rejected; non-object `answers` rejected.
 - `authenticated`: cannot insert a profile with `is_admin = true` or with an email other than its verified email; cannot update `is_admin` or `email`; cannot read other profiles.
-- `major_other` required exactly when `major_code` is `OTHER` or `ENG_OTHER`.
+- `major_other` required when `major_code = 'OTHER'`, allowed for `ENG_OTHER`, refused otherwise.
 - `anon` and non-admin `authenticated` cannot read `event_private` or drafts.
 - Last-seat race: exactly one registered.
 - Waitlist: join only when full; positions ordered; cancel promotes the earliest; no promotion after close; capacity raise promotes in order; capacity lowered removes nobody.
