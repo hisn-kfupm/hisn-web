@@ -1,10 +1,10 @@
+import type { ReactNode } from 'react'
 import { SectionMarks } from '@/components/brand/SectionMarks'
-import { LinkButton } from '@/components/ui/Buttons'
+import { TalentCtaLink } from '@/components/home/TalentCtaLink'
 import { Photo } from '@/components/ui/Photo'
 import { images } from '@/lib/data/images'
 import { t } from '@/lib/i18n/t'
 import type { Locale } from '@/lib/i18n/locale'
-import { localePath } from '@/lib/i18n/paths'
 
 /** the guide's line with its second sentence as the mint accent */
 function line(text: string) {
@@ -21,9 +21,9 @@ function line(text: string) {
 /**
  * «قاعدة المواهب», the invitation (revision 04 §4.6): one split band on the light page, a photo on
  * one side and a deep block on the other with the guide's youthful line, one sentence and one call
- * to action. Reused on the event page.
+ * to action. Reused on the event and department pages; the home page passes the visitor's own button as `cta`.
  */
-export function TalentBand({ locale, className }: { locale: Locale; className?: string }) {
+export function TalentBand({ locale, className, cta }: { locale: Locale; className?: string; cta?: ReactNode }) {
   const photo = images.talent
   return (
     <section data-testid="talent" aria-labelledby="talent-title" className={`bg-page pb-14 lg:pb-20 ${className ?? ''}`}>
@@ -40,9 +40,7 @@ export function TalentBand({ locale, className }: { locale: Locale; className?: 
             {line(t(locale, 'home.talent.line'))}
           </h2>
           <p className="mt-4 max-w-[30rem] text-body">{t(locale, 'home.talent.body')}</p>
-          <LinkButton href={localePath(locale, '/talent')} tone="dark" size="lg" arrow className="mt-7">
-            {t(locale, 'home.talent.cta')}
-          </LinkButton>
+          {cta ?? <TalentCtaLink locale={locale} />}
         </div>
       </div>
     </section>

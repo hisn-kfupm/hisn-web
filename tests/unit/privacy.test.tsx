@@ -45,12 +45,20 @@ describe('privacy page', () => {
     expect(container.textContent).not.toContain(t('ar', 'privacy.pending'))
   })
 
-  it('says who sees talent data, what an organization gets, and how to complain (HR-3, PDPL)', async () => {
+  it('says who sees talent data and what an organization gets (HR-3)', async () => {
     const { container } = render(await PrivacyPage(inLocale('ar')))
     const access = container.querySelector('#privacy-access')!.textContent
     expect(access).toContain('لا يطّلع على بيانات قاعدة المواهب إلا أعضاء حصن المخوّلون')
     expect(access).toContain('لا نشارك قاعدة المواهب كاملةً مع أي جهة')
-    expect(container.querySelector('#privacy-rights')!.textContent).toContain('الهيئة السعودية للبيانات والذكاء الاصطناعي')
+  })
+
+  it('invites questions about your data, with the address as a link, and names no authority or belief', async () => {
+    const { container } = render(await PrivacyPage(inLocale('ar')))
+    const rights = container.querySelector('#privacy-rights')!
+    expect([...rights.querySelectorAll('h3')].at(-1)?.textContent).toBe('التواصل بخصوص بياناتك')
+    expect(rights.textContent).toContain('إذا كان لديك أي استفسار أو ملاحظة بخصوص بياناتك، يسعدنا تواصلك معنا عبر hisn@kfupm.edu.sa، وسنعمل على معالجتها في أقرب وقت.')
+    expect(rights.querySelector('bdi[lang="en"] a')).toHaveAttribute('href', 'mailto:hisn@kfupm.edu.sa')
+    expect(container.textContent).not.toMatch(/سدايا|الهيئة السعودية للبيانات|شكوى|الشكاوى|الديني|المعتقد/)
   })
 })
 

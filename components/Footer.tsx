@@ -62,12 +62,6 @@ export function Footer({ locale }: { locale: Locale }) {
                   <span className="draw-line pb-0.5">{t(locale, 'footer.privacy')}</span>
                 </Link>
               </li>
-              {/* the stand-in photos' licences ask for the credit to stay with the site */}
-              <li>
-                <Link href={localePath(locale, '/credits')} className={link}>
-                  <span className="draw-line pb-0.5">{t(locale, 'footer.credits')}</span>
-                </Link>
-              </li>
             </ul>
           </nav>
         </div>
@@ -88,6 +82,12 @@ export function Footer({ locale }: { locale: Locale }) {
             </a>
           </p>
         </div>
+        {/* the only link to /credits: the stand-in photos' licences ask for the credit to stay with the site */}
+        <p className="mt-4 text-small">
+          <Link href={localePath(locale, '/credits')} className="inline-flex min-h-6 items-center text-on-dark no-underline hover:underline">
+            {t(locale, 'footer.credits')}
+          </Link>
+        </p>
       </div>
     </footer>
   )

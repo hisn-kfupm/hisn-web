@@ -1,7 +1,7 @@
 import { readFile } from 'node:fs/promises'
 import { expect, test, type APIRequestContext, type Page } from '@playwright/test'
 import type { Locale } from '@/lib/i18n/locale'
-import { t } from '@/lib/i18n/t'
+import { t, type StringKey } from '@/lib/i18n/t'
 import { formatRiyadh } from '@/lib/time/riyadh'
 import { pgAdmin } from '../db/helpers'
 import { SEED } from '../fixtures/seed'
@@ -79,6 +79,14 @@ async function opensAfterAttending(page: Page, locale: Locale): Promise<void> {
   await expect(page.getByRole('main').locator('form')).toHaveCount(0)
 }
 
+/** the home page's talent button says this to this person, and leads to their part of /talent */
+async function homeInvites(page: Page, locale: Locale, label: StringKey, part: '#talent-how' | '#talent-join'): Promise<void> {
+  await page.goto(`/${locale}`)
+  const cta = page.getByTestId('talent').getByRole('link').filter({ visible: true })
+  await expect(cta).toHaveText(t(locale, label))
+  await expect(cta).toHaveAttribute('href', `/${locale}/talent${part}`)
+}
+
 /** the consent step, then the success screen */
 async function agreeAndSend(page: Page, locale: Locale): Promise<void> {
   const agree = page.getByRole('checkbox', { name: t(locale, 'talent.consent.agree') })
@@ -102,6 +110,7 @@ test.describe('the way into the talent base', { tag: '@talent-open' }, () => {
     const email = newEmail('talent-online', 'gmail.test')
     const userId = await register(page, 'ar', eventId, email)
     await opensAfterAttending(page, 'ar')
+    await homeInvites(page, 'ar', 'home.talent.cta', '#talent-how')
 
     // the event's screen, in another browser
     const display = await (await browser.newContext()).newPage()
@@ -124,6 +133,7 @@ test.describe('the way into the talent base', { tag: '@talent-open' }, () => {
     await confirm.click()
     await expect(page.getByText(t('ar', 'attend.done'))).toBeVisible()
     expect(await attendedVia(eventId, email)).toBe('online')
+    await homeInvites(page, 'ar', 'home.talent.cta.open', '#talent-join')
 
     // the email waits for the event's end
     await cronRuns(request, email)
@@ -145,6 +155,7 @@ test.describe('the way into the talent base', { tag: '@talent-open' }, () => {
     expect(sent.entries).toEqual([first])
     expect((await storedCv(sent.files[0])).equals(await readFile(CV))).toBe(true)
     await accountShows(page, 'ar', 'submitted')
+    await homeInvites(page, 'ar', 'home.talent.cta.joined', '#talent-join')
 
     // edit: every old answer is there; one changes, and the CV stays
     const tools = 'MATLAB, Python, Simulink'
@@ -172,6 +183,7 @@ test.describe('the way into the talent base', { tag: '@talent-open' }, () => {
     await expect(page.getByText(t('ar', 'talent.withdraw.done'))).toBeVisible()
     expect((await stored(userId)).entries).toEqual([first, edited, { kind: 'withdrawal', cv_path: null, answers: null, consent_locale: null, email: null }])
     await accountShows(page, 'ar', 'withdrawn')
+    await homeInvites(page, 'ar', 'home.talent.cta.open', '#talent-join')
     await page.goto('/ar/talent')
     await expect(page.locator('[name="full_name_en"]')).toHaveValue('')
     await expect(page.getByRole('main').getByRole('button', { name: t('ar', 'talent.edit'), exact: true })).toHaveCount(0)

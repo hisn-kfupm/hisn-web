@@ -4,7 +4,7 @@ import { LogIn } from 'lucide-react'
 import { AccountMenu } from '@/components/AccountMenu'
 import { Icon } from '@/components/ui/Icon'
 import { buttonClass } from '@/components/ui/button'
-import { getSession } from '@/lib/auth/session'
+import { requestSession } from '@/lib/auth/request-session'
 import type { Locale } from '@/lib/i18n/locale'
 import { localePath } from '@/lib/i18n/paths'
 import { t } from '@/lib/i18n/t'
@@ -38,5 +38,5 @@ export function SessionEntry({ locale, session }: { locale: Locale; session: { e
  */
 export async function AuthEntry({ locale }: { locale: Locale }) {
   await connection()
-  return <SessionEntry locale={locale} session={await getSession()} />
+  return <SessionEntry locale={locale} session={await requestSession()} />
 }

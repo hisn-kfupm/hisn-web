@@ -1,3 +1,4 @@
+import { Fragment } from 'react'
 import type { Metadata } from 'next'
 import { Bdi } from '@/components/Bdi'
 import { PageHead } from '@/components/brand/PageHead'
@@ -80,11 +81,7 @@ function SectionBody({ section, locale }: { section: PrivacySection; locale: Loc
         {text}
         <p className="mt-4 first:mt-0">
           {t(locale, 'privacy.contact.body')}{' '}
-          <Bdi lang="en">
-            <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold text-teal">
-              {CONTACT_EMAIL}
-            </a>
-          </Bdi>
+          <ContactLink />
         </p>
       </>
     )
@@ -112,8 +109,28 @@ function Blocks({ blocks }: { blocks: PrivacyBlock[] }) {
     }
     return (
       <p key={i} className="mt-4 first:mt-0">
-        {block.text}
+        {withContact(block.text)}
       </p>
     )
   })
+}
+
+function ContactLink() {
+  return (
+    <Bdi lang="en">
+      <a href={`mailto:${CONTACT_EMAIL}`} className="font-semibold text-teal">
+        {CONTACT_EMAIL}
+      </a>
+    </Bdi>
+  )
+}
+
+/** a paragraph with the contact address, wherever it names it, as an isolated link */
+function withContact(text: string) {
+  return text.split(CONTACT_EMAIL).map((part, i) => (
+    <Fragment key={i}>
+      {i > 0 && <ContactLink />}
+      {part}
+    </Fragment>
+  ))
 }

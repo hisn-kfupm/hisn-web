@@ -72,6 +72,13 @@ export async function loadProfileAndTalent(userId: string): Promise<Pick<Account
   return { profile, talent, attended: read(attended as Result<boolean>, 'attendance') === true }
 }
 
+/** The signed-in person's talent log row and attendance alone: two small reads, for the home page's talent button. */
+export async function loadTalentStanding(userId: string): Promise<Pick<Account, 'talent'> & { attended: boolean }> {
+  const db = await supabaseProdServer()
+  const [talent, attended] = await Promise.all([readTalentLog(db, userId), db.rpc('has_attended')])
+  return { talent, attended: read(attended as Result<boolean>, 'attendance') === true }
+}
+
 /** each waitlisted event's place (D1-11's myWaitlistPosition, through the database's waitlist_position) */
 export async function withWaitlistPositions(items: AccountEvent[]): Promise<AccountEvent[]> {
   return Promise.all(items.map(async (item) => (item.state === 'waitlisted' ? { ...item, position: await myWaitlistPosition(item.event.id) } : item)))
