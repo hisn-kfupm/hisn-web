@@ -897,7 +897,7 @@
   "admin.status.reason.failed": "تعذّر تغيير الحالة. أعد المحاولة.",
   "admin.emails.title": "رسائل التسجيل",
   "admin.emails.note": "رسائل التأكيد وتوفّر المقعد وقائمة الانتظار والإلغاء التي تعذّر إرسالها. يعيد الموقع المحاولة تلقائيًا، حتى ٣ محاولات لكل رسالة.",
-  "admin.emails.unsure": "لم نتأكد من وصول {n}، ولن يُعاد إرسالها حتى لا تصل مرتين.",
+  "admin.emails.unsure": "رسائل لم نتأكد من وصولها: {n}. لن يُعاد إرسالها حتى لا تصل مرتين.",
   "admin.notice.section": "الإعلان والإشعارات",
   "admin.notice.heading.announcement": "إعلان الفعالية",
   "admin.notice.heading.event_cancelled": "إلغاء الفعالية وإشعار المسجّلين",
