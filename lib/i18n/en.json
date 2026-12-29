@@ -520,7 +520,7 @@
   "signin.resendIn": "You can ask for a new code in {time} «مؤقت»",
   "signin.changeEmail": "Use a different email «مؤقت»",
   "signin.error.invalid": "Enter a valid email address. «مؤقت»",
-  "signin.error.too_long": "That email address is too long. «مؤقت»",
+  "signin.error.too_long": "That email address is too long.",
   "signin.error.rate_limited": "Too many codes in a short time. Wait a few minutes, then try again. «مؤقت»",
   "signin.error.send_failed": "We couldn't send the code. Please try again in a moment. «مؤقت»",
   "signin.error.wrong": "That code isn't right. Check it and try again. «مؤقت»",
