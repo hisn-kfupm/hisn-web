@@ -13,7 +13,8 @@ const DEPARTMENT = /^\/(?:(?:ar|en)\/)?departments\/([^/]+)\/?$/
 const EVENT = /^\/(?:(?:ar|en)\/)?events\/([^/]+)\/?$/
 const ATTEND = /^\/(?:ar|en)\/events\/([^/]+)\/attend\/?$/
 const SCREEN = /^\/(?:ar|en)\/attend\/screen\/?$/
-const ID = /^\d+$/
+/** an event number in an address: up to 15 digits, so the database never gets one past its bigint (it refuses the query) */
+export const EVENT_ID = /^\d{1,15}$/
 
 /**
  * The path that serves the site's 404 page in the address's own language: /ar/_not-found-page or
@@ -31,7 +32,7 @@ export async function isMissingPage(pathname: string, eventExists: (id: number) 
   const department = DEPARTMENT.exec(pathname)
   if (department) return !departments.some((d) => d.slug === department[1])
   const event = EVENT.exec(pathname)
-  if (event) return !ID.test(event[1]) || !(await eventExists(Number(event[1])))
+  if (event) return !EVENT_ID.test(event[1]) || !(await eventExists(Number(event[1])))
   return false
 }
 
@@ -45,6 +46,6 @@ type AttendanceLookups = {
 /** true for /events/<id that isn't an online event>/attend and /attend/screen with a link that shows nothing (A-26) */
 export async function isMissingAttendance({ pathname, searchParams }: Pick<URL, 'pathname' | 'searchParams'>, lookups: AttendanceLookups): Promise<boolean> {
   const event = ATTEND.exec(pathname)
-  if (event) return !ID.test(event[1]) || !(await lookups.onlineEventExists(Number(event[1])))
+  if (event) return !EVENT_ID.test(event[1]) || !(await lookups.onlineEventExists(Number(event[1])))
   return SCREEN.test(pathname) && !(await lookups.screenWorks(searchParams.get('t')))
 }

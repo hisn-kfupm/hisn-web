@@ -11,18 +11,20 @@ import { serverEnv } from '@/lib/env'
 
 export type TokenPayload =
   | { kind: 'unsub'; sub: string } // sub = normalized email; no expiry
-  | { kind: 'cancel'; sub: string; ver: number; exp: number }
+  | { kind: 'cancel'; sub: string; ver: number } // no expiry: the event may move, so its start now decides
   | { kind: 'checkin'; sub: string; ver: number } // registration id and version; no expiry (the event may move)
   | { kind: 'event_qr'; sub: string } // event id; no expiry; the screen checks the event's time
   | { kind: 'attend_pass'; sub: string; exp: number } // event id; 15 minutes; only ever in an httpOnly cookie
-// cancel: sub = registration id as string; ver = registrations.registration_version; exp = Unix SECONDS (event start)
+// cancel: sub = registration id as string; ver = registrations.registration_version. Links sent before 29 Dec 2026 also
+// carry exp, the event's start as it was then; it is ignored.
+// exp = Unix SECONDS
 
 export type TokenKind = TokenPayload['kind']
 
 /** what each kind carries besides sub, matching TokenPayload */
 const CARRIES: Record<TokenKind, { ver: boolean; exp: boolean }> = {
   unsub: { ver: false, exp: false },
-  cancel: { ver: true, exp: true },
+  cancel: { ver: true, exp: false },
   checkin: { ver: true, exp: false },
   event_qr: { ver: false, exp: false },
   attend_pass: { ver: false, exp: true },

@@ -49,14 +49,14 @@ async function afterCancel(registrationId: number): Promise<void> {
 }
 
 /**
- * Cancels the registration or waitlist place a cancel link names, at the version the link was sent with. The
- * argument comes from the browser, so anything but a valid token answers 'invalid'. A database error is reported
+ * Cancels the registration or waitlist place a cancel link names, at the version the link was sent with, until the
+ * event starts (the database checks its start as it is now). The argument comes from the browser, so anything but a valid token answers 'invalid'. A database error is reported
  * and thrown.
  */
 export async function confirmCancelByToken(token: string): Promise<CancelByTokenResult> {
   if (typeof token !== 'string') return 'invalid'
   const verified = verifyTokenDetailed(token, 'cancel')
-  if (!verified.ok) return verified.reason === 'expired' ? 'started' : 'invalid'
+  if (!verified.ok) return 'invalid'
   const registrationId = registrationIdOf(verified.sub)
   if (registrationId === null || verified.ver === undefined) return 'invalid'
 

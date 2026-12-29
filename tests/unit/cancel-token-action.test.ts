@@ -43,11 +43,9 @@ describe('confirmCancelByToken', () => {
     expect(outbox.flushQueuedForEvent).not.toHaveBeenCalled()
   })
 
-  it('a token that fails the check never reaches the database: invalid → invalid, expired → started', async () => {
+  it('a token that fails the check never reaches the database: it answers invalid', async () => {
     tokens.verifyTokenDetailed.mockReturnValueOnce({ ok: false, reason: 'invalid' })
     expect(await confirmCancelByToken('token')).toBe('invalid')
-    tokens.verifyTokenDetailed.mockReturnValueOnce({ ok: false, reason: 'expired' })
-    expect(await confirmCancelByToken('token')).toBe('started')
     expect(db.rpc).not.toHaveBeenCalled()
   })
 

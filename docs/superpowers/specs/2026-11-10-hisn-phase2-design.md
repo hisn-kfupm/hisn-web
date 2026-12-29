@@ -328,7 +328,7 @@ Seat counts and waitlist position are fetched per request.
 
 - **Register:** one click → inline success → confirmation email (event details, meeting link if online, `.ics`, signed cancel link).
 - **Join waitlist** (only when the event has a capacity and is full): one click → «أنت رقم N» → waitlist email with a signed "leave waitlist" link. No meeting link.
-- **Promotion:** whenever a seat frees (a cancellation, or the admin raising capacity), the earliest waitlisted person is promoted to registered in the same database transaction, and gets a "you have a seat" email identical in content to a confirmation. Promotion happens only while `now < registration_closes_at`; after that, freed seats stay empty.
+- **Promotion:** whenever a seat frees (a cancellation, or the admin raising capacity), the earliest waitlisted person is promoted to registered in the same database transaction, and gets a "you have a seat" email identical in content to a confirmation. Promotion happens only while `now < registration_closes_at`; after that, freed seats stay empty. If registration opens again (the closing time moved later, or a cancelled event published again), those seats go to the waitlist first, in the same update, before anyone new can register.
 - **Cancel / leave from the site:** event page or `/account`, with a confirm dialog → confirmation email.
 - **Cancel / leave from email:** link opens `/[locale]/registrations/cancel` (the email's language), which states what will be cancelled and shows one confirm button (HR-5). Valid until the event starts.
 - Re-registering or re-joining after cancelling is allowed; the person goes to the end of the waitlist if the event is full.
@@ -469,7 +469,7 @@ Postgres functions in `hisn-prod`, `SECURITY DEFINER`, using `auth.uid()`. Each 
 
 - HMAC-SHA256 with the environment's secret.
 - Unsubscribe: `{kind: "unsub", sub: normalized email}`, no expiry.
-- Cancel: `{kind: "cancel", sub: registration id, ver: registration_version, exp: event start}` (registrations and waitlist places). A token whose `ver` no longer matches the row does nothing.
+- Cancel: `{kind: "cancel", sub: registration id, ver: registration_version}` (registrations and waitlist places), no expiry: it works until the event starts, by the event's start as it is now, so a link already sent follows an event that moves. A token whose `ver` no longer matches the row does nothing.
 - Check-in (door QR): `{kind: "checkin", sub: registration id, ver: registration_version}`, no expiry; the database checks the event's time.
 - Online QR screen: `{kind: "event_qr", sub: event id}`, no expiry; the page checks the event's time.
 - Remembered scan (httpOnly cookie, 15 minutes): `{kind: "attend_pass", sub: event id, exp}`.

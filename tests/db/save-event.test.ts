@@ -115,6 +115,76 @@ describe('saveEvent (as the seed admin)', () => {
     expect(await statusOf(id, c.id)).toBe('registered')
   })
 
+  /* Registration closed with a seat free and someone waiting, then opened again by moving its closing time later */
+  const closed = async (capacity: number) => {
+    const id = await event({ capacity })
+    const people = await Promise.all([createUser(), createUser(), createUser(), createUser()])
+    await db.query("update events set registration_closes_at = date_trunc('minute', now() - interval '1 hour') where id = $1", [id])
+    return { id, people }
+  }
+  const reopen = async (id: number) => {
+    const input = await inputFor(id)
+    return { ...input, registrationClosesAtLocal: input.startsAtLocal }
+  }
+
+  it('moving the closing time later gives the free seats to the people waiting, in order, before anyone new', async () => {
+    const { id, people } = await closed(2)
+    const [seated, first, second, newcomer] = people
+    await addRegistration(seated.id, id)
+    await addRegistration(first.id, id, 'waitlisted')
+    await addRegistration(second.id, id, 'waitlisted')
+    expect(await saveEvent(await reopen(id))).toEqual({ ok: true, id })
+    expect(await statusOf(id, first.id)).toBe('registered')
+    expect(await statusOf(id, second.id)).toBe('waitlisted')
+    expect((await clientAs(newcomer).rpc('register_for_event', { p_event_id: id })).data).toBe('full')
+    // told like any other promotion
+    const { rows } = await db.query("select kind, email from email_deliveries where event_id = $1 and kind = 'promoted'", [id])
+    expect(rows).toEqual([{ kind: 'promoted', email: first.email }])
+  })
+
+  it('a newcomer registering while the closing time is being saved waits for it, then finds the seat taken', async () => {
+    const { id, people } = await closed(1)
+    const [, waiting, newcomer] = people
+    await addRegistration(waiting.id, id, 'waitlisted')
+    const saving = await pgAdmin()
+    try {
+      await saving.query('begin')
+      await saving.query('update events set registration_closes_at = starts_at where id = $1', [id])
+      let answered = false
+      const register = Promise.resolve(clientAs(newcomer).rpc('register_for_event', { p_event_id: id })).then((answer) => {
+        answered = true
+        return answer.data
+      })
+      await new Promise((resolve) => setTimeout(resolve, 500))
+      expect(answered).toBe(false)
+      await saving.query('commit')
+      expect(await register).toBe('full')
+      expect(await statusOf(id, waiting.id)).toBe('registered')
+    } finally {
+      await saving.end()
+    }
+  })
+
+  it('opening registration again while lowering the capacity promotes up to the new capacity only', async () => {
+    const { id, people } = await closed(3)
+    const [a, b, c] = people
+    await addRegistration(a.id, id)
+    await addRegistration(b.id, id)
+    await addRegistration(c.id, id, 'waitlisted')
+    expect(await saveEvent({ ...(await reopen(id)), capacity: 2 })).toEqual({ ok: true, id })
+    expect(await statusOf(id, c.id)).toBe('waitlisted')
+  })
+
+  it('opening registration again while raising the capacity fills the new seats too', async () => {
+    const { id, people } = await closed(1)
+    const [a, b, c] = people
+    await addRegistration(a.id, id)
+    await addRegistration(b.id, id, 'waitlisted')
+    await addRegistration(c.id, id, 'waitlisted')
+    expect(await saveEvent({ ...(await reopen(id)), capacity: 3 })).toEqual({ ok: true, id })
+    expect([await statusOf(id, b.id), await statusOf(id, c.id)]).toEqual(['registered', 'registered'])
+  })
+
   it('lowering the capacity below the registered people warns and keeps everyone registered', async () => {
     const id = await event({ capacity: 3 })
     const people = await Promise.all([createUser(), createUser(), createUser()])

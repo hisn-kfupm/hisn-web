@@ -37,6 +37,16 @@ describe('isMissingPage', () => {
     expect(await isMissingPage('/events/9001', exists)).toBe(false)
   })
 
+  // the database refuses a number past bigint, and the page answered 500: such an address never reaches it
+  it('flags an event number too long to be an id without asking the database', async () => {
+    const lookup = vi.fn(async () => true)
+    for (const id of ['99999999999999999999', '9223372036854775808', '9'.repeat(400)]) {
+      expect(await isMissingPage(`/ar/events/${id}`, lookup), id).toBe(true)
+      expect(await isMissingAttendance(new URL(`/ar/events/${id}/attend`, 'http://localhost'), { onlineEventExists: lookup, screenWorks: async () => true }), id).toBe(true)
+    }
+    expect(lookup).not.toHaveBeenCalled()
+  })
+
   it('reads the /ar and /en paths the pages move to as well', async () => {
     expect(await isMissingPage('/en/departments/nope', exists)).toBe(true)
     expect(await isMissingPage('/ar/events/999999', exists)).toBe(true)
@@ -76,7 +86,7 @@ describe('proxy', () => {
 
   // Unprefixed paths are redirected to /ar first (D2-4, tests/unit/proxy.test.ts), so these carry a locale.
   it('rewrites a missing page to the 404 page in its own language, before it renders', async () => {
-    for (const p of ['/ar/departments/nope', '/ar/events/abc']) {
+    for (const p of ['/ar/departments/nope', '/ar/events/abc', '/ar/events/99999999999999999999']) {
       expect((await run(p)).headers.get('x-middleware-rewrite'), p).toBe('http://localhost/ar/_not-found-page')
     }
     for (const p of ['/en/events/999999', `/en/events/${STAND_IN_IDS.draft}`, '/en/departments/nope']) {

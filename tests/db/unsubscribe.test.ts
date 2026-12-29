@@ -168,7 +168,7 @@ describe('the one-click endpoint, more', () => {
 
   it('no token, or a cancel link’s token, is 400', async () => {
     expect((await oneClick(null)).status).toBe(400)
-    const cancel = signToken({ kind: 'cancel', sub: '1', ver: 1, exp: Math.floor(Date.now() / 1000) + 3600 })
+    const cancel = signToken({ kind: 'cancel', sub: '1', ver: 1 })
     expect((await oneClick(cancel)).status).toBe(400)
   })
 
@@ -216,7 +216,7 @@ describe('confirmUnsubscribe, more', () => {
   it('a bad token, or an argument that is not a string, is invalid and writes nothing', async () => {
     const email = fresh('bad')
     const token = tokenFor(email)
-    for (const bad of [token.slice(0, -1), signToken({ kind: 'cancel', sub: '1', ver: 1, exp: Math.floor(Date.now() / 1000) + 3600 }), '', 42, null]) {
+    for (const bad of [token.slice(0, -1), signToken({ kind: 'cancel', sub: '1', ver: 1 }), '', 42, null]) {
       expect(await confirmUnsubscribe(bad as string)).toBe('invalid')
     }
     expect(await rowsFor(email)).toStrictEqual([])
@@ -239,7 +239,7 @@ describe('what the page shows', () => {
   })
 
   it('a bad token: the invalid message, and no form', async () => {
-    for (const bad of [tokenFor(fresh('bad')).slice(0, -1), signToken({ kind: 'cancel', sub: '1', ver: 1, exp: Math.floor(Date.now() / 1000) + 3600 }), '']) {
+    for (const bad of [tokenFor(fresh('bad')).slice(0, -1), signToken({ kind: 'cancel', sub: '1', ver: 1 }), '']) {
       const out = await page('en', { t: bad })
       expect(out).toContain(html(t('en', 'unsub.invalid')))
       expect(out).not.toContain('<form')
