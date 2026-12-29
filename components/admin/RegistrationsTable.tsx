@@ -53,6 +53,8 @@ const ANSWER: Record<Answer, { ok: boolean; key: StringKey }> = {
   not_marked: { ok: true, key: 'admin.registrations.result.notMarked' },
   not_registered: { ok: false, key: 'admin.registrations.result.notRegistered' },
   not_open: { ok: false, key: 'admin.registrations.result.notOpen' },
+  // only a volunteer gets it
+  own: { ok: false, key: 'admin.registrations.result.own' },
   not_found: { ok: false, key: 'admin.registrations.result.notFound' },
 }
 const FAILED = { ok: false, key: 'admin.registrations.result.failed' } as const

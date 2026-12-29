@@ -434,7 +434,7 @@ Volunteers who mark attendance at an event. Arabic only.
 
 - **Adding:** an admin adds a volunteer by email on `/admin/door-team`, and removes them there. The volunteer needs an account with a completed profile first, so a mistyped address is refused. Removal takes effect on the volunteer's next request.
 - **What they see:** today's published events (title, time, format, place), the door scanner, and a search by name inside one event, from two letters up and 20 names at most. "Today" is the day in Riyadh, or while the event's check-in is open, so an evening event goes on after midnight.
-- **What they can do:** mark attended and undo, by the same rules as the admin (§7.12), and only at those events.
+- **What they can do:** mark attended and undo, by the same rules as the admin (§7.12), and only at those events. Never their own registration: another volunteer or an admin marks it.
 - **What they never see:** emails or any other profile field, the registrations list, exports, other days' events, drafts, settings, or talent data.
 - **Enforced in the database:** a volunteer has no read policy on any table. The functions in §8.4 are all they have, and each checks the caller itself. Being in the team makes nobody an admin (HR-4).
 
@@ -481,9 +481,9 @@ Postgres functions in `hisn-prod`, `SECURITY DEFINER`, using `auth.uid()`. Each 
 | `promote_waitlist(event_id)` | internal | promoted registration ids |
 | `seats_left(event_id)` | anon, authenticated | int or null |
 | `waitlist_position(event_id)` | authenticated | int or null |
-| `check_in(registration_id, version, event_id)` | authenticated, admin or door team checked inside | `checked_in` / `already` / `wrong_event` / `not_registered` / `not_open` / `not_found` |
-| `mark_attended(registration_id)` | authenticated, admin or door team checked inside | `marked` / `already` / `not_registered` / `not_open` / `not_found` |
-| `unmark_attended(registration_id)` | authenticated, admin or door team checked inside | `unmarked` / `not_marked` / `not_open` (a volunteer, not today's event) / `not_found` |
+| `check_in(registration_id, version, event_id)` | authenticated, admin or door team checked inside | `checked_in` / `already` / `wrong_event` / `not_registered` / `not_open` / `not_found` / `own` (a volunteer's own registration). For a volunteer, an event that isn't today's is always `not_open`, before the registration is looked at |
+| `mark_attended(registration_id)` | authenticated, admin or door team checked inside | `marked` / `already` / `not_registered` / `not_open` / `not_found` / `own` |
+| `unmark_attended(registration_id)` | authenticated, admin or door team checked inside | `unmarked` / `not_marked` / `not_open` (a volunteer, not today's event) / `not_found` / `own` |
 | `works_door()` | authenticated | boolean, for the caller: an admin or a volunteer |
 | `door_events()` | authenticated, admin or door team checked inside | today's events: id, title, times, format, place |
 | `door_search(event_id, name)` | authenticated, admin or door team checked inside | registration id, name, attended; 20 at most |
@@ -878,7 +878,7 @@ Saudi Arabia has no daylight saving time.
 - Every promotion and registration inserts a queued delivery in the same transaction.
 - Admin cannot read `talent_submission_log`.
 - Attendance: only registered people can be marked; someone who is neither an admin nor a volunteer can't mark anyone, themselves included; cancelling clears the mark; an old-version QR is refused; the time windows hold.
-- Door team: a volunteer reads no table, only today's events and names; can't mark at another day's event, add volunteers, or act once removed.
+- Door team: a volunteer reads no table, only today's events and names; can't mark at another day's event or learn who is registered there, mark or undo their own registration, add volunteers, or act once removed.
 - CV bucket: the site's key can upload a PDF, and cannot read, list, replace or delete.
 - Talent email: one per person; none after submitting or withdrawing; sent to an announcements unsubscriber; not to a bounced or complaining address.
 - `signups`: no direct insert; `newsletter_signup` rejects malformed emails; case-only duplicate rejected.

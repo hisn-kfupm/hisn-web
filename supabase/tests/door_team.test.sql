@@ -2,7 +2,7 @@
 -- name, and mark or undo attendance there. Everything else stays closed to them, in the database itself.
 -- now() is fixed for the whole transaction; "today" is the day in Riyadh. tests.create_event's events last two hours.
 begin;
-select plan(74);
+select plan(95);
 
 do $$
 declare
@@ -149,6 +149,50 @@ select is(public.unmark_attended(current_setting('t.yesterday_a')::bigint), 'not
 select is_empty($$select * from public.door_checked_in(current_setting('t.yesterday_a')::bigint)$$, 'or see');
 select tests.login_as(current_setting('t.admin')::uuid);
 select is(public.unmark_attended(current_setting('t.yesterday_a')::bigint), 'unmarked', 'the admin can');
+
+-- An event that isn't today's gets one answer, whatever the registration: trying ids tells nothing about other days
+select tests.login_as(current_setting('t.vol')::uuid);
+select is(public.check_in(current_setting('t.yesterday_a')::bigint, 1, current_setting('t.tomorrow')::bigint), 'not_open', 'other days: a registration of another event');
+select is(public.check_in(current_setting('t.now_a')::bigint, 1, current_setting('t.yesterday')::bigint), 'not_open', 'a registration of today''s event');
+select is(public.check_in(999999999, 1, current_setting('t.yesterday')::bigint), 'not_open', 'no registration at all');
+select is(public.check_in(current_setting('t.now_a')::bigint, 1, current_setting('t.draft')::bigint), 'not_open', 'a draft');
+select is(public.check_in(current_setting('t.now_a')::bigint, 1, 999999999), 'not_open', 'no such event');
+select is(public.check_in(current_setting('t.now_a')::bigint, 1, null), 'not_open', 'nor null');
+select is(public.check_in(999999999, 1, current_setting('t.now')::bigint), 'not_found', 'at today''s event an unknown code is still not found');
+select tests.login_as(current_setting('t.admin')::uuid);
+select is(public.check_in(current_setting('t.yesterday_a')::bigint, 1, current_setting('t.tomorrow')::bigint), 'wrong_event', 'the admin still hears of the wrong event');
+select is(public.check_in(999999999, 1, current_setting('t.yesterday')::bigint), 'not_found', 'and of an unknown code');
+
+-- Their own registration: another volunteer or an admin marks it --------------------------------------------------------------
+select tests.logout();
+do $$
+begin
+  perform set_config('t.vol2', tests.create_user('vol2@door.test')::text, true);
+  perform set_config('t.now_vol2', tests.add_registration(current_setting('t.vol2')::uuid, current_setting('t.now')::bigint)::text, true);
+  perform set_config('t.online_vol2', tests.add_registration(current_setting('t.vol2')::uuid, current_setting('t.online')::bigint)::text, true);
+  perform set_config('t.now_admin', tests.add_registration(current_setting('t.admin')::uuid, current_setting('t.now')::bigint)::text, true);
+end
+$$;
+create function pg_temp.via(p_registration text) returns text language sql security definer as $$
+  select attended_via from public.registrations where id = current_setting('t.' || p_registration)::bigint
+$$;
+select tests.login_as(current_setting('t.admin')::uuid);
+select is(public.add_door_volunteer('vol2@door.test'), 'added', 'a volunteer who is registered too');
+select tests.login_as(current_setting('t.vol2')::uuid);
+select is(public.mark_attended(current_setting('t.now_vol2')::bigint), 'own', 'can''t mark themselves');
+select is(public.mark_attended(current_setting('t.online_vol2')::bigint), 'own', 'nor at an online event');
+select is(public.check_in(current_setting('t.now_vol2')::bigint, 1, current_setting('t.now')::bigint), 'own', 'nor scan their own code');
+select is(pg_temp.via('now_vol2'), null, 'and nothing is saved');
+select is(public.unmark_attended(current_setting('t.now_vol2')::bigint), 'own', 'nor undo, before a mark');
+select tests.login_as(current_setting('t.vol')::uuid);
+select is(public.mark_attended(current_setting('t.now_vol2')::bigint), 'marked', 'another volunteer marks them');
+select tests.login_as(current_setting('t.vol2')::uuid);
+select is(public.unmark_attended(current_setting('t.now_vol2')::bigint), 'own', 'they can''t undo it');
+select is(pg_temp.via('now_vol2'), 'manual', 'and the mark stays');
+select is(public.mark_attended(current_setting('t.now_a')::bigint), 'marked', 'they still mark everyone else');
+select tests.login_as(current_setting('t.admin')::uuid);
+select is(public.mark_attended(current_setting('t.now_admin')::bigint), 'marked', 'the admin''s own mark is as before');
+select is(public.unmark_attended(current_setting('t.now_admin')::bigint), 'unmarked', 'and its undo');
 
 -- Everything else stays closed to the volunteer ------------------------------------------------------------------------------
 select tests.login_as(current_setting('t.vol')::uuid);

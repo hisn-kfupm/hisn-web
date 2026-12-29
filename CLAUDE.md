@@ -46,7 +46,7 @@ Write the task's listed tests → run them and see them fail → implement → r
 - **HR-9:** the talent form opens only for people marked as attended (`has_attended()`), checked on the server. No email-domain check.
 - **Attendance** (spec §7.12): door QR, online QR + 8-digit code, manual mark. `check_in_online` is `service_role` only. A wrong code changes nothing.
 - **Door team** (spec §7.13): volunteers have no read policy on any table, only the `door_*`/`check_in`/`mark_attended`/`unmark_attended` functions,
-  which check `works_door()` themselves. Names of today's events only: never emails. Every page and action under `app/door/` calls `requireDoor()` first.
+  which check `works_door()` themselves. Names of today's events only: never emails. They can't mark or undo their own registration. Every page and action under `app/door/` calls `requireDoor()` first.
 - **HR-5:** signed links act only on POST; GET renders a confirm page.
 - **HR-8:** the talent form opens only when `TALENT_FORM_OPEN=true`, and only with final consent text in both languages
   (`v1.ar.md` is binding; `v1.en.md` is its translation and says the Arabic prevails). It is `true` in production and stays so.

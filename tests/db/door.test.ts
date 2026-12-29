@@ -137,6 +137,25 @@ describe('a volunteer', () => {
     expect(await mark(later.registration)).toBe('manual')
   })
 
+  it('hears the same about any code at an event that isn’t today’s, so nothing about who is registered there', async () => {
+    for (const registration of [later.registration, today.registration, 999_999_999]) {
+      expect(await door.checkIn(later.event, codeOf(registration)), String(registration)).toEqual({ result: 'not_open' })
+    }
+  })
+
+  it('can’t mark or undo their own registration, by hand or by scanning', async () => {
+    const own = await addRegistration(volunteer.id, today.event)
+    expect(await door.markAttended(own)).toEqual({ result: 'own' })
+    expect(await door.checkIn(today.event, codeOf(own))).toEqual({ result: 'own' })
+    expect(await mark(own)).toBeNull()
+    signIn(SEED.admin)
+    expect(await admin.markAttended(own)).toEqual({ result: 'marked' })
+    signIn(volunteer)
+    expect(await door.unmarkAttended(own)).toEqual({ result: 'own' })
+    expect(await mark(own)).toBe('manual')
+    await db.query('delete from registrations where id = $1', [own])
+  })
+
   it('gets no admin page, action or export', async () => {
     await expect(AdminPage()).rejects.toThrow('NEXT_REDIRECT /ar')
     await expect(TeamPage()).rejects.toThrow('NEXT_REDIRECT /ar')

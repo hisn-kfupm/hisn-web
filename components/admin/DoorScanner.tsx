@@ -39,6 +39,7 @@ const ANSWER: Record<Scan['answer']['result'], Look> = {
   not_registered: { key: 'admin.checkin.result.notRegistered', icon: UserX, box: BAD },
   not_open: { key: 'admin.checkin.result.notOpen', icon: Clock, box: BAD },
   not_found: { key: 'admin.checkin.result.notFound', icon: UserX, box: BAD },
+  own: { key: 'admin.checkin.result.own', icon: UserX, box: BAD },
   invalid: { key: 'admin.checkin.result.invalid', icon: CircleX, box: BAD },
   failed: { key: 'admin.checkin.result.failed', icon: WifiOff, box: BAD },
 }
@@ -80,6 +81,12 @@ export function DoorScanner({ eventId, checkIn, list }: Props) {
   const [scan, setScan] = useState<Scan | null>(null)
   const [attempt, setAttempt] = useState(0)
   const [, startTransition] = useTransition()
+  /** The action to call now. It arrives as a new function whenever the server renders the page again (a session refresh), and that must not restart the camera. */
+  const action = useRef(checkIn)
+
+  useEffect(() => {
+    action.current = checkIn
+  }, [checkIn])
 
   useEffect(() => {
     const video = videoRef.current
@@ -107,7 +114,7 @@ export function DoorScanner({ eventId, checkIn, list }: Props) {
         const noAnswer = new Promise<never>((_, reject) => {
           late = setTimeout(() => reject(new Error('no answer')), ANSWER_WITHIN)
         })
-        answer = await Promise.race([checkIn(eventId, code), noAnswer])
+        answer = await Promise.race([action.current(eventId, code), noAnswer])
       } catch (error) {
         // signed out, or no longer allowed here: Next's redirect goes on from inside a transition
         if (!left) startTransition(() => unstable_rethrow(error))
@@ -206,7 +213,7 @@ export function DoorScanner({ eventId, checkIn, list }: Props) {
       window.removeEventListener('pageshow', onShow)
       stop()
     }
-  }, [eventId, checkIn, attempt])
+  }, [eventId, attempt])
 
   const off = camera === 'refused' || camera === 'unavailable'
   const answer = off ? undefined : scan?.answer

@@ -190,7 +190,8 @@ end;
 $$;
 
 -- check_in, mark_attended, unmark_attended: as in A-22, and now for the door team too. A volunteer gets 'not_open' at any
--- event but today's; nothing changes for the admin. ------------------------------------------------------------------------
+-- event but today's, and 'own' for their own registration, which someone else has to mark; nothing changes for the
+-- admin. -------------------------------------------------------------------------------------------------------------------
 
 create or replace function public.check_in(p_registration_id bigint, p_version int, p_event_id bigint)
 returns text
@@ -199,6 +200,8 @@ security definer
 set search_path = public
 as $$
 declare
+  v_admin boolean := public.is_admin();
+  v_user uuid;
   v_event bigint;
   v_event_status text;
   v_format text;
@@ -212,9 +215,17 @@ begin
     raise exception 'forbidden' using errcode = '42501';
   end if;
 
-  -- The checks, in this order; the first that matches is the answer. A registration never moves to another event, so
-  -- its event can be read before the lock.
-  select event_id into v_event from public.registrations where id = p_registration_id;
+  -- A volunteer works at today's events only. Checked before the registration is read: at any other event every code has
+  -- the same answer, so trying ids says nothing about who is registered on other days.
+  if not v_admin and not exists (
+    select 1 from public.events e where e.id = p_event_id and public.is_door_event(e.status, e.starts_at, e.ends_at)
+  ) then
+    return 'not_open';
+  end if;
+
+  -- The checks, in this order; the first that matches is the answer. A registration never moves to another event or
+  -- person, so both can be read before the lock.
+  select event_id, user_id into v_event, v_user from public.registrations where id = p_registration_id;
   if not found then
     return 'not_found';
   end if;
@@ -223,16 +234,15 @@ begin
     return 'wrong_event';
   end if;
 
+  if not v_admin and v_user = auth.uid() then
+    return 'own';
+  end if;
+
   select status, format, starts_at, ends_at
     into v_event_status, v_format, v_starts_at, v_ends_at
     from public.events
    where id = v_event
      for update;
-
-  -- a volunteer works at today's events only
-  if not public.is_admin() and not public.is_door_event(v_event_status, v_starts_at, v_ends_at) then
-    return 'not_open';
-  end if;
 
   -- Read under the lock; the row may have gone (a deleted account) while waiting for it.
   select status, registration_version, attended_at
@@ -268,6 +278,8 @@ security definer
 set search_path = public
 as $$
 declare
+  v_admin boolean := public.is_admin();
+  v_user uuid;
   v_event bigint;
   v_event_status text;
   v_starts_at timestamptz;
@@ -279,16 +291,20 @@ begin
     raise exception 'forbidden' using errcode = '42501';
   end if;
 
-  select event_id into v_event from public.registrations where id = p_registration_id;
+  select event_id, user_id into v_event, v_user from public.registrations where id = p_registration_id;
   if not found then
     return 'not_found';
   end if;
 
   select status, starts_at, ends_at into v_event_status, v_starts_at, v_ends_at from public.events where id = v_event for update;
 
-  -- a volunteer works at today's events only
-  if not public.is_admin() and not public.is_door_event(v_event_status, v_starts_at, v_ends_at) then
+  -- a volunteer works at today's events only, and never on their own registration
+  if not v_admin and not public.is_door_event(v_event_status, v_starts_at, v_ends_at) then
     return 'not_open';
+  end if;
+
+  if not v_admin and v_user = auth.uid() then
+    return 'own';
   end if;
 
   select status, attended_at
@@ -323,6 +339,8 @@ security definer
 set search_path = public
 as $$
 declare
+  v_admin boolean := public.is_admin();
+  v_user uuid;
   v_event bigint;
   v_event_status text;
   v_starts_at timestamptz;
@@ -333,16 +351,20 @@ begin
     raise exception 'forbidden' using errcode = '42501';
   end if;
 
-  select event_id into v_event from public.registrations where id = p_registration_id;
+  select event_id, user_id into v_event, v_user from public.registrations where id = p_registration_id;
   if not found then
     return 'not_found';
   end if;
 
   select status, starts_at, ends_at into v_event_status, v_starts_at, v_ends_at from public.events where id = v_event for update;
 
-  -- a volunteer works at today's events only
-  if not public.is_admin() and not public.is_door_event(v_event_status, v_starts_at, v_ends_at) then
+  -- a volunteer works at today's events only, and never on their own registration
+  if not v_admin and not public.is_door_event(v_event_status, v_starts_at, v_ends_at) then
     return 'not_open';
+  end if;
+
+  if not v_admin and v_user = auth.uid() then
+    return 'own';
   end if;
 
   select attended_at into v_attended_at from public.registrations where id = p_registration_id;

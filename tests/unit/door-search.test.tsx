@@ -73,6 +73,15 @@ describe('DoorSearch', () => {
     expect(button('undoFor', SARA.name)).toBeNull()
   })
 
+  it('their own registration: says someone else has to do it, and changes nothing', async () => {
+    vi.mocked(markAttended).mockResolvedValue({ result: 'own' })
+    const user = await search()
+    await waitFor(() => expect(button('markFor', SARA.name)).not.toBeNull())
+    await user.click(button('markFor', SARA.name)!)
+    expect(await screen.findByText(t('ar', 'admin.registrations.result.own'))).toBeInTheDocument()
+    expect(button('markFor', SARA.name)).not.toBeNull()
+  })
+
   it('someone no longer registered leaves the list', async () => {
     vi.mocked(markAttended).mockResolvedValue({ result: 'not_registered' })
     const user = await search()

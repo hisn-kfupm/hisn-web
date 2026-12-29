@@ -24,6 +24,7 @@ const ANSWER: Record<MarkResult | UnmarkResult, { key: Parameters<typeof t>[1]; 
   not_registered: { key: 'admin.registrations.result.notRegistered', ok: false, now: 'gone' },
   not_found: { key: 'admin.registrations.result.notFound', ok: false, now: 'gone' },
   not_open: { key: 'admin.registrations.result.notOpen', ok: false, now: null },
+  own: { key: 'admin.registrations.result.own', ok: false, now: null },
 }
 
 /**

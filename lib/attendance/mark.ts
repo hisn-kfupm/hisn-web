@@ -10,12 +10,13 @@ import { verifyToken } from '@/lib/tokens/sign'
   event and decides.
 */
 
-export type MarkResult = 'marked' | 'already' | 'not_registered' | 'not_open' | 'not_found'
+/** own: a volunteer's own registration, which someone else has to mark (spec §7.13) */
+export type MarkResult = 'marked' | 'already' | 'not_registered' | 'not_open' | 'not_found' | 'own'
 /** not_open: a volunteer, once the event is no longer today's */
-export type UnmarkResult = 'unmarked' | 'not_marked' | 'not_open' | 'not_found'
+export type UnmarkResult = 'unmarked' | 'not_marked' | 'not_open' | 'not_found' | 'own'
 /** the name and the time of the mark come only with 'checked_in' and 'already' */
 export type CheckInAnswer = {
-  result: 'checked_in' | 'already' | 'wrong_event' | 'not_registered' | 'not_open' | 'not_found' | 'invalid'
+  result: 'checked_in' | 'already' | 'wrong_event' | 'not_registered' | 'not_open' | 'not_found' | 'own' | 'invalid'
   name?: string
   at?: string
 }

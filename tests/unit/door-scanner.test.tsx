@@ -16,7 +16,7 @@ import { formatRiyadh } from '@/lib/time/riyadh'
 
 type Answer = CheckInAnswer
 const checkIn = vi.fn<(eventId: number, scanned: string) => Promise<Answer>>()
-const scanner = () => <DoorScanner eventId={7} checkIn={checkIn} list={{ href: '/the/list', label: 'القائمة' }} />
+const scanner = (action = checkIn) => <DoorScanner eventId={7} checkIn={action} list={{ href: '/the/list', label: 'القائمة' }} />
 
 /** a camera track that can be stopped by the page or ended by the phone */
 class FakeTrack extends EventTarget {
@@ -119,6 +119,38 @@ describe('the camera', () => {
     expect(getUserMedia).toHaveBeenCalledTimes(2)
   })
 
+  // a session refresh renders the page again, and the action arrives as a new function
+  it('keeps running, with its answer, when the page renders again with a new action, which the next code goes to', async () => {
+    const { rerender } = await open()
+    show('a')
+    await run(200)
+    expect(status()).toHaveTextContent(t('ar', 'admin.checkin.result.checkedIn'))
+
+    const next = vi.fn<typeof checkIn>().mockResolvedValue({ result: 'already', name: 'علي' })
+    rerender(scanner(next))
+    await run(1000)
+    expect(getUserMedia).toHaveBeenCalledTimes(1)
+    expect(live()).toBe(1)
+    expect(next).not.toHaveBeenCalled()
+    expect(status()).toHaveTextContent(t('ar', 'admin.checkin.result.checkedIn'))
+
+    show('b')
+    await run(200)
+    expect(next).toHaveBeenCalledExactlyOnceWith(7, 'b')
+    expect(checkIn).toHaveBeenCalledTimes(1)
+  })
+
+  it('shows an answer that arrives after the page rendered again', async () => {
+    let answer = (_: Answer) => {}
+    checkIn.mockImplementation(() => new Promise((resolve) => (answer = resolve)))
+    const { rerender } = await open()
+    show('a')
+    await run(200)
+    rerender(scanner(vi.fn<typeof checkIn>()))
+    await act(async () => answer({ result: 'checked_in', name: 'سارة أحمد' }))
+    expect(status()).toHaveTextContent(t('ar', 'admin.checkin.result.checkedIn'))
+  })
+
   it('is given back when the page is left before the camera has opened', async () => {
     let allow = () => {}
     getUserMedia.mockImplementation(() => new Promise((resolve) => (allow = () => resolve(openCamera()))))
@@ -167,6 +199,7 @@ describe('the answers', () => {
     [{ result: 'wrong_event' }, 'admin.checkin.result.wrongEvent'],
     [{ result: 'not_registered' }, 'admin.checkin.result.notRegistered'],
     [{ result: 'not_open' }, 'admin.checkin.result.notOpen'],
+    [{ result: 'own' }, 'admin.checkin.result.own'],
     [{ result: 'not_found' }, 'admin.checkin.result.notFound'],
     [{ result: 'invalid' }, 'admin.checkin.result.invalid'],
   ])('$result: in words and an icon, inside the live region', async (answer, key) => {
