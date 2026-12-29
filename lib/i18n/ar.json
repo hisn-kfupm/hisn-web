@@ -558,15 +558,11 @@
   "footer.contact": "تواصل معنا",
   "footer.privacy": "سياسة الخصوصية",
   "footer.alerts": "قائمة التنبيهات",
-  "footer.credits": "حقوق الصور",
   "footer.supervision": "بإشراف عمادة شؤون الطلاب",
   "footer.supervision.logo": "شعار عمادة شؤون الطلاب في جامعة الملك فهد للبترول والمعادن",
 
-  "credits.title": "مصادر الصور",
-  "credits.kicker": "حقوق الصور",
+  "credits.title": "حقوق الصور",
   "credits.intro": "صور الموقع الحالية من ويكيميديا كومنز، ونستخدمها وفق تراخيصها إلى أن تتوفر صور حصن الخاصة. عدّلنا مقاساتها وألوانها، وهذه مصادرها ومؤلفوها وتراخيصها.",
-  "credits.author": "المؤلف",
-  "credits.license": "الترخيص",
   "credits.publicDomain": "ملكية عامة",
 
   "hero.accentWord": "لبنة",

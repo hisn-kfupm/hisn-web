@@ -60,7 +60,7 @@ const PLACES: [string, string[]][] = [
   ['Sign-in', ['signin.']],
   ['Profile step and account page', ['profile.']],
   ['Privacy page', ['privacy.']],
-  ['Photo credits page', ['credits.']],
+  ['Privacy page · photo credits', ['credits.']],
   ['Page not found', ['notFound.']],
   ['Error page', ['error.']],
   ['Photo descriptions (read aloud by screen readers)', ['img.']],

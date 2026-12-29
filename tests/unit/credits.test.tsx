@@ -1,19 +1,20 @@
 import { readFileSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
-import { render, within } from '@testing-library/react'
-import CreditsPage from '@/app/[locale]/credits/page'
+import { render, screen, within } from '@testing-library/react'
+import PrivacyPage from '@/app/[locale]/privacy/page'
 import { CreditsList } from '@/components/credits/CreditsList'
 import { Footer } from '@/components/Footer'
 import { CREDITS_FILE, parseCredits } from '@/lib/data/credits'
 import { allImages } from '@/lib/data/images'
 import { t } from '@/lib/i18n/t'
+import { PRIVACY_SECTIONS } from '@/lib/privacy/text'
 
 /** a page's props for one language */
 const inLocale = (locale: 'ar' | 'en') => ({ params: Promise.resolve({ locale }) })
 
 /* CC BY and CC BY-SA ask for the credit to stay with the site: public/images/stand-in/CREDITS.md
-   is linked from the footer through /credits while the stand-in photos are in use. */
+   is shown at the end of the privacy page while the stand-in photos are in use. */
 const SAMPLE = `# Stand-in photographs
 
 Some intro.
@@ -55,45 +56,56 @@ describe('the stand-in photo credits', () => {
     for (const image of allImages) expect(files.has(image.src.split('/').pop() as string)).toBe(true)
   })
 
-  it('list each photo with its author, source and licence, the Latin text isolated', () => {
+  it('list each photo with its source, author and licence, the Latin text isolated', () => {
     const { container } = render(<CreditsList locale="ar" credits={credits} />)
     const rows = container.querySelectorAll<HTMLElement>('[data-credit]')
     expect(rows).toHaveLength(credits.length)
-    const [first] = credits
-    const row = rows[0]
-    expect(within(row).getByRole('link', { name: first.title }).getAttribute('href')).toBe(first.sourceUrl)
-    expect(row.textContent).toContain(first.author)
-    expect(row.querySelector('bdi[lang="en"]')).not.toBeNull()
-    // the thumbnail says what the photo shows, since a Commons title often doesn't
-    const image = allImages.find((i) => i.src.endsWith(`/${first.file}`)) as (typeof allImages)[number]
-    expect(row.querySelector('img')?.getAttribute('alt')).toBe(t('ar', image.alt))
-    expect(t('ar', image.alt)).not.toBe('')
-    // a licence with a deed links to it; public domain is the Arabic label, not the raw English cell
-    const deed = credits.findIndex((c) => c.licenseUrl)
-    expect(within(rows[deed]).getByRole('link', { name: credits[deed].license }).getAttribute('href')).toBe(credits[deed].licenseUrl)
-    const pd = credits.findIndex((c) => !c.licenseUrl)
-    expect(rows[pd].textContent).toContain(t('ar', 'credits.publicDomain'))
-    expect(rows[pd].textContent).not.toContain(credits[pd].license)
+    credits.forEach((credit, i) => {
+      expect(within(rows[i]).getByRole('link', { name: credit.title })).toHaveAttribute('href', credit.sourceUrl)
+      expect([...rows[i].querySelectorAll('bdi[lang="en"]')].map((bdi) => bdi.textContent)).toContain(credit.author)
+      // a licence with a deed links to it; public domain is the Arabic label, not the raw English cell
+      if (credit.licenseUrl) {
+        expect(within(rows[i]).getByRole('link', { name: credit.license })).toHaveAttribute('href', credit.licenseUrl)
+      } else {
+        expect(rows[i].textContent).toContain(t('ar', 'credits.publicDomain'))
+        expect(rows[i].textContent).not.toContain(credit.license)
+      }
+    })
   })
 
-  it('make up a static page with one heading, the trail home and the intro', async () => {
-    const { container } = render(await CreditsPage(inLocale('ar')))
-    const headings = container.querySelectorAll('h1')
-    expect(headings).toHaveLength(1)
-    expect(headings[0].textContent).toBe(t('ar', 'credits.title'))
-    expect(within(container).getByRole('link', { name: t('ar', 'crumbs.home') }).getAttribute('href')).toBe('/ar')
-    expect(container.textContent).toContain(t('ar', 'credits.intro'))
+  it('are small, plain text: no thumbnails', () => {
+    const { container } = render(<CreditsList locale="ar" credits={credits} />)
+    expect(container.querySelector('img')).toBeNull()
+    expect(container.querySelector('ul')).toHaveClass('text-small')
+  })
+})
+
+describe('the credits on the privacy page', () => {
+  const credits = parseCredits(readFileSync(join(process.cwd(), CREDITS_FILE), 'utf8'))
+
+  it('are its last section, «حقوق الصور», with the intro and every photo', async () => {
+    const { container } = render(await PrivacyPage(inLocale('ar')))
+    const last = [...container.querySelectorAll('section')].at(-1)!
+    expect(last).toHaveAttribute('id', 'privacy-credits')
+    expect(within(last).getByRole('heading', { level: 2 })).toHaveTextContent(/^حقوق الصور$/)
+    expect(last).toHaveTextContent(t('ar', 'credits.intro'))
+    expect(last.querySelectorAll('[data-credit]')).toHaveLength(credits.length)
     expect(container.querySelectorAll('[data-credit]')).toHaveLength(credits.length)
+  })
+
+  it.each(['ar', 'en'] as const)('are not in its contents menu (%s)', async (locale) => {
+    render(await PrivacyPage(inLocale(locale)))
+    const index = screen.getByRole('navigation', { name: t(locale, 'privacy.index') })
+    expect(index.querySelectorAll('a')).toHaveLength(PRIVACY_SECTIONS.length)
+    expect(index.querySelector('a[href="#privacy-credits"]')).toBeNull()
+    expect(index).not.toHaveTextContent(t(locale, 'credits.title'))
   })
 })
 
 describe('Footer', () => {
-  it('links to the photo credits once, last in the footer and outside its menu (the licences ask for attribution)', () => {
-    const { container } = render(<Footer locale="ar" />)
-    const links = [...container.querySelectorAll('a')]
-    expect(links.filter((a) => a.getAttribute('href') === '/ar/credits')).toHaveLength(1)
-    expect(links.at(-1)).toHaveTextContent(/^حقوق الصور$/)
-    expect(links.at(-1)).toHaveAttribute('href', '/ar/credits')
-    expect(within(container).getByRole('navigation').querySelector('a[href="/ar/credits"]')).toBeNull()
+  it.each(['ar', 'en'] as const)('has no link to the photo credits (%s)', (locale) => {
+    const { container } = render(<Footer locale={locale} />)
+    expect(container.querySelector('a[href*="credits"]')).toBeNull()
+    expect(container).not.toHaveTextContent(t(locale, 'credits.title'))
   })
 })

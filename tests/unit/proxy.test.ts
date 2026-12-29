@@ -49,6 +49,23 @@ describe('locale redirect', () => {
   })
 })
 
+/* the photo credits had their own page; they are now the last section of the privacy page */
+describe('the old photo credits page', () => {
+  it.each(['ar', 'en'])('redirects for good to the credits on the privacy page (/%s)', async (locale) => {
+    const res = await run(`/${locale}/credits`)
+    expect(res.status).toBe(308)
+    expect(location(res)).toBe(`http://localhost/${locale}/privacy#privacy-credits`)
+  })
+
+  it('is reached from the address without a language too', async () => {
+    expect(location(await run('/credits'))).toBe('http://localhost/ar/credits')
+  })
+
+  it('takes no other address with it', async () => {
+    for (const p of ['/ar/privacy', '/ar/credits/x', '/ar/events/credits']) expect(location(await run(p)), p).toBeNull()
+  })
+})
+
 describe("PR #9's temporary redirects", () => {
   it('are gone from next.config', async () => {
     expect((await nextConfig.redirects?.()) ?? []).toEqual([])

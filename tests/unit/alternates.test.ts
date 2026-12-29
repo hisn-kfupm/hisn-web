@@ -46,7 +46,6 @@ const PAGES: [string, () => Promise<Page>, Record<string, string>, string][] = [
   ['library', () => import('@/app/[locale]/library/page'), {}, '/library'],
   ['talent page', () => import('@/app/[locale]/talent/page'), {}, '/talent'],
   ['privacy page', () => import('@/app/[locale]/privacy/page'), {}, '/privacy'],
-  ['image credits', () => import('@/app/[locale]/credits/page'), {}, '/credits'],
   ['sign-in', () => import('@/app/[locale]/sign-in/page'), {}, '/sign-in'],
   ['account page', () => import('@/app/[locale]/account/page'), {}, '/account'],
 ]

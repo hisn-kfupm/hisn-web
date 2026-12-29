@@ -13,12 +13,13 @@ import { isMissingAttendance, isMissingPage, notFoundPath } from '@/lib/routing/
      /admin, /door, /api, /_next and public files (the last segment has a '.') keep their address.
      A language the site hides (SITE_LOCALES) goes to the same Arabic page. The redirect is temporary (307), so
      browsers don't remember it once English is shown.
-  2. Real 404s for department and event pages that don't exist (dev-1 D1-9 and D1-11), and for attendance pages
+  2. The old photo credits page (/ar/credits) goes for good to the credits at the end of the privacy page.
+  3. Real 404s for department and event pages that don't exist (dev-1 D1-9 and D1-11), and for attendance pages
      and QR screens that don't (A-26). A page under
      Cache Components starts its 200 response before notFound() can run, so this answers first: a
      missing page is rewritten to a path with no page, which is served as the 404 page in the
      address's language with a 404 status, while the address bar keeps the requested URL.
-  3. The @supabase/ssr session refresh, on everything that passes through.
+  4. The @supabase/ssr session refresh, on everything that passes through.
 */
 
 const NO_LOCALE = new Set(['admin', 'door', 'api', '_next'])
@@ -35,6 +36,16 @@ function localeRedirect(request: NextRequest): URL | null {
   if (isLocale(segments[1]) || NO_LOCALE.has(segments[1]) || segments[segments.length - 1].includes('.')) return null
   const url = request.nextUrl.clone()
   url.pathname = pathname === '/' ? `/${DEFAULT_LOCALE}` : `/${DEFAULT_LOCALE}${pathname}`
+  return url
+}
+
+/** where the old photo credits page moved, or null for any other path; localeRedirect has run, so the path has a locale */
+function creditsRedirect(request: NextRequest): URL | null {
+  const [, locale, ...rest] = request.nextUrl.pathname.split('/')
+  if (!isLocale(locale) || rest.join('/') !== 'credits') return null
+  const url = request.nextUrl.clone()
+  url.pathname = `/${locale}/privacy`
+  url.hash = 'privacy-credits'
   return url
 }
 
@@ -73,6 +84,8 @@ async function screenWorks(token: string | null): Promise<boolean> {
 export async function proxy(request: NextRequest) {
   const arabic = localeRedirect(request)
   if (arabic) return NextResponse.redirect(arabic)
+  const credits = creditsRedirect(request)
+  if (credits) return NextResponse.redirect(credits, 308)
   if ((await isMissingPage(request.nextUrl.pathname, eventExists)) || (await isMissingAttendance(request.nextUrl, { onlineEventExists, screenWorks }))) {
     return NextResponse.rewrite(new URL(notFoundPath(request.nextUrl.pathname), request.url))
   }

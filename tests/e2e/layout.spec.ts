@@ -31,3 +31,20 @@ for (const width of [320, 390]) {
     expect(outside).toBe(0)
   })
 }
+
+for (const width of [320, 1280]) {
+  test(`the old photo credits address opens the end of the privacy page, which fits ${width} px`, async ({ page }) => {
+    await page.setViewportSize({ width, height: 844 })
+    await page.goto('/credits')
+    await expect(page).toHaveURL((url) => url.pathname === '/ar/privacy' && url.hash === '#privacy-credits')
+    const credits = page.locator('#privacy-credits').filter({ visible: true })
+    await expect(credits.getByRole('heading', { name: 'حقوق الصور' })).toBeInViewport()
+    const outside = await credits.evaluate((el) =>
+      [...el.querySelectorAll('p, li, a')].filter((x) => {
+        const box = x.getBoundingClientRect()
+        return box.left < 0 || box.right > innerWidth
+      }).length,
+    )
+    expect(outside).toBe(0)
+  })
+}
