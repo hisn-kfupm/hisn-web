@@ -29,7 +29,8 @@ export function TalentBand({ locale, className, cta }: { locale: Locale; classNa
     <section data-testid="talent" aria-labelledby="talent-title" className={`bg-page pb-14 lg:pb-20 ${className ?? ''}`}>
       <div className="wrap grid lg:grid-cols-2">
         <div className="relative aspect-video lg:aspect-auto">
-          <Photo image={photo} alt={t(locale, photo.alt)} ratio="16/9" sizes="(min-width: 1024px) 600px, 100vw" className="photo-fill" />
+          {/* size-full: on desktop the photo is as tall as the block, whatever its own ratio; cropped to that height, it is drawn wider than its half */}
+          <Photo image={photo} alt={t(locale, photo.alt)} ratio="16/9" sizes="(min-width: 1024px) 860px, 100vw" className="photo-fill size-full" />
         </div>
         <div className="on-dark flex flex-col items-start justify-center bg-deep px-6 py-9 text-on-dark sm:px-10 lg:px-14 lg:py-14">
           <p className="mb-4 flex items-center gap-3 text-label text-mint-200">

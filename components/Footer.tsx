@@ -1,6 +1,7 @@
 import Link from 'next/link'
 import { Logo } from '@/components/brand/Logo'
 import { SectionMarks } from '@/components/brand/SectionMarks'
+import { StudentAffairsLogo } from '@/components/brand/StudentAffairsLogo'
 import { Bdi } from '@/components/Bdi'
 import { primaryNav } from '@/components/nav-items'
 import { CONTACT_EMAIL } from '@/lib/config/contact'
@@ -19,8 +20,8 @@ const QUOTES = [
 
 /**
  * Site footer (dev-1 D1-5, revision 04 §4.7): compact and in normal flow. Crenellations on its top
- * edge, the approved closing line (large, not giant), the links and the contact, then the logo and
- * the university. D1-6 adds <NewsletterForm/> in its slot.
+ * edge, the approved closing line (large, not giant), the links and the contact, then the logo,
+ * the university and the deanship that supervises Hisn. D1-6 adds <NewsletterForm/> in its slot.
  */
 export function Footer({ locale }: { locale: Locale }) {
   const closing = t(locale, 'brand.closing')
@@ -72,6 +73,10 @@ export function Footer({ locale }: { locale: Locale }) {
               <SectionMarks />
               {t(locale, 'brand.university')}
             </p>
+          </div>
+          <div className="flex flex-wrap items-center gap-x-4 gap-y-2">
+            <p className="text-label">{t(locale, 'footer.supervision')}</p>
+            <StudentAffairsLogo locale={locale} tone="reversed" height={38} />
           </div>
           <p className="flex min-h-11 flex-wrap items-center gap-x-2">
             <span>{t(locale, 'footer.contact')}</span>
