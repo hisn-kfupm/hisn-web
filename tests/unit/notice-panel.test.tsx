@@ -26,7 +26,7 @@ const PREVIEW = {
 }
 
 /** continueAction's answer: this call's numbers, and where the notice stands on the server after it */
-const answer = (sent: number, failed: number, remaining: number, progress: { total: number; sent: number; failed: number; queued: number }) => ({ sent, failed, remaining, progress })
+const answer = (sent: number, failed: number, remaining: number, progress: { total: number; sent: number; failed: number; queued: number; unsure?: number; outdated?: number }) => ({ sent, failed, remaining, progress })
 
 const button = (key: Parameters<typeof t>[1]) => screen.getByRole('button', { name: t('ar', key) })
 const progressText = (sent: number, total: number) => t('ar', 'admin.progress', { sent: fmtNum(sent, 'ar'), total: fmtNum(total, 'ar') })
@@ -140,6 +140,28 @@ describe('NoticePanel', () => {
     expect(actions.continueAction).toHaveBeenCalledWith(7, 'announcement', true)
     expect(screen.getByText(progressText(3, 3))).toBeInTheDocument()
     expect(screen.queryByRole('button', { name: t('ar', 'admin.notice.resend') })).toBeNull()
+  })
+
+  // review of #85, finding 4
+  it('failures that can’t go again: how many and why, and no resend', () => {
+    for (const kind of ['event_changed', 'event_cancelled', 'announcement'] as const) {
+      const view = render(<NoticePanel eventId={7} kind={kind} canStart={false} progress={{ total: 6, sent: 1, failed: 5, queued: 0, unsure: 3, outdated: 2 }} />)
+      expect(screen.getByText(t('ar', 'admin.emails.unsure', { n: fmtNum(3, 'ar') }))).toBeInTheDocument()
+      expect(screen.getByText(t('ar', `admin.notice.outdated.${kind}`, { n: fmtNum(2, 'ar') }))).toBeInTheDocument()
+      expect(screen.queryByText(/تعذّر إرسال/)).toBeNull()
+      expect(screen.queryByRole('button', { name: t('ar', 'admin.notice.resend') })).toBeNull()
+      view.unmount()
+    }
+  })
+
+  it('some can go again: only those are counted as failed, and sending them ends the run', async () => {
+    actions.continueAction.mockResolvedValue(answer(1, 0, 0, { total: 6, sent: 4, failed: 2, queued: 0, unsure: 2, outdated: 0 }))
+    render(<NoticePanel eventId={7} kind="event_cancelled" canStart={false} progress={{ total: 6, sent: 3, failed: 3, queued: 0, unsure: 2, outdated: 0 }} />)
+    expect(screen.getByText(t('ar', 'admin.notice.failed', { n: fmtNum(1, 'ar') }))).toBeInTheDocument()
+    fireEvent.click(button('admin.notice.resend'))
+    await screen.findByText(t('ar', 'admin.notice.done'))
+    expect(screen.queryByRole('button', { name: t('ar', 'admin.notice.resend') })).toBeNull()
+    expect(screen.getByText(t('ar', 'admin.emails.unsure', { n: fmtNum(2, 'ar') }))).toBeInTheDocument()
   })
 
   it('a refusal is said, and nothing is sent', async () => {

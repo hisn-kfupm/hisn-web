@@ -23,8 +23,9 @@ const send = vi.hoisted(() => ({ sendBatch: vi.fn(), sendEmail: vi.fn() }))
 vi.mock('@/lib/email/send', async (original) => ({ ...(await original<typeof import('@/lib/email/send')>()), sendBatch: send.sendBatch, sendEmail: send.sendEmail }))
 vi.mock('@/lib/monitoring/report', () => ({ reportError: vi.fn() }))
 
-const { cancelAndNotifyAction, continueAction, notifyChangeAction, previewNotice, sendAnnouncementAction } = await import('@/app/admin/actions')
+const { cancelAndNotifyAction, continueAction, notifyChangeAction, previewNotice, resendRegistrationEmails, sendAnnouncementAction } = await import('@/app/admin/actions')
 const { announcementAudience } = await import('@/lib/email/audience')
+const { SendError } = await import('@/lib/email/send')
 
 async function query<T>(sql: string, params: unknown[] = []): Promise<T[]> {
   const db = await pgAdmin()
@@ -164,7 +165,7 @@ describe('notice actions, more', () => {
     await registrant(event, 'registered')
     await registrant(event, 'waitlisted')
     expect(await cancelAndNotifyAction(event)).toStrictEqual({ ok: true, total: 2 })
-    expect(await continueAction(event, 'event_cancelled', false)).toStrictEqual({ sent: 2, failed: 0, remaining: 0, progress: { total: 2, sent: 2, failed: 0, queued: 0 } })
+    expect(await continueAction(event, 'event_cancelled', false)).toStrictEqual({ sent: 2, failed: 0, remaining: 0, progress: { total: 2, sent: 2, failed: 0, queued: 0, unsure: 0, outdated: 0 } })
     expect(await deliveries(event)).toStrictEqual([
       { kind: 'event_cancelled', status: 'sent' },
       { kind: 'event_cancelled', status: 'sent' },
@@ -190,7 +191,7 @@ describe('notice actions, more', () => {
 
   // review fix (1 Dec): a cancelled event published again, and cancelled a second time
   it('published again after its cancellation was sent, then cancelled again: the preview counts only those registered since, and cancel & notify tells them', async () => {
-    const event = await newEvent()
+    const event = await newEvent({ capacity: 1 }) // full: nobody is given a seat when it is published again
     await registrant(event, 'registered')
     await registrant(event, 'waitlisted')
     expect(await cancelAndNotifyAction(event)).toStrictEqual({ ok: true, total: 2 })
@@ -203,6 +204,43 @@ describe('notice actions, more', () => {
     const run = await continueAction(event, 'event_cancelled', false)
     expect(run).toMatchObject({ sent: 1, failed: 0, remaining: 0 })
     expect(send.sendBatch.mock.calls.flatMap(([ms]) => (ms as { to: string }[]).map((m) => m.to))).toStrictEqual([since.email])
+  })
+
+  /** a confirmation that failed three times */
+  async function failedConfirmation(event: number) {
+    const user = await registrant(event, 'registered')
+    await query(
+      `insert into email_deliveries (event_id, registration_id, kind, email, status, attempts, attempted_at)
+       select event_id, id, 'confirmation', $2, 'failed', 3, now() from registrations where event_id = $1 and user_id = $3`,
+      [event, user.email, user.id],
+    )
+    return user
+  }
+
+  it('resendRegistrationEmails sends the event’s failed registration emails once, and answers what is still failed', async () => {
+    const event = await newEvent()
+    const [a, b] = [await failedConfirmation(event), await failedConfirmation(event)]
+    send.sendEmail.mockImplementation(async (m: { to: string }) => {
+      if (m.to === b.email) throw new SendError('Resend: refused', 'validation_error')
+      return { id: 'msg' }
+    })
+    expect(await resendRegistrationEmails(event)).toStrictEqual({ failed: 1, unsure: 0 })
+    send.sendEmail.mockResolvedValue({ id: 'msg' })
+    expect(await resendRegistrationEmails(event)).toStrictEqual({ failed: 0, unsure: 0 })
+    expect(send.sendEmail.mock.calls.map(([m]) => (m as { to: string }).to)).toStrictEqual([a.email, b.email, b.email])
+  })
+
+  it('resendRegistrationEmails is the admin’s only, and takes only an event id', async () => {
+    const event = await newEvent()
+    await failedConfirmation(event)
+    signIn(null)
+    await expect(resendRegistrationEmails(event)).rejects.toThrow('NEXT_REDIRECT /ar/sign-in')
+    signIn(await newUser())
+    await expect(resendRegistrationEmails(event)).rejects.toThrow('NEXT_REDIRECT /ar')
+    signIn(SEED.admin)
+    await expect(resendRegistrationEmails('7' as never)).rejects.toThrow('invalid')
+    expect(send.sendEmail).not.toHaveBeenCalled()
+    expect(await deliveries(event)).toStrictEqual([{ kind: 'confirmation', status: 'failed' }])
   })
 
   it('an input that is not an event id or a notice kind is refused before anything is read', async () => {

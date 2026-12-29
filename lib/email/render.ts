@@ -155,8 +155,8 @@ export async function renderDelivery(d: DeliveryRow): Promise<OutgoingEmail> {
 
   const name: string = profile.full_name_ar
   const event = await loadEvent(registration.event_id, locale, WITH_EVENT_FILE.has(d.kind))
-  // valid until the event starts (spec §8.5); a new registration_version makes older links do nothing
-  const token = signToken({ kind: 'cancel', sub: String(registration.id), ver: registration.registration_version, exp: Math.floor(Date.parse(event.startsAt) / 1000) })
+  // works until the event starts, whenever that is by then (spec §8.5); a new registration_version makes older links do nothing
+  const token = signToken({ kind: 'cancel', sub: String(registration.id), ver: registration.registration_version })
   const cancelUrl = `${site()}/${locale}/registrations/cancel?t=${token}`
 
   const attachments: Attachment[] = []

@@ -5,6 +5,8 @@ vi.mock('server-only', () => ({}))
 const outbox = vi.hoisted(() => ({ flushStale: vi.fn() }))
 const talent = vi.hoisted(() => ({ sendTalentOpen: vi.fn() }))
 vi.mock('@/lib/email/talent-open', () => talent)
+const announce = vi.hoisted(() => ({ retryNotices: vi.fn() }))
+vi.mock('@/lib/email/announce', () => announce)
 const flag = vi.hoisted(() => ({ open: false }))
 vi.mock('@/lib/config/flags', () => ({
   get TALENT_FORM_OPEN() {
@@ -41,6 +43,7 @@ beforeEach(() => {
   flag.open = false
   talent.sendTalentOpen.mockResolvedValue(undefined)
   outbox.flushStale.mockResolvedValue({ sent: 2, failed: 1 })
+  announce.retryNotices.mockResolvedValue(undefined)
 })
 
 afterEach(() => {
@@ -77,6 +80,28 @@ describe('GET /api/cron/flush-email', () => {
     outbox.flushStale.mockRejectedValue(failure)
     expect((await call(GET, 'Bearer local-cron')).status).toBe(500)
     expect(reportError).toHaveBeenCalledWith(failure, { level: 'error', tags: { alert: 'cron' } })
+  })
+})
+
+describe('the notices, after the stale emails', () => {
+  it('are tried again on every run, and only for the cron', async () => {
+    const { GET } = await load()
+    await call(GET)
+    expect(announce.retryNotices).not.toHaveBeenCalled()
+    await call(GET, 'Bearer local-cron')
+    expect(announce.retryNotices).toHaveBeenCalledTimes(1)
+    expect(outbox.flushStale.mock.invocationCallOrder[0]).toBeLessThan(announce.retryNotices.mock.invocationCallOrder[0])
+  })
+
+  it('a failure is reported; the answer stays, and the talent email still goes', async () => {
+    flag.open = true
+    const { GET, reportError } = await load()
+    const failure = new Error('notices down')
+    announce.retryNotices.mockRejectedValue(failure)
+    const response = await call(GET, 'Bearer local-cron')
+    expect(await response.json()).toStrictEqual({ sent: 2, failed: 1 })
+    expect(reportError).toHaveBeenCalledWith(failure, { level: 'error', tags: { alert: 'cron' } })
+    expect(talent.sendTalentOpen).toHaveBeenCalledTimes(1)
   })
 })
 

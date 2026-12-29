@@ -1349,7 +1349,9 @@ export function reportError(err: unknown, opts: { level: 'fatal' | 'error'; tags
   - each developer account has no access to Hisn Prod, Hisn Talent or production env vars (check each member list);
   - run `scripts/export-talent.ts` and open the file in Excel.
 - [ ] Right before the switch: copy the teaser's signups into `hisn-prod` (A-9, `docs/runbooks/A-09-teaser-migration.md`): freeze the old project, count, copy, counts match.
+- [ ] Before the switch: sign-in limits per visitor (`SUPABASE_SECRET_KEY` in Vercel production env, then IP address forwarding in Supabase), following `docs/launch-runbook.md`.
 - [ ] Switch hisn-sa.org following `docs/launch-runbook.md`. Set `SITE_URL=https://hisn-sa.org` in Vercel production env and redeploy.
+- [ ] After that deploy, with English hidden: run `scripts/launch/arabic-sign-in-codes.sql` once on `hisn-prod` (`docs/launch-runbook.md`, Switch step 8). Then an account made in English gets its sign-in code in Arabic.
 - [ ] Both languages: `https://hisn-sa.org/` redirects to `/ar`; `/en` pages read left to right and the language switcher keeps you on the same page; `/admin` stays Arabic.
 - [ ] Send one real announcement to the team, with at least one team account set to English on `/account`: the Arabic and the English versions arrive in the right inboxes. Press Gmail's own unsubscribe button; confirm the row in `email_unsubscribes`.
 - [ ] Update the Resend webhook URL to `https://hisn-sa.org/api/webhooks/resend`; send one email to `bounced@resend.dev` → a `bounce` row appears in `email_unsubscribes`.

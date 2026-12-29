@@ -1,7 +1,9 @@
 import type { EventStatus } from '@/app/admin/actions'
 import { NoticePanel } from '@/components/admin/NoticePanel'
+import { RegistrationEmails } from '@/components/admin/RegistrationEmails'
 import { supabaseProdServer } from '@/lib/db/prod'
-import { announcementProgress, cancellationRecipientCount } from '@/lib/email/announce'
+import { cancellationRecipientCount, noticeProgress } from '@/lib/email/announce'
+import { failedEmails } from '@/lib/email/outbox'
 import { t } from '@/lib/i18n/t'
 
 /**
@@ -13,17 +15,19 @@ import { t } from '@/lib/i18n/t'
  *   cancellation is still being sent. Then its progress;
  * - the change notice, for a published event with people registered, and one under way or with failures. The
  *   form's warning after a save («لم يُبلَّغ المسجّلون») links here.
+ * - the registration emails that failed, with the button to resend them, while there are any.
  * Each panel reads where its notice stands, so a send cut short (a closed tab) can be continued here. Call
  * requireAdmin() before this.
  */
 export async function NoticesSection({ id, status, registered }: { id: number; status: EventStatus; registered: number }) {
   const db = await supabaseProdServer()
-  const [event, announcement, cancellation, change, untold] = await Promise.all([
+  const [event, announcement, cancellation, change, untold, emails] = await Promise.all([
     db.from('events').select('announcement_started_at').eq('id', id).maybeSingle(),
-    announcementProgress(id, 'announcement'),
-    announcementProgress(id, 'event_cancelled'),
-    announcementProgress(id, 'event_changed'),
+    noticeProgress(id, 'announcement'),
+    noticeProgress(id, 'event_cancelled'),
+    noticeProgress(id, 'event_changed'),
     status === 'cancelled' ? cancellationRecipientCount(id) : Promise.resolve(0),
+    failedEmails(id),
   ])
   if (event.error) throw new Error(`NoticesSection: could not read event ${id} (${event.error.message})`)
   const announced = Boolean(event.data?.announcement_started_at)
@@ -31,6 +35,7 @@ export async function NoticesSection({ id, status, registered }: { id: number; s
   const canCancel = cancellation.queued === 0 && (status === 'published' || (status === 'cancelled' && (cancellation.total === 0 || untold > 0)))
 
   const panels = [
+    emails.failed + emails.unsure > 0 && <RegistrationEmails key="emails" eventId={id} failed={emails.failed} unsure={emails.unsure} />,
     (status === 'published' || announcement.total > 0) && (
       <NoticePanel key="announcement" eventId={id} kind="announcement" progress={announcement} canStart={status === 'published' && !announced} />
     ),

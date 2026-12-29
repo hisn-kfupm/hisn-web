@@ -2,6 +2,7 @@ import 'server-only'
 import { supabaseProdService } from '@/lib/db/prod'
 import { announcementAudience } from '@/lib/email/audience'
 import { errorText, type DeliveryRow } from '@/lib/email/outbox'
+import { wasRefused } from '@/lib/email/refused'
 import { renderDelivery } from '@/lib/email/render'
 import { SendError, sendBatch, type OutgoingEmail, type Rejected } from '@/lib/email/send'
 import { serverEnv } from '@/lib/env'
@@ -18,6 +19,12 @@ import { reportError } from '@/lib/monitoring/report'
   or its answer was lost) is only ever sent again under its own key, and a row is marked failed only when the
   provider refused it. When the provider says it already took the key, a retaken batch (one that may have gone)
   counts as sent; a fresh one is failed, since its key was used by someone else.
+
+  A failed change or cancellation notice is tried again by the cron (retryNotices): up to three attempts in all, 5
+  minutes and then an hour apart. An attempt is one claim of the row, with the quick tries deliver() makes under its key.
+  One the provider clearly refused goes under a new key; one whose answer was lost may have gone, so it keeps its key,
+  and past the time Resend keeps that (24 hours) it is left failed (supabase/migrations/…_email_retries.sql). Once the
+  event is over the cron sends neither, and a change notice is dropped. The announcement is tried again only by the admin.
 */
 
 export type NoticeKind = 'announcement' | 'event_cancelled' | 'event_changed'
@@ -29,6 +36,7 @@ export const BATCH_SIZE = 100
  * its own key); a claim of them is kept small enough to send well within a call (10 × about 1 s through Resend).
  */
 const SINGLES_PER_CLAIM = 10
+const claimSize = (kind: NoticeKind) => (kind === 'event_changed' ? SINGLES_PER_CLAIM : BATCH_SIZE)
 /** the most batches one call sends */
 const BATCHES_PER_CALL = 20
 /**
@@ -126,15 +134,16 @@ const pause = (ms: number) => new Promise((resolve) => setTimeout(resolve, ms))
  * - reused: the provider already holds this key for other content (409 invalid_idempotent_request);
  * - unknown: a request with this key is still in flight elsewhere (409 concurrent_idempotent_requests); its rows
  *   are left claimed, to be sent again under the same key later;
- * - failed: refused on every try.
+ * - failed: no try worked; maybeSent unless each was clearly refused.
  */
-type Delivery = { sent: string[]; rejected: Rejected[] } | { reused: SendError } | { unknown: true } | { failed: unknown }
+type Delivery = { sent: string[]; rejected: Rejected[] } | { reused: SendError } | { unknown: true } | { failed: unknown; maybeSent: boolean }
 
 /**
  * sendBatch, tried up to 3 times under the same key. A batch the provider answered is never tried again, even
  * when it refused some of its emails: the others went, and only the refused ones fail.
  */
 async function deliver(emails: OutgoingEmail[], key: string): Promise<Delivery> {
+  let maybeSent = false
   for (let attempt = 1; ; attempt++) {
     try {
       const { ids, rejected } = await sendBatch(emails, key)
@@ -143,15 +152,16 @@ async function deliver(emails: OutgoingEmail[], key: string): Promise<Delivery> 
       const code = thrown instanceof SendError ? thrown.code : undefined
       if (code === 'invalid_idempotent_request') return { reused: thrown as SendError }
       if (code === 'concurrent_idempotent_requests') return { unknown: true }
-      if (attempt >= ATTEMPTS) return { failed: thrown }
+      maybeSent ||= !wasRefused(thrown)
+      if (attempt >= ATTEMPTS) return { failed: thrown, maybeSent }
       await pause(BACKOFF_MS[attempt - 1])
     }
   }
 }
 
-type Result = { id: number; status: 'sent'; provider_message_id: string | null; error?: string } | { id: number; status: 'skipped' } | { id: number; status: 'failed'; error: string }
+type Result = { id: number; status: 'sent'; provider_message_id: string | null; error?: string } | { id: number; status: 'skipped' } | { id: number; status: 'failed'; error: string; maybe_sent: boolean }
 
-/** a claimed row: retaken when its batch was claimed before by a call that stopped, so it may have gone out */
+/** a claimed row: retaken when an earlier attempt may have gone out (its call stopped, or its answer was lost) */
 type Claimed = DeliveryRow & { retaken: boolean }
 
 /** the rows' results for what one key came to; unknown leaves them out (they stay claimed) */
@@ -164,7 +174,8 @@ function resultsFor(rows: Claimed[], delivery: Delivery, kind: NoticeKind, key: 
     }
     return rows.map((row, i): Result => {
       const message = refused.get(i)
-      if (message !== undefined) return { id: row.id, status: 'failed', error: errorText(new Error(message)) }
+      // never sent, whatever became of an earlier attempt: that had the same key, and the provider's answer is for the key
+      if (message !== undefined) return { id: row.id, status: 'failed', error: errorText(new Error(message)), maybe_sent: false }
       // '' is an email the allowlist held back, or one the provider took whose id it didn't answer: never sent again
       return delivery.sent[i] ? { id: row.id, status: 'sent', provider_message_id: delivery.sent[i] } : { id: row.id, status: 'skipped' }
     })
@@ -180,7 +191,8 @@ function resultsFor(rows: Claimed[], delivery: Delivery, kind: NoticeKind, key: 
   const code = thrown instanceof SendError ? (thrown.code ?? 'refused') : 'error'
   reportError(new Error(`notice batch not sent: ${code}`), { level: 'error', tags: { kind, key } })
   const error = errorText(thrown)
-  return rows.map((row) => ({ id: row.id, status: 'failed', error }))
+  const maybeSent = 'failed' in delivery && delivery.maybeSent
+  return rows.map((row) => ({ id: row.id, status: 'failed', error, maybe_sent: row.retaken || maybeSent }))
 }
 
 type Rendered = { row: Claimed; email: OutgoingEmail } | { row: Claimed; error: string }
@@ -214,7 +226,7 @@ async function sendClaimed(kind: NoticeKind, rows: Claimed[]): Promise<{ sent: n
   const batched: { row: Claimed; email: OutgoingEmail }[] = []
   const singles: { row: Claimed; email: OutgoingEmail }[] = []
   for (const r of rendered) {
-    if ('error' in r) unrendered.push({ id: r.row.id, status: 'failed', error: r.error })
+    if ('error' in r) unrendered.push({ id: r.row.id, status: 'failed', error: r.error, maybe_sent: r.row.retaken })
     else (r.email.attachments?.length ? singles : batched).push(r)
   }
   await finish(key, claimedAt, unrendered)
@@ -259,7 +271,7 @@ export async function continueAnnouncement(
 ): Promise<{ sent: number; failed: number; remaining: number }> {
   const db = supabaseProdService()
   const started = Date.now()
-  const size = kind === 'event_changed' ? SINGLES_PER_CLAIM : BATCH_SIZE
+  const size = claimSize(kind)
   let run: number | null = null // null: the latest run, or 1
   if (opts.failedOnly) {
     const { data, error } = await db.rpc('requeue_failed_notice', { p_event_id: eventId, p_kind: kind, p_size: size })
@@ -279,6 +291,31 @@ export async function continueAnnouncement(
     failed += result.failed
   }
   return { sent, failed, remaining: (await announcementProgress(eventId, kind)).queued }
+}
+
+/** retryNotices starts no new notice after this long; the next run takes the rest */
+const RETRY_BUDGET_MS = 60_000
+
+/**
+ * The cron's job: tries the failed change and cancellation notices again when their next attempt is due, and finishes
+ * those left in the queue (the page that was sending them was closed). One event's failure is reported and never holds
+ * up the others.
+ */
+export async function retryNotices(): Promise<void> {
+  const db = supabaseProdService()
+  const started = Date.now()
+  const { data, error } = await db.rpc('notices_due')
+  if (error) throw failure('notices_due', error)
+  for (const { event_id: eventId, kind } of data as { event_id: number; kind: 'event_changed' | 'event_cancelled' }[]) {
+    if (Date.now() - started >= RETRY_BUDGET_MS) return
+    try {
+      const { error: requeueError } = await db.rpc('retry_failed_notice', { p_event_id: eventId, p_kind: kind, p_size: claimSize(kind) })
+      if (requeueError) throw failure('retry_failed_notice', requeueError)
+      await continueAnnouncement(eventId, kind, { failedOnly: false })
+    } catch (thrown) {
+      reportError(thrown, { level: 'error', tags: { kind } })
+    }
+  }
 }
 
 /**
@@ -308,4 +345,22 @@ export async function announcementProgress(eventId: number, kind: NoticeKind): P
   }
   const [total, sent, failedRows, queued] = await Promise.all([count(), count('sent'), count('failed'), count('queued')])
   return { total, sent, failed: failedRows, queued }
+}
+
+/**
+ * announcementProgress, and how many of the failed can't be resent (`failed` counts them too), for the admin's panel:
+ * - unsure: may have arrived, too long ago to try again without risking a second one;
+ * - outdated: no longer holds. The event is over or no longer published (a cancellation: published again), or the
+ *   person is no longer registered (an announcement: unsubscribed).
+ */
+export async function noticeProgress(
+  eventId: number,
+  kind: NoticeKind,
+): Promise<{ total: number; sent: number; failed: number; queued: number; unsure: number; outdated: number }> {
+  const [progress, { data, error }] = await Promise.all([
+    announcementProgress(eventId, kind),
+    supabaseProdService().rpc('notice_failures', { p_event_id: eventId, p_kind: kind }).single<{ unsure: number; outdated: number }>(),
+  ])
+  if (error) throw failure('notice_failures', error)
+  return { ...progress, unsure: data.unsure, outdated: data.outdated }
 }

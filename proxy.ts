@@ -1,5 +1,6 @@
 import { createServerClient } from '@supabase/ssr'
 import { NextResponse, type NextRequest } from 'next/server'
+import { visitorFetch } from '@/lib/auth/visitor'
 import { eventExists, onlineEventExists } from '@/lib/events/queries'
 import { DEFAULT_LOCALE, isLocale } from '@/lib/i18n/locale'
 import { switchLocalePath } from '@/lib/i18n/paths'
@@ -44,7 +45,9 @@ function localeRedirect(request: NextRequest): URL | null {
 async function refreshSession(request: NextRequest): Promise<NextResponse> {
   let response = NextResponse.next({ request })
   // The proxy needs only the two public values; serverEnv() would fail every request over any missing server variable.
-  const db = createServerClient(process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!, {
+  const [url, key] = [process.env.NEXT_PUBLIC_SUPABASE_URL!, process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY!]
+  const db = createServerClient(url, key, {
+    global: { fetch: visitorFetch(url, key, request.headers) },
     cookies: {
       getAll: () => request.cookies.getAll(),
       setAll(cookiesToSet, headers) {

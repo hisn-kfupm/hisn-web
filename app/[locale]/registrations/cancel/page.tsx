@@ -122,8 +122,7 @@ const ACTIVE = new Set(['registered', 'waitlisted'])
  */
 async function viewFor(token: string | undefined, result: CancelByTokenResult | null): Promise<View> {
   const verified = token ? verifyTokenDetailed(token, 'cancel') : null
-  if (!token || !verified || (!verified.ok && verified.reason === 'invalid')) return ended('invalid', result)
-  if (!verified.ok) return ended('started', result)
+  if (!token || !verified?.ok) return ended('invalid', result)
   // a cancel token's sub is a registration id
   const id = /^[1-9]\d*$/.test(verified.sub) ? Number(verified.sub) : NaN
   if (!Number.isSafeInteger(id)) return ended('invalid', result)

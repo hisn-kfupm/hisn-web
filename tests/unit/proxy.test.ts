@@ -7,6 +7,7 @@ type Cookie = { name: string; value: string; options?: object }
 type CookieMethods = { getAll: () => Cookie[]; setAll: (cookies: Cookie[], headers: Record<string, string>) => void }
 
 const ssr = vi.hoisted(() => ({ createServerClient: vi.fn(), getClaims: vi.fn() }))
+vi.mock('server-only', () => ({}))
 vi.mock('@supabase/ssr', () => ({ createServerClient: ssr.createServerClient }))
 
 import { config, proxy } from '@/proxy'
@@ -82,6 +83,22 @@ describe('session cookie refresh', () => {
     expect(ssr.createServerClient).toHaveBeenCalledTimes(1)
     expect(ssr.getClaims).toHaveBeenCalledTimes(1)
     expect(cookieMethods().getAll()).toContainEqual(expect.objectContaining({ name: 'sb-local-auth-token', value: 'old' }))
+  })
+
+  // an expired session is renewed at Supabase Auth too, under the visitor's own limit
+  it('renews the session as the visitor, not as the site', async () => {
+    vi.stubEnv('NEXT_PUBLIC_SUPABASE_URL', 'https://project.supabase.co')
+    vi.stubEnv('SUPABASE_SECRET_KEY', 'sb_secret_for-tests')
+    const send = vi.fn(async (...args: Parameters<typeof fetch>) => (void args, new Response('{}')))
+    vi.stubGlobal('fetch', send)
+    try {
+      await run('/ar/events', { headers: { 'x-vercel-forwarded-for': '203.0.113.9' } })
+      await ssr.createServerClient.mock.calls[0][2].global.fetch('https://project.supabase.co/auth/v1/token?grant_type=refresh_token', { headers: {} })
+      expect(new Headers(send.mock.calls[0][1]?.headers).get('sb-forwarded-for')).toBe('203.0.113.9')
+    } finally {
+      vi.unstubAllGlobals()
+      vi.unstubAllEnvs()
+    }
   })
 
   it('writes refreshed cookies to the page and the browser, with the no-store headers', async () => {

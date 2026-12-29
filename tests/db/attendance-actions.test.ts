@@ -234,7 +234,7 @@ describe('checkIn (A-24)', () => {
       const code = await codeOf(id)
       const [body, signature] = code.split('.')
       const forged = Buffer.from(JSON.stringify({ kind: 'checkin', sub: String(id), ver: 2 })).toString('base64url')
-      const cancel = signToken({ kind: 'cancel', sub: String(id), ver: 1, exp: Math.floor(Date.now() / 1000) + 3600 })
+      const cancel = signToken({ kind: 'cancel', sub: String(id), ver: 1 })
       const notText = 5 as unknown as string // an action can be called with anything
       for (const bad of [`${forged}.${signature}`, `${body}.`, cancel, 'https://hisn-sa.org', '', notText]) {
         expect(await checkIn(eventId, bad)).toEqual({ result: 'invalid' })

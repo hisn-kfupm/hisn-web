@@ -5,8 +5,9 @@ import type { SupabaseClient } from '@supabase/supabase-js'
 import { eventErrors, eventSchema, riyadhLocalToUtc, type EventInput } from '@/lib/admin/event-schema'
 import { requireAdmin } from '@/lib/admin/require-admin'
 import { supabaseProdServer } from '@/lib/db/prod'
-import { announcementProgress, cancellationRecipientCount, continueAnnouncement, startAnnouncement, type NoticeKind } from '@/lib/email/announce'
+import { cancellationRecipientCount, continueAnnouncement, noticeProgress, startAnnouncement, type NoticeKind } from '@/lib/email/announce'
 import { announcementAudience } from '@/lib/email/audience'
+import { failedEmails, resendFailed } from '@/lib/email/outbox'
 import { renderNoticePreview } from '@/lib/email/render'
 import type { FieldErrors } from '@/lib/forms/types'
 import { LOCALES, type Locale } from '@/lib/i18n/locale'
@@ -48,7 +49,8 @@ type Before = {
  *    then write every column except capacity;
  * 3. online → the meeting link into event_private; in person → that row removed;
  * 4. update with a different capacity → set_event_capacity (D2-10), which promotes waitlisted people
- *    when it rises (Abdullah sends their emails); the same capacity → no call;
+ *    when it rises (Abdullah sends their emails); the same capacity → no call. A lower capacity goes in before the
+ *    columns: a closing time moved later promotes people in the same update (promote_on_reopen), up to the capacity;
  * 5–6. update → capacityWarning when fewer seats than people registered, and changedFieldsWithRegistrants
  *    when people are registered and the time, location, format or meeting link changed;
  * 7. the public pages that show events are revalidated, in both languages.
@@ -73,6 +75,7 @@ export async function saveEvent(input: EventInput): Promise<SaveEventResult> {
     id = event.id
     before = await readBefore(db, id)
     if (!before) return { ok: false, errors: { form: 'admin.error.notFound' } }
+    if (lowers(before.capacity, event.capacity)) await setCapacity(db, id, event.capacity)
     const { error } = await db.from('events').update(columns).eq('id', id)
     if (error) throw new Error(`saveEvent: could not update event ${id} (${error.message})`)
   }
@@ -90,10 +93,7 @@ export async function saveEvent(input: EventInput): Promise<SaveEventResult> {
 
   const saved: Extract<SaveEventResult, { ok: true }> = { ok: true, id }
   if (before) {
-    if (before.capacity !== event.capacity) {
-      const { error } = await db.rpc('set_event_capacity', { p_event_id: id, p_capacity: event.capacity })
-      if (error) throw new Error(`saveEvent: could not change the capacity of event ${id} (${error.message})`)
-    }
+    if (before.capacity !== event.capacity && !lowers(before.capacity, event.capacity)) await setCapacity(db, id, event.capacity)
     const registered = await countRegistered(db, id)
     if (event.capacity !== null && registered > event.capacity) saved.capacityWarning = { registered, capacity: event.capacity }
     const changed = changedFields(before, event)
@@ -197,6 +197,14 @@ function eventColumns(event: EventInput) {
     image_url: event.imageUrl,
     recording_url: event.recordingUrl,
   }
+}
+
+/** whether the capacity goes down; null is no limit */
+const lowers = (from: number | null, to: number | null) => to !== null && (from === null || to < from)
+
+async function setCapacity(db: SupabaseClient, id: number, capacity: number | null): Promise<void> {
+  const { error } = await db.rpc('set_event_capacity', { p_event_id: id, p_capacity: capacity })
+  if (error) throw new Error(`saveEvent: could not change the capacity of event ${id} (${error.message})`)
 }
 
 async function readBefore(db: SupabaseClient, id: number): Promise<Before | null> {
@@ -316,8 +324,11 @@ export async function sendAnnouncementAction(eventId: number): Promise<{ total: 
   return result
 }
 
-/** where a notice stands on the server (announcementProgress): total, sent, failed and queued */
-export type NoticeProgress = { total: number; sent: number; failed: number; queued: number }
+/**
+ * where a notice stands on the server (noticeProgress): total, sent, failed and queued; unsure and outdated are the
+ * failed that can't be resent (none when left out)
+ */
+export type NoticeProgress = { total: number; sent: number; failed: number; queued: number; unsure?: number; outdated?: number }
 
 /**
  * Sends a run of the notice's queued emails (up to 20 batches, about 30 seconds); failedOnly first puts the failed
@@ -334,7 +345,7 @@ export async function continueAction(
   checkNotice(eventId, kind)
   if (typeof failedOnly !== 'boolean') throw new Error('invalid notice request')
   const run = await continueAnnouncement(eventId, kind, { failedOnly })
-  return { ...run, progress: await announcementProgress(eventId, kind) }
+  return { ...run, progress: await noticeProgress(eventId, kind) }
 }
 
 /**
@@ -366,4 +377,15 @@ export async function notifyChangeAction(eventId: number): Promise<{ total: numb
     throw new Error(`notifyChangeAction: ${result.error}`)
   }
   return result
+}
+
+/**
+ * "Resend to failed" for the event's confirmation, promotion, waitlist and cancellation emails (spec §11): one more
+ * attempt now for each that failed, never one that may already have arrived. Answers what is still failed.
+ */
+export async function resendRegistrationEmails(eventId: number): Promise<{ failed: number; unsure: number }> {
+  await requireAdmin()
+  checkNotice(eventId)
+  await resendFailed(eventId)
+  return failedEmails(eventId)
 }

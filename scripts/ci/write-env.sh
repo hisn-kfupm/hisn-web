@@ -8,6 +8,7 @@ status=$(supabase status -o env \
   --override-name api.url=NEXT_PUBLIC_SUPABASE_URL \
   --override-name auth.anon_key=NEXT_PUBLIC_SUPABASE_ANON_KEY \
   --override-name auth.service_role_key=SUPABASE_SERVICE_ROLE_KEY \
+  --override-name auth.secret_key=SUPABASE_SECRET_KEY \
   --override-name auth.jwt_secret=SUPABASE_JWT_SECRET \
   --override-name db.url=SUPABASE_DB_URL 2>/dev/null)
 

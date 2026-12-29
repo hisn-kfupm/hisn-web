@@ -64,14 +64,16 @@ type Row = { status: string; registration_version: number }
 const rowOf = async (id: number) => (await query<Row>('select status, registration_version from registrations where id = $1', [id]))[0]
 const seatsLeft = async (event: number) => (await query<{ n: number }>('select public.seats_left($1) as n', [event]))[0].n
 
-/** what an email's cancel link carries: the registration, its version, and the event's start as the expiry */
+/** what an email's cancel link carries: the registration and its version; `exp`: the event's start then, as the first links had it */
 async function tokenFor(registrationId: number, opts: { exp?: number } = {}) {
-  const [r] = await query<{ registration_version: number; starts_at: Date }>(
-    'select r.registration_version, e.starts_at from registrations r join events e on e.id = r.event_id where r.id = $1',
-    [registrationId],
-  )
-  return signToken({ kind: 'cancel', sub: String(registrationId), ver: r.registration_version, exp: opts.exp ?? Math.floor(r.starts_at.getTime() / 1000) })
+  const [r] = await query<{ registration_version: number }>('select registration_version from registrations where id = $1', [registrationId])
+  const payload = { kind: 'cancel' as const, sub: String(registrationId), ver: r.registration_version }
+  return signToken({ ...payload, ...opts })
 }
+
+/** the event's start (and its end and close with it) moved to `from` now */
+const moveStart = (event: number, from: string) =>
+  query("update events set starts_at = now() + $2::interval, ends_at = now() + $2::interval + interval '2 hours', registration_closes_at = now() + $2::interval where id = $1", [event, from])
 
 /** a new person with a registration (or a waitlist place) for the event, and the token of its cancel link */
 async function booked(event: number, status: 'registered' | 'waitlisted' = 'registered') {
@@ -174,10 +176,10 @@ describe('the cancel page and confirmCancelByToken', () => {
     expect((await rowOf(id)).status).toBe('registered')
   })
 
-  it('a token whose exp has passed answers started, and the row is unchanged', async () => {
+  it('once the event has started it answers started, and the row is unchanged', async () => {
     const event = await newEvent()
-    const { id } = await booked(event)
-    const token = await tokenFor(id, { exp: Math.floor(Date.now() / 1000) - 60 })
+    const { id, token } = await booked(event)
+    await moveStart(event, '-1 minute')
     expect(await confirmCancelByToken(token)).toBe('started')
     expect(await rowOf(id)).toStrictEqual({ status: 'registered', registration_version: 1 })
   })
@@ -293,15 +295,37 @@ describe('what the page shows', () => {
     expect(await page('ar', {})).toContain(html(t('ar', 'cancel.invalid')))
   })
 
-  it('an expired token: the started message, and no form', async () => {
+  // the link follows the event's start as it is now, not as it was when the email went out
+  it('an event moved later, past the start it had when the email went out: the link still shows the form and cancels', async () => {
     const event = await newEvent()
     const { id } = await booked(event)
-    const out = await page('ar', { t: await tokenFor(id, { exp: Math.floor(Date.now() / 1000) - 60 }) })
-    expect(out).toContain(html(t('ar', 'cancel.started')))
-    expect(out).not.toContain('<form')
+    const token = await tokenFor(id, { exp: Math.floor(Date.now() / 1000) - 60 })
+    await moveStart(event, '3 days')
+    const out = await page('ar', { t: token })
+    expect(out).not.toContain(html(t('ar', 'cancel.started')))
+    expect(out).toContain('<form')
+    expect(await confirmCancelByToken(token)).toBe('cancelled')
+    expect((await rowOf(id)).status).toBe('cancelled')
   })
 
-  it('an event that started before the link expired (moved earlier): the started message, no form, and the action agrees', async () => {
+  it('the link in a real confirmation still works after the event moves later and its first start has passed', async () => {
+    const event = await newEvent()
+    const user = await newUser()
+    expect((await clientAs(user).rpc('register_for_event', { p_event_id: event })).data).toBe('registered')
+    await flushQueuedForEvent(event)
+    const token = await tokenSentTo(user.email)
+    await moveStart(event, '60 days')
+    // 30 days on: past the start the email named, a month before the new one
+    vi.useFakeTimers({ toFake: ['Date'], now: Date.now() + 30 * 86_400_000 })
+    try {
+      expect(await page('en', { t: token })).toContain('<form')
+      expect(await confirmCancelByToken(token)).toBe('cancelled')
+    } finally {
+      vi.useRealTimers()
+    }
+  })
+
+  it('an event moved earlier that has started: the started message, no form, and the action agrees', async () => {
     const event = await newEvent()
     const { id, token } = await booked(event)
     await query("update events set starts_at = now() - interval '1 minute', ends_at = now() + interval '1 hour', registration_closes_at = now() - interval '1 minute' where id = $1", [event])
@@ -348,9 +372,8 @@ describe('confirmCancelByToken, more', () => {
   })
 
   it('a token for something that is not a registration id is invalid', async () => {
-    const exp = Math.floor(Date.now() / 1000) + 3600
-    for (const sub of ['abc', '1.5', '-3', '0', '']) expect(await confirmCancelByToken(signToken({ kind: 'cancel', sub, ver: 1, exp }))).toBe('invalid')
-    expect(await confirmCancelByToken(signToken({ kind: 'cancel', sub: '999999999', ver: 1, exp }))).toBe('already')
+    for (const sub of ['abc', '1.5', '-3', '0', '']) expect(await confirmCancelByToken(signToken({ kind: 'cancel', sub, ver: 1 }))).toBe('invalid')
+    expect(await confirmCancelByToken(signToken({ kind: 'cancel', sub: '999999999', ver: 1 }))).toBe('already')
   })
 
   it('an argument that is not a string (a server action takes whatever the browser sends) is invalid', async () => {

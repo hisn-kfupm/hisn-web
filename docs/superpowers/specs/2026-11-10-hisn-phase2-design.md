@@ -196,6 +196,7 @@ The build plan is identical under every branch. Only the switch date and the tal
 |---|---|---|
 | Prod Supabase public (anon) key, Sentry DSN | Browser | Everyone (public by design) |
 | Prod Supabase service key | Vercel production env | Owner |
+| Prod Supabase secret API key (`SUPABASE_SECRET_KEY`: passes the visitor's IP address to Supabase Auth, §7.1; sent nowhere else) | Vercel production env, stored as Sensitive | Owner |
 | Talent write key (`hisn-talent` anon key: inserts rows, uploads CVs, and reads one person's own answers through `own_talent_entry`, §9.2) | Vercel production env, stored as Sensitive | Owner only |
 | Token signing secret, Resend API key, `SITE_URL`, `CRON_SECRET`, `RESEND_WEBHOOK_SECRET` (prod) | Vercel production env | Owner |
 | `TALENT_FORM_OPEN` (prod) | Vercel production env | Owner |
@@ -277,6 +278,8 @@ Title, description, 3–4 example roles, **upcoming events in this department**,
 3. Code entered → signed in → returned to the page they came from. `returnTo` accepts only same-site relative paths (`/ar/…`, `/en/…`).
 4. From an event's register button, the button is ready on return; never registered automatically after the round trip.
 
+**Limits are per visitor.** The server passes the visitor's IP address, as Vercel saw it, to Supabase Auth (`Sb-Forwarded-For`, with a secret API key, server only), so Supabase's own limits on code requests, code checks and session renewals count each visitor apart. The site also limits wrong codes itself: 5 for an email address in ten minutes; then the form says to wait. Nobody can lock someone else out, even on the same Wi-Fi: the browser a code was sent for carries a signed cookie, valid as long as the code, and has its own 5. An attempt without it is counted with its network's IP address: 5 for the email, and 500 wrong codes in all, since a whole campus may share one address. Right codes never count, not even while they are being checked by the hundred. It stores keyed hashes for ten minutes, never the IP address or the email. If attempts can't be counted, no code is checked (P-1).
+
 This assumes decision D-2 option A (the sign-in email is the personal email). If D-2 picks option B, §7.1–7.2 and `profiles` change as described in §20.
 
 **Sign-in email failure is critical:** clear error in the page's language, obvious resend, and a **high-priority** Sentry alert (§11).
@@ -328,7 +331,7 @@ Seat counts and waitlist position are fetched per request.
 
 - **Register:** one click → inline success → confirmation email (event details, meeting link if online, `.ics`, signed cancel link).
 - **Join waitlist** (only when the event has a capacity and is full): one click → «أنت رقم N» → waitlist email with a signed "leave waitlist" link. No meeting link.
-- **Promotion:** whenever a seat frees (a cancellation, or the admin raising capacity), the earliest waitlisted person is promoted to registered in the same database transaction, and gets a "you have a seat" email identical in content to a confirmation. Promotion happens only while `now < registration_closes_at`; after that, freed seats stay empty.
+- **Promotion:** whenever a seat frees (a cancellation, or the admin raising capacity), the earliest waitlisted person is promoted to registered in the same database transaction, and gets a "you have a seat" email identical in content to a confirmation. Promotion happens only while `now < registration_closes_at`; after that, freed seats stay empty. If registration opens again (the closing time moved later, or a cancelled event published again), those seats go to the waitlist first, in the same update, before anyone new can register.
 - **Cancel / leave from the site:** event page or `/account`, with a confirm dialog → confirmation email.
 - **Cancel / leave from email:** link opens `/[locale]/registrations/cancel` (the email's language), which states what will be cancelled and shows one confirm button (HR-5). Valid until the event starts.
 - Re-registering or re-joining after cancelling is allowed; the person goes to the end of the waitlist if the event is full.
@@ -469,7 +472,7 @@ Postgres functions in `hisn-prod`, `SECURITY DEFINER`, using `auth.uid()`. Each 
 
 - HMAC-SHA256 with the environment's secret.
 - Unsubscribe: `{kind: "unsub", sub: normalized email}`, no expiry.
-- Cancel: `{kind: "cancel", sub: registration id, ver: registration_version, exp: event start}` (registrations and waitlist places). A token whose `ver` no longer matches the row does nothing.
+- Cancel: `{kind: "cancel", sub: registration id, ver: registration_version}` (registrations and waitlist places), no expiry: it works until the event starts, by the event's start as it is now, so a link already sent follows an event that moves. A token whose `ver` no longer matches the row does nothing.
 - Check-in (door QR): `{kind: "checkin", sub: registration id, ver: registration_version}`, no expiry; the database checks the event's time.
 - Online QR screen: `{kind: "event_qr", sub: event id}`, no expiry; the page checks the event's time.
 - Remembered scan (httpOnly cookie, 15 minutes): `{kind: "attend_pass", sub: event id, exp}`.
@@ -604,7 +607,8 @@ Unique (`event_id`, `user_id`); re-joining reuses the row. Access: user reads ow
 | `status` | text not null | `queued` / `sent` / `failed` / `skipped` (unsubscribed between snapshot and send; for `talent_open` also a purged person, §9.5) |
 | `provider_message_id`, `batch_key`, `error` | text null | |
 | `created_at`, `attempted_at` | timestamptz | |
-| `attempts` | int not null default 0 | `talent_open` only: attempts so far, 3 at most (§10.7) |
+| `attempts` | int not null default 0 | attempts so far, 3 at most before the admin's resend (§10.3, §10.7); the announcement leaves it at 0 |
+| `maybe_sent_at` | timestamptz null | the first attempt that may have gone out; null while none can have (§10.3). Not used by `talent_open` or the announcement |
 
 Server only; admin sees it through admin pages.
 
@@ -711,8 +715,13 @@ Deduplicated on normalized email. Unsubscribes are keyed on email. Each address 
 ### 10.3 Sending
 
 - **Outbox:** every email is first a `queued` row in `email_deliveries`, written in the same transaction as the action. The server action sends it immediately; `/api/cron/flush-email` (every 10 min, `CRON_SECRET`) sends rows queued for more than 2 minutes.
+- **Failed emails about a registration** (`confirmation`, `promoted`, `waitlist_joined`, `cancel_confirmation`, `event_changed`, `event_cancelled`) are tried up to **three times**: again 5 minutes after the first attempt and an hour after the second, by the cron. After that the row stays `failed` and the admin can resend it from the event's page.
+- **Never sent twice.** An attempt is counted before it sends, and only one run can count it. One the provider clearly refused can't have gone out, so another is safe. One whose answer was lost may have: it is only tried again under the same idempotency key and within 23 hours (Resend remembers a key for 24); after that nobody resends it, the admin included. A first-four-kinds row has its own key, `{kind}-{id}-{hash of the address}`.
+- A retry that no longer holds is `skipped`: the person cancelled or got a seat since, the event is cancelled or over, or (a change notice) the person is no longer registered. Once the event is over the cron sends no notice at all, retried or left in the queue: a change notice is skipped, and a cancellation is left to the admin.
+- The admin's page offers a resend only for failures it can send again; it counts the others with the reason: they may have arrived, or they no longer hold.
+- A second cancellation reaches everyone who registered, joined the waitlist or was given a seat since they were told of the first, and replaces their earlier failed email.
 - **Announcements:** audience snapshotted into `email_deliveries` → Resend batch endpoint, up to 100 per batch, individual emails (no BCC) with their own unsubscribe headers. Idempotency key `{kind}-event-{id}-run-{r}-batch-{n}` stored in `batch_key` (unchanged by language; a batch may mix Arabic and English emails); automatic retries reuse it; `r` increases only on "resend to failed only". Unsubscribes re-checked before each batch. Confirm during setup that the batch endpoint honours idempotency keys.
-- Cancelled and changed notices use the same batch mechanism.
+- Cancelled and changed notices use the same batch mechanism. The cron also finishes one left in the queue (its page was closed).
 
 ### 10.4 Unsubscribe headers
 
@@ -765,7 +774,7 @@ Local/CI: mail catcher. Previews: separate Resend key, only `EMAIL_ALLOWLIST` ad
 | Seat frees before close | Earliest waitlisted promoted in the same transaction; "you have a seat" queued |
 | Seat frees after close | Stays empty; nobody promoted |
 | Several seats free at once (capacity raised) | Promote in waitlist order up to capacity |
-| Promoted person's email fails | Registration stands; delivery `failed`; admin can resend |
+| A registration email fails (confirmation, promotion, waitlist, cancellation, change) | Registration stands; delivery `failed`; tried again twice by the cron, then the admin can resend; never sent twice (§10.3) |
 | Capacity lowered below registrations | Allowed; warning; full; nobody removed; waitlist kept |
 | Event cancelled with a waitlist | Registered and waitlisted both notified |
 | Cancel / leave link reused, after start, or tampered | "Already done" / "has started" / error; no change |

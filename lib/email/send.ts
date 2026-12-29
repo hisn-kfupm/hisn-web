@@ -68,7 +68,7 @@ function smtpTransport(): Transporter {
 let resendClient: Resend | undefined
 function resend(): Resend {
   const key = serverEnv().RESEND_API_KEY
-  if (!key) throw new Error('EMAIL_TRANSPORT=resend needs RESEND_API_KEY')
+  if (!key) throw new SendError('EMAIL_TRANSPORT=resend needs RESEND_API_KEY', 'missing_api_key')
   resendClient ??= new Resend(key)
   return resendClient
 }

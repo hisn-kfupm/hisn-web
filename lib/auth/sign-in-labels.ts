@@ -2,7 +2,7 @@ import { t } from '@/lib/i18n/t'
 import type { Locale } from '@/lib/i18n/locale'
 
 /** sendCode's and verifyCode's reasons, plus 'unavailable': the code could not be checked at all (offline, an outage) */
-export type SignInError = 'invalid' | 'too_long' | 'rate_limited' | 'send_failed' | 'wrong' | 'expired' | 'unavailable'
+export type SignInError = 'invalid' | 'too_long' | 'rate_limited' | 'send_failed' | 'wrong' | 'expired' | 'too_many' | 'unavailable'
 
 /** every string the sign-in form shows, resolved on the server (client components take strings as props) */
 export type SignInLabels = {
@@ -42,6 +42,7 @@ export function signInLabels(locale: Locale): SignInLabels {
       send_failed: t(locale, 'signin.error.send_failed'),
       wrong: t(locale, 'signin.error.wrong'),
       expired: t(locale, 'signin.error.expired'),
+      too_many: t(locale, 'signin.error.too_many'),
       unavailable: t(locale, 'signin.error.unavailable'),
     },
   }

@@ -163,7 +163,12 @@ describe('the cron, for the talent email', () => {
     const other = await attendee()
     await db.query("insert into email_deliveries (event_id, registration_id, kind, email, locale) values ($1, $2, 'confirmation', $3, 'ar')", [other.eventId, other.registrationId, other.email])
     stale.registrations = [other.registrationId]
-    const rpc = vi.spyOn(Object.getPrototypeOf(supabaseProdService()), 'rpc').mockResolvedValue({ data: null, error: new Error('talent part down') })
+    // only the talent part: the other emails' functions are asked too
+    const prototype = Object.getPrototypeOf(supabaseProdService())
+    const real = prototype.rpc
+    const rpc = vi.spyOn(prototype, 'rpc').mockImplementation(function (this: unknown, ...args: unknown[]) {
+      return args[0] === 'queue_talent_open' ? Promise.resolve({ data: null, error: new Error('talent part down') }) : real.apply(this, args)
+    })
     try {
       const response = await cron()
       expect(rpc).toHaveBeenCalledWith('queue_talent_open', { p_limit: 100 })

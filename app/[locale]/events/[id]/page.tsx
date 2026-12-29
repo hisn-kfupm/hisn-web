@@ -35,6 +35,7 @@ import { arabicDigits, isArabicText } from '@/lib/i18n/number'
 import { alternatesFor } from '@/lib/i18n/alternates'
 import { localeOf, pageLocale } from '@/lib/i18n/page-locale'
 import { t, type StringKey } from '@/lib/i18n/t'
+import { EVENT_ID } from '@/lib/routing/missing'
 
 /*
   /events/[id], the event page (dev-1 D1-11). Seats and the visitor's own status are live, so the
@@ -46,10 +47,8 @@ import { t, type StringKey } from '@/lib/i18n/t'
 
 type Params = Promise<{ locale: string; id: string }>
 
-const ID = /^\d+$/
-
 async function load(id: string): Promise<PublicEvent | null> {
-  if (!ID.test(id)) return null
+  if (!EVENT_ID.test(id)) return null
   return getPublicEvent(Number(id))
 }
 
@@ -86,7 +85,7 @@ export default async function EventPage({ params }: { params: Params }) {
 async function EventView({ params }: { params: Params }) {
   const { id } = await params
   const locale = await localeOf(params)
-  if (!ID.test(id)) notFound()
+  if (!EVENT_ID.test(id)) notFound()
   // live seats, the visitor's status and "now": never part of a prerender
   await connection()
   const event = await load(id)

@@ -66,27 +66,29 @@ describe('signToken and verifyToken', () => {
     for (const tampered of edits) expect(verifyToken(tampered, 'unsub')).toBeNull()
   })
 
-  it('reports a cancel token whose exp has passed as expired', async () => {
-    const { signToken, verifyToken, verifyTokenDetailed } = await loadTokens()
-    const token = signToken({ kind: 'cancel', sub: '42', ver: 2, exp: nowSeconds() - 1 })
-    expect(verifyToken(token, 'cancel')).toBeNull()
-    expect(verifyTokenDetailed(token, 'cancel')).toStrictEqual(EXPIRED)
+  // the event may move after the email: its start now decides, never the start signed into a link already sent
+  it('verifies a cancel token sent with the event start as its exp, whether or not that has passed', async () => {
+    const { verifyToken, verifyTokenDetailed } = await loadTokens()
+    for (const exp of [nowSeconds() - 1, nowSeconds() + 3600]) {
+      const token = signByHand({ kind: 'cancel', sub: '42', ver: 2, exp })
+      expect(verifyToken(token, 'cancel')).toStrictEqual({ sub: '42', ver: 2 })
+      expect(verifyTokenDetailed(token, 'cancel')).toStrictEqual({ ok: true, sub: '42', ver: 2 })
+    }
   })
 
-  it('verifies a cancel token before its exp to the registration id and version', async () => {
+  it('verifies a cancel token to the registration id and version', async () => {
     const { signToken, verifyToken, verifyTokenDetailed } = await loadTokens()
-    const token = signToken({ kind: 'cancel', sub: '42', ver: 2, exp: nowSeconds() + 3600 })
+    const token = signToken({ kind: 'cancel', sub: '42', ver: 2 })
     expect(verifyToken(token, 'cancel')).toStrictEqual({ sub: '42', ver: 2 })
     expect(verifyTokenDetailed(token, 'cancel')).toStrictEqual({ ok: true, sub: '42', ver: 2 })
   })
 
   it('rejects a cancel payload without ver, built and signed by hand, as invalid', async () => {
     const { verifyToken, verifyTokenDetailed } = await loadTokens()
-    const exp = nowSeconds() + 3600
     // The hand signer matches the real format: the same payload with a ver verifies.
-    expect(verifyTokenDetailed(signByHand({ kind: 'cancel', sub: '42', ver: 2, exp }), 'cancel')).toStrictEqual({ ok: true, sub: '42', ver: 2 })
+    expect(verifyTokenDetailed(signByHand({ kind: 'cancel', sub: '42', ver: 2 }), 'cancel')).toStrictEqual({ ok: true, sub: '42', ver: 2 })
 
-    const withoutVer = signByHand({ kind: 'cancel', sub: '42', exp })
+    const withoutVer = signByHand({ kind: 'cancel', sub: '42' })
     expect(verifyTokenDetailed(withoutVer, 'cancel')).toStrictEqual(INVALID)
     expect(verifyToken(withoutVer, 'cancel')).toBeNull()
   })
@@ -97,7 +99,7 @@ describe('signToken and verifyToken', () => {
     expect(verifyToken(unsub, 'cancel')).toBeNull()
     expect(verifyTokenDetailed(unsub, 'cancel')).toStrictEqual(INVALID)
 
-    const cancel = signToken({ kind: 'cancel', sub: '42', ver: 2, exp: nowSeconds() + 3600 })
+    const cancel = signToken({ kind: 'cancel', sub: '42', ver: 2 })
     expect(verifyTokenDetailed(cancel, 'unsub')).toStrictEqual(INVALID)
   })
 
@@ -143,13 +145,13 @@ describe('verification rules', () => {
     vi.setSystemTime(new Date('2026-11-25T12:00:00.500Z'))
     const now = Math.floor(Date.parse('2026-11-25T12:00:00Z') / 1000)
 
-    expect(verifyTokenDetailed(signToken({ kind: 'cancel', sub: '42', ver: 1, exp: now }), 'cancel')).toStrictEqual(EXPIRED)
-    expect(verifyTokenDetailed(signToken({ kind: 'cancel', sub: '42', ver: 1, exp: now + 1 }), 'cancel')).toStrictEqual({ ok: true, sub: '42', ver: 1 })
+    expect(verifyTokenDetailed(signToken({ kind: 'attend_pass', sub: '7', exp: now }), 'attend_pass')).toStrictEqual(EXPIRED)
+    expect(verifyTokenDetailed(signToken({ kind: 'attend_pass', sub: '7', exp: now + 1 }), 'attend_pass')).toStrictEqual({ ok: true, sub: '7' })
   })
 
   it.each([0, -1, 1.5, '2', null])('rejects a cancel token with ver %j as invalid', async (ver) => {
     const { verifyTokenDetailed } = await loadTokens()
-    const token = signByHand({ kind: 'cancel', sub: '42', ver, exp: nowSeconds() + 3600 })
+    const token = signByHand({ kind: 'cancel', sub: '42', ver })
     expect(verifyTokenDetailed(token, 'cancel')).toStrictEqual(INVALID)
   })
 
@@ -161,7 +163,7 @@ describe('verification rules', () => {
 
 /*
   Not spelled out in the task; read as "bad format" (a payload that does not match TokenPayload).
-  Without these, a signed cancel token with no usable exp would never expire.
+  Without these, a signed attend_pass with no usable exp would never expire.
 */
 describe('payloads that do not match TokenPayload', () => {
   it.each([
@@ -177,12 +179,12 @@ describe('payloads that do not match TokenPayload', () => {
   })
 
   it.each([
-    ['without exp', signByHand({ kind: 'cancel', sub: '42', ver: 2 })],
-    ['with exp as a string', signByHand({ kind: 'cancel', sub: '42', ver: 2, exp: '9999999999' })],
-    ['with exp that parses to Infinity', signRaw('{"kind":"cancel","sub":"42","ver":2,"exp":1e999}')],
-  ])('rejects a cancel token %s as invalid', async (_, token) => {
+    ['without exp', signByHand({ kind: 'attend_pass', sub: '7' })],
+    ['with exp as a string', signByHand({ kind: 'attend_pass', sub: '7', exp: '9999999999' })],
+    ['with exp that parses to Infinity', signRaw('{"kind":"attend_pass","sub":"7","exp":1e999}')],
+  ])('rejects an attend_pass %s as invalid', async (_, token) => {
     const { verifyTokenDetailed } = await loadTokens()
-    expect(verifyTokenDetailed(token, 'cancel')).toStrictEqual(INVALID)
+    expect(verifyTokenDetailed(token, 'attend_pass')).toStrictEqual(INVALID)
   })
 
   it('reports a malformed cancel token as invalid even when its exp has passed', async () => {
@@ -212,7 +214,7 @@ describe('attendance tokens', () => {
   it.each(['checkin', 'event_qr', 'attend_pass'] as const)('unsub and cancel tokens never verify as %s', async (kind) => {
     const { signToken, verifyTokenDetailed } = await loadTokens()
     expect(verifyTokenDetailed(signToken({ kind: 'unsub', sub: 'a@b.com' }), kind)).toStrictEqual(INVALID)
-    expect(verifyTokenDetailed(signToken({ kind: 'cancel', sub: '42', ver: 3, exp: nowSeconds() + 900 }), kind)).toStrictEqual(INVALID)
+    expect(verifyTokenDetailed(signToken({ kind: 'cancel', sub: '42', ver: 3 }), kind)).toStrictEqual(INVALID)
   })
 
   it.each(NEW)('a tampered %s token is invalid', async (kind) => {
