@@ -21,6 +21,11 @@ export default defineConfig({
   timeout: 120_000,
   expect: { timeout: 15_000 },
   use: { baseURL: 'http://localhost:3000', trace: 'retain-on-failure' },
+  projects: [
+    { name: 'chromium', use: { browserName: 'chromium' } },
+    // the engine of an iPhone's mail apps, for the emails only
+    { name: 'webkit', testMatch: 'email-width.spec.ts', use: { browserName: 'webkit' } },
+  ],
   webServer: {
     command: 'npm run build && npm start',
     port: 3000,

@@ -145,7 +145,7 @@ Supabase sends the sign-in code itself, so its template is pasted by hand. Do it
    - Subject: `{{ if eq .Data.locale "en" }}{{ .Token }} — your Hisn sign-in code{{ else }}{{ .Token }} — رمز الدخول إلى حصن{{ end }}`
    - Body, in the source view: delete what is there and paste the whole of `supabase/templates/otp.html`. Save.
 4. The same subject and body in **Confirm signup**: a person's first sign-in uses that one.
-5. Sign in with an address that has an account, then with a new one. Both emails show the logo and the code, and read well with images off. With the phone in dark mode, the whole band stays dark green.
+5. Sign in with an address that has an account, then with a new one. Both emails show the logo and the code, and read well with images off. On an iPhone the whole email fits the screen, and in dark mode the whole band stays dark green.
 
 ## Launch day: hisn-sa.org
 

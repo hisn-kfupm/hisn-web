@@ -1,24 +1,15 @@
 // @vitest-environment node
-import { existsSync, readFileSync } from 'node:fs'
+import { existsSync } from 'node:fs'
 import { join } from 'node:path'
 import { describe, expect, it } from 'vitest'
 import { CONTACT_EMAIL } from '@/lib/config/contact'
-import type { Locale } from '@/lib/i18n/locale'
 import { expectBandFile, expectHisnLook } from '@/tests/fixtures/email-look'
+import { sent, SITE, source } from '@/tests/fixtures/otp-email'
 
 /*
   The sign-in code email. Local Supabase reads supabase/templates/otp.html; for hisn-dev and hisn-prod it is pasted into
   the dashboard, so the file must stand on its own.
 */
-const SITE = 'https://site.test'
-const source = readFileSync(join(process.cwd(), 'supabase/templates/otp.html'), 'utf8')
-
-/** the email as Supabase sends it to a person with this email language; none is Arabic */
-function sent(locale: Locale | null): string {
-  const parts = /^([\s\S]*)\{\{ if eq \.Data\.locale "en" \}\}([\s\S]*)\{\{ else \}\}([\s\S]*)\{\{ end \}\}\s*$/.exec(source)!
-  const html = parts[1] + (locale === 'en' ? parts[2] : parts[3])
-  return html.replaceAll('{{ .SiteURL }}', SITE).replaceAll('{{ .Token }}', '048213')
-}
 const COPY = {
   ar: ['رمز الدخول إلى حصن', 'استخدم هذا الرمز لتسجيل الدخول:', 'الرمز صالح لمدة 10 دقائق.', 'إذا لم تطلب هذا الرمز فتجاهل هذه الرسالة.', 'للاستفسار:'],
   en: ['Your Hisn sign-in code', 'Use this code to sign in:', 'The code is valid for 10 minutes.', "If you didn't request this code, ignore this email.", 'Questions:'],

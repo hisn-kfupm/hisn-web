@@ -40,12 +40,15 @@ const MUTED = '#416166'
 
 export const styles = {
   body: { backgroundColor: PAGE, fontFamily: FONT, margin: '0', padding: '24px 0' },
-  container: { backgroundColor: '#FFFFFF', fontFamily: FONT, maxWidth: '100%', margin: '0 auto', border: `1px solid ${LINE}` },
+  container: { backgroundColor: '#FFFFFF', fontFamily: FONT, maxWidth: '560px', margin: '0 auto', border: `1px solid ${LINE}` },
+  // on each side of the card's cell: a space with no size
+  side: { fontSize: '0', lineHeight: '0' },
   // no padding: the picture covers the band, and a dark mode recolours whatever it doesn't cover
   band: { backgroundColor: DEEP, borderBottom: `4px solid ${MINT}`, padding: '0' },
   // the colour and the font are for when images are off: the name takes them, in white on the band
   header: { color: '#FFFFFF', display: 'block', fontFamily: FONT, fontSize: '24px', fontWeight: 700, height: 'auto', lineHeight: '104px', textIndent: '28px', width: '100%' },
-  content: { padding: '32px 28px' },
+  // a long link or name breaks anywhere, or it would make the whole email wider than a phone
+  content: { padding: '32px 28px', wordBreak: 'break-word' },
   footer: { backgroundColor: PAGE, borderTop: `1px solid ${LINE}`, padding: '16px 28px' },
   heading: { color: DEEP, fontSize: '22px', lineHeight: '1.4', margin: '0 0 16px' },
   text: { color: DEEP, fontSize: '16px', lineHeight: '1.7', margin: '0 0 16px' },
@@ -77,7 +80,7 @@ function Box({ style, after = 0, children }: { style: CSSProperties; after?: num
 /** where an email's images come from: a mail app loads them from the open web, so never a relative address */
 const PUBLIC_SITE = 'https://hisn-sa.org'
 
-/** the card's width on a computer; on a phone it is the screen's (styles.container) */
+/** the card's width on a computer (also in styles.container); on a phone it is the screen's */
 const WIDTH = 560
 
 /** in every email's <head>: the design is for light only, so Apple Mail leaves its colours as they are in dark mode */
@@ -91,21 +94,24 @@ export function LightOnly() {
 }
 
 /**
- * The white card everything is on. Outlook on Windows ignores max-width, so the width is an attribute, and the table
- * around it has a fixed layout: without it, the card would never get narrower than that on a phone. The language and
- * direction are here because some clients (Gmail) drop <html> and <body>.
+ * The white card everything is on, as wide as the screen up to WIDTH. Outlook on Windows ignores max-width, so there the
+ * width comes from the cell around the card, between two empty ones: a cell's width is only a wish, and it gives way on a
+ * phone. Never put a width in pixels on a table instead: iPhones ignore a max-width in % on it, and cut the email off.
+ * The language and direction are here because some clients (Gmail) drop <html> and <body>.
  */
 export function Card({ locale, children }: { locale: Locale; children: ReactNode }) {
   const language = { lang: locale, dir: dirFor(locale) }
   return (
-    <table role="presentation" {...language} width="100%" border={0} cellPadding="0" cellSpacing="0" style={{ tableLayout: 'fixed' }}>
+    <table role="presentation" {...language} width="100%" border={0} cellPadding="0" cellSpacing="0">
       <tbody>
         <tr>
-          <td align="center">
-            <Container {...language} width={WIDTH} style={styles.container}>
+          <td style={styles.side}>&nbsp;</td>
+          <td width={WIDTH} align="center">
+            <Container {...language} style={styles.container}>
               <Frame locale={locale}>{children}</Frame>
             </Container>
           </td>
+          <td style={styles.side}>&nbsp;</td>
         </tr>
       </tbody>
     </table>
