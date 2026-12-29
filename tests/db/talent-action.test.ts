@@ -302,8 +302,8 @@ describe('submitTalent', () => {
 
   it('the longest answers the form accepts fit the database', async () => {
     const user = await person()
-    const long = { job_title: 200, employer: 200, major_exact: 200, university_other: 200, tools: 200, certifications: 200, other_languages: 200, experience_summary: 1500, top_project: 1500, career_goal: 1500 }
-    const answers = { ...graduateAnswers, ...Object.fromEntries(Object.entries(long).map(([key, n]) => [key, 'ع'.repeat(n)])), top_project: '😀'.repeat(1500), career_goal: '😀'.repeat(1100) }
+    const long = { job_title: 200, employer: 200, major_exact: 200, city_other: 200, university_other: 200, tools: 200, certifications: 200, other_languages: 200, experience_summary: 1500, top_project: 1500, career_goal: 1500 }
+    const answers = { ...graduateAnswers, city: 'ABROAD', university: 'OTHER', ...Object.fromEntries(Object.entries(long).map(([key, n]) => [key, 'ع'.repeat(n)])), top_project: '😀'.repeat(1500), career_goal: '😀'.repeat(1100) }
     expect(await submit(cvFor(user), answers)).toEqual({ ok: true })
     // a little more is refused with a message, before the database would refuse it without one
     const tooBig = { ...answers, experience_summary: '😀'.repeat(1500), career_goal: '😀'.repeat(1500) }

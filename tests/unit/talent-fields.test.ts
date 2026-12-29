@@ -7,7 +7,7 @@ import en from '@/lib/i18n/en.json'
 import { profileErrors } from '@/lib/profile/schema'
 import { CV_MAX_BYTES, cvProblem } from '@/lib/talent/cv'
 import {
-  answersForEditing, branchOf, BRANCH_FIELD, sectionsFor, talentAnswersSchema, talentSections, type TalentField,
+  answersForEditing, branchOf, BRANCH_FIELD, isAsked, sectionsFor, talentAnswersSchema, talentSections, type TalentField,
 } from '@/lib/talent/fields'
 import { graduateAnswers, graduateOnly, studentAnswers, studentOnly } from '@/tests/fixtures/talent-answers'
 
@@ -35,12 +35,12 @@ describe("the owner's list (docs/tasks/abdulaziz.md, A-11)", () => {
   }
   const code = (cell: string) => cell.replaceAll('`', '')
   const questions = new Map(
-    [...list.matchAll(/^(\d+)\. (.*?)( \*)? — (?:help: «(.*?)» — )?/gm)].map((m) => [m[1], { label: m[2], required: !!m[3], hint: m[4] }]),
+    [...list.matchAll(/^(\d+[a-z]?)\. (.*?)( \*)? — (?:help: «(.*?)» — )?/gm)].map((m) => [m[1], { label: m[2], required: !!m[3], hint: m[4] }]),
   )
 
   it('has the same questions, in order: section, key, kind, required, header', () => {
     const rows = table('| No. | Section |').map(([, section, key, kind, required, , header]) => [code(section), code(key), kind, required, header])
-    expect(rows).toHaveLength(37)
+    expect(rows).toHaveLength(38)
     const ours = talentSections.flatMap((s) => s.fields.map((f) => [s.key, f.key, f.kind, f.required ? 'yes' : 'no', f.exportHeader]))
     expect(ours).toEqual(rows)
   })
@@ -54,6 +54,8 @@ describe("the owner's list (docs/tasks/abdulaziz.md, A-11)", () => {
       expect(f.rules?.maxLength, key).toBe(longest ? Number(longest[1]) : undefined)
       const most = /^max (\d)$/.exec(rules)
       expect(f.rules?.maxItems, key).toBe(most ? Number(most[1]) : undefined)
+      const [when, ...codes] = [...(/asked only when (.*)$/.exec(rules)?.[1] ?? '').matchAll(/`(\w+)`/g)].map((m) => m[1])
+      expect(f.onlyWhen, key).toEqual(when ? { field: when, codes } : undefined)
     }
   })
 
@@ -133,7 +135,7 @@ describe('talentAnswersSchema', () => {
   it.each([
     ['student', studentAnswers], ['graduate', graduateAnswers],
   ] as const)('refuses %s answers without any one of the required answers', (branch, answers) => {
-    const required = sectionsFor(branch).flatMap((s) => s.fields).filter((f) => f.required)
+    const required = sectionsFor(branch).flatMap((s) => s.fields).filter((f) => f.required && isAsked(f, answers))
     for (const f of required) {
       for (const missing of [without(answers, f.key), { ...answers, [f.key]: null }, { ...answers, [f.key]: f.kind === 'multi' ? [] : '  ' }]) {
         expect(errorsOf(missing)?.[f.key], f.key).toBe('talent.error.required')
@@ -179,6 +181,23 @@ describe('talentAnswersSchema', () => {
       expect(errorsOf(student({ [key]: chosen, [text]: 'x'.repeat(201) }))).toEqual({ [text]: 'talent.error.tooLong' })
       expect(talentAnswersSchema.parse(student({ [key]: chosen, [text]: ' من معرض ' }))).toEqual(student({ [key]: chosen, [text]: 'من معرض' }))
       expect(talentAnswersSchema.parse(student({ [key]: plain, [text]: 'x' }))).toEqual(student({ [key]: plain }))
+    }
+  })
+
+  it('the own city and the name of the university: required with the answers that ask for them, dropped with the rest', () => {
+    for (const [key, text, asking, plain] of [
+      ['city', 'city_other', ['OTHER_KSA', 'ABROAD'], 'RIYADH'],
+      ['university', 'university_other', ['OTHER', 'ABROAD'], 'KFUPM'],
+    ] as const) {
+      for (const code of asking) {
+        expect(errorsOf(student({ [key]: code })), code).toEqual({ [text]: 'talent.error.required' })
+        expect(errorsOf(student({ [key]: code, [text]: '  ' })), code).toEqual({ [text]: 'talent.error.required' })
+        expect(errorsOf(student({ [key]: code, [text]: 'x'.repeat(201) })), code).toEqual({ [text]: 'talent.error.tooLong' })
+        expect(talentAnswersSchema.parse(student({ [key]: code, [text]: ' Muscat ' }))).toEqual(student({ [key]: code, [text]: 'Muscat' }))
+      }
+      expect(talentAnswersSchema.parse(student({ [key]: plain, [text]: 'left over' }))).toEqual(student({ [key]: plain }))
+      expect(errorsOf(student({ [key]: '' }))).toEqual({ [key]: 'talent.error.required' })
+      for (const f of field(key).options!) expect(isAsked(field(text), { [key]: f.code }), f.code).toBe((asking as readonly string[]).includes(f.code))
     }
   })
 
@@ -234,7 +253,10 @@ describe('talentAnswersSchema', () => {
 
   it("keeps the answers under the database's 20,000 bytes, and accepts the longest Arabic ones", () => {
     const longest = (letter: string) =>
-      graduate(Object.fromEntries(allFields.filter((f) => f.kind === 'text' || f.kind === 'textarea').filter((f) => f.key !== 'phone').map((f) => [f.key, letter.repeat(f.rules!.maxLength!)])))
+      graduate({
+        city: 'ABROAD', university: 'OTHER',
+        ...Object.fromEntries(allFields.filter((f) => f.kind === 'text' || f.kind === 'textarea').filter((f) => f.key !== 'phone').map((f) => [f.key, letter.repeat(f.rules!.maxLength!)])),
+      })
     expect(errorsOf(longest('ع'))).toBeNull()
     expect(errorsOf(longest('😀'))).toEqual({ experience_summary: 'talent.error.tooLong' })
   })
@@ -264,6 +286,12 @@ describe('answersForEditing', () => {
     const stored = student({ city: 'ATLANTIS', skills: ['EMBEDDED', 'ALCHEMY'], employer_types: ['GONE'], email: 'x@x.com', heard_from_other: 'x' })
     const expected = without(without(student({ skills: ['EMBEDDED'] }), 'city'), 'employer_types')
     expect(answersForEditing(stored)).toEqual(expected)
+  })
+
+  it('keeps the own city and the name of the university only with the answers that ask for them', () => {
+    const asked = student({ city: 'ABROAD', city_other: 'Muscat', university: 'OTHER', university_other: 'X' })
+    expect(answersForEditing(asked)).toEqual(asked)
+    expect(answersForEditing(student({ city_other: 'Muscat', university_other: 'X' }))).toEqual(studentAnswers)
   })
 
   it('drops values of the wrong shape; anything but an object gives no answers', () => {

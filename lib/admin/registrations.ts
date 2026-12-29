@@ -1,4 +1,4 @@
-import { label } from '@/lib/data/labels'
+import { label, majorName } from '@/lib/data/labels'
 import type { supabaseProdServer } from '@/lib/db/prod'
 import { t, type StringKey } from '@/lib/i18n/t'
 import { formatRiyadh } from '@/lib/time/riyadh'
@@ -64,7 +64,7 @@ export function personLabels(p: Person) {
   return {
     name: p.full_name_ar,
     email: p.email,
-    major: p.major_code === 'OTHER' ? p.major_other : label('majors', p.major_code, 'ar'),
+    major: majorName(p.major_code, p.major_other, 'ar'),
     level: label('levels', p.academic_level_code, 'ar'),
     gender: t('ar', p.gender === 'male' ? 'admin.export.gender.male' : 'admin.export.gender.female'),
   }

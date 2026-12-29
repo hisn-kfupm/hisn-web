@@ -27,3 +27,12 @@ export function label(file: 'majors' | 'levels', code: string, locale: Locale): 
 export function labelEn(file: 'majors' | 'levels', code: string): string {
   return label(file, code, 'en')
 }
+
+/** «أخرى» and «هندسة أخرى»: the person writes the major in their own words, in profiles.major_other */
+const OWN_WORDS = ['OTHER', 'ENG_OTHER']
+export const needsMajorText = (code: string) => OWN_WORDS.includes(code)
+
+/** A person's major: their own words when it has them, else the list's name (profiles saved before «هندسة أخرى» asked have none). */
+export function majorName(code: string, own: string | null | undefined, locale: Locale): string {
+  return (needsMajorText(code) && own) || label('majors', code, locale)
+}

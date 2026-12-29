@@ -144,6 +144,12 @@ describe('saveProfile', () => {
     expect(await profile(user.id)).toBeNull()
   })
 
+  it('saves the own major of «هندسة أخرى», and asks for it when it is missing', async () => {
+    expect(await saveProfile({ ...input, major_code: 'ENG_OTHER' })).toStrictEqual({ ok: false, errors: { major_other: 'profile.error.majorOther' } })
+    expect(await saveProfile({ ...input, major_code: 'ENG_OTHER', major_other: 'هندسة الطيران' })).toStrictEqual({ ok: true })
+    expect(await query('select major_code, major_other from profiles where id = $1', [user.id])).toStrictEqual([{ major_code: 'ENG_OTHER', major_other: 'هندسة الطيران' }])
+  })
+
   it('first save with yes clears an earlier unsubscribe (signup)', async () => {
     await query("insert into email_unsubscribes (email, source) values ($1, 'link')", [user.email])
     await saveProfile({ ...input, announcements_opt_in: true })

@@ -12,7 +12,7 @@ import type { StringKey } from '@/lib/i18n/t'
 */
 
 /** stored with every submission; change it whenever a question or an option changes */
-export const FIELDS_VERSION = 'final-1'
+export const FIELDS_VERSION = 'final-2'
 
 export type Branch = 'student' | 'graduate' // graduate = graduates and employees
 export type TalentOption = { code: string; labelKey: StringKey; exportLabel: string } // codes append-only after launch
@@ -26,6 +26,8 @@ export type TalentField = {
   options?: TalentOption[]
   /** single and multi: the option OTHER adds free text, stored under otherKey(key) */
   allowOther?: boolean
+  /** asked, and required as `required` says, only when another question has one of these answers; otherwise dropped */
+  onlyWhen?: { field: string; codes: string[] }
   /** single only; without it, radio buttons */
   control?: 'dropdown'
   rules?: {
@@ -93,6 +95,7 @@ export const talentSections: TalentSection[] = [
         ...CITIES,
         ['OTHER_KSA', 'Other city in Saudi Arabia'], ['ABROAD', 'Outside Saudi Arabia'],
       ]) }),
+      field('text', 'city_other', 'City name (if other or abroad)', { onlyWhen: { field: 'city', codes: ['OTHER_KSA', 'ABROAD'] }, ...short }),
       field('single', 'heard_from', 'How they heard about the database', { allowOther: true, options: options('heard_from', [
         ['HISN_ACCOUNTS', "Hisn's accounts"], ['HISN_EVENT', 'At a Hisn event'], ['FRIEND', 'Friend or colleague'],
         ['UNI_OR_WORK', 'University or employer'], ['OTHER', 'Other'],
@@ -160,7 +163,7 @@ export const talentSections: TalentSection[] = [
         ['TVTC', 'Technical colleges and institutes'], ['RCJY', 'Royal Commission colleges in Jubail and Yanbu'],
         ['ABROAD', 'University outside Saudi Arabia'], ['OTHER', 'Other'],
       ]) }),
-      field('text', 'university_other', 'University name (if other or abroad)', { ...optional, ...short }),
+      field('text', 'university_other', 'University name (if other or abroad)', { onlyWhen: { field: 'university', codes: ['ABROAD', 'OTHER'] }, ...short }),
       field('text', 'major_exact', 'Exact major name', { hint: true, ...short }),
       field('single', 'graduation_year', 'Graduation year', { control: 'dropdown', options: options('graduation_year', [
         ...YEARS,
@@ -269,6 +272,11 @@ export function sectionsFor(branch: Branch | null): TalentSection[] {
   return talentSections.filter((section) => !section.branch || section.branch === branch)
 }
 
+/** whether the form asks this question, given the other answers; its section is a separate matter (sectionsFor) */
+export function isAsked(f: TalentField, answers: Answers): boolean {
+  return !f.onlyWhen || f.onlyWhen.codes.some((code) => code === answers[f.onlyWhen!.field])
+}
+
 // Checking one answer ----------------------------------------------------------------------------------------------
 
 /** a value to store, a problem to show, or neither: nothing was answered */
@@ -368,7 +376,7 @@ const LONGEST_FIELD = 'experience_summary'
 
 /**
  * Checks the shared sections and the chosen branch's. Anything else is left out: unknown keys, the other branch's
- * answers, the text of an "other" that isn't chosen, and a GPA with «لا ينطبق». Every problem is reported at once,
+ * answers, the text of an "other" that isn't chosen, a question that isn't asked (onlyWhen), and a GPA with «لا ينطبق». Every problem is reported at once,
  * each on its field, as a string key.
  */
 export const talentAnswersSchema: z.ZodType<Record<string, unknown>> = z.unknown().transform((input, context) => {
@@ -380,6 +388,7 @@ export const talentAnswersSchema: z.ZodType<Record<string, unknown>> = z.unknown
 
   const answers: Answers = {}
   for (const f of sectionsFor(branchOf(input)).flatMap((section) => section.fields)) {
+    if (!isAsked(f, input)) continue
     const checked = checkField(f, input)
     if ('error' in checked) fail(checked.error, [f.key])
     if (!('value' in checked)) continue
@@ -405,7 +414,7 @@ export function answersForEditing(stored: unknown): Record<string, unknown> {
   const answers: Answers = {}
   for (const f of talentSections.flatMap((section) => section.fields)) {
     const value = stored[f.key]
-    const kept = keepForEditing(f, value)
+    const kept = isAsked(f, stored) ? keepForEditing(f, value) : undefined
     if (kept === undefined) continue
     answers[f.key] = kept
     const other = stored[otherKey(f.key)]

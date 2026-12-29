@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest'
 import { hasDeptIcon } from '@/lib/data/dept-icons'
-import { academicLevels, departments, label, labelEn, majors } from '@/lib/data/labels'
+import { academicLevels, departments, label, labelEn, majorName, majors, needsMajorText } from '@/lib/data/labels'
 import { t, type StringKey } from '@/lib/i18n/t'
 
 /*
@@ -87,6 +87,14 @@ describe('labels', () => {
     expect(label('levels', 'PHD', 'ar')).toBe('دكتوراه')
     expect(label('levels', 'PHD', 'en')).toBe('Doctorate')
     expect(labelEn('levels', 'BACHELOR')).toBe("Bachelor's")
+  })
+  it('the majors that ask for the person’s own words are «أخرى» and «هندسة أخرى»', () => {
+    expect(majors.filter((m) => needsMajorText(m.code)).map((m) => m.ar)).toEqual(['هندسة أخرى', 'أخرى'])
+    expect(majorName('ENG_OTHER', 'هندسة الطيران', 'ar')).toBe('هندسة الطيران')
+    expect(majorName('OTHER', 'التصوير', 'en')).toBe('التصوير')
+    // saved before «هندسة أخرى» asked for it
+    expect(majorName('ENG_OTHER', null, 'en')).toBe('Other Engineering')
+    expect(majorName('SWE', null, 'ar')).toBe(label('majors', 'SWE', 'ar'))
   })
   it('throws on unknown codes in both languages', () => {
     expect(() => label('majors', 'NOPE', 'ar')).toThrow('unknown code NOPE')

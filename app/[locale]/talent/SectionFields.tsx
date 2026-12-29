@@ -3,7 +3,7 @@ import { CircleAlert } from 'lucide-react'
 import { Icon } from '@/components/ui/Icon'
 import type { Locale } from '@/lib/i18n/locale'
 import { t } from '@/lib/i18n/t'
-import { choseOther, otherKey, type TalentField, type TalentSection } from '@/lib/talent/fields'
+import { choseOther, isAsked, otherKey, type TalentField, type TalentSection } from '@/lib/talent/fields'
 
 /** what the form holds: text as typed, one code, or several */
 export type Values = Record<string, string | string[]>
@@ -40,7 +40,8 @@ type Props = {
 
 /**
  * One section's questions (A-28), in the form's order: a control for each by its kind. Choices are radio buttons or
- * checkboxes in a fieldset, the long lists dropdowns, and "other" opens a text field.
+ * checkboxes in a fieldset, the long lists dropdowns, and "other" opens a text field. A question that depends on another
+ * answer (onlyWhen) shows only with it.
  */
 export function SectionFields({ locale, section, values, ids, problem, onChange }: Props) {
   /** the attributes every control of one answer shares */
@@ -130,7 +131,7 @@ export function SectionFields({ locale, section, values, ids, problem, onChange 
     )
   }
 
-  return section.fields.map((f) => {
+  return section.fields.filter((f) => isAsked(f, values)).map((f) => {
     const name = (
       <>
         {t(locale, f.labelKey)}

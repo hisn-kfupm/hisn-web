@@ -175,6 +175,15 @@ describe('all-accounts', () => {
     expect(rows.find((r) => r['البريد الإلكتروني'] === 'u10@test.local')?.['التخصص']).toBe('Mechanical Engineering')
   })
 
+  it('shows the own major of «هندسة أخرى», and its name when the profile has none', async () => {
+    const [own, none] = await Promise.all(['own', 'none'].map((tag) => createUser({ email: `major-${tag}-${Date.now()}@test.local` })))
+    await db.query(`update profiles set major_code = 'ENG_OTHER', major_other = 'هندسة الطيران' where id = $1`, [own.id])
+    await db.query(`update profiles set major_code = 'ENG_OTHER', major_other = null where id = $1`, [none.id])
+    const { rows } = await table(await get('all-accounts'))
+    const major = (user: User) => rows.find((r) => r['البريد الإلكتروني'] === user.email)?.['التخصص']
+    expect([major(own), major(none)]).toEqual(['هندسة الطيران', 'هندسة أخرى'])
+  })
+
   it('writes created_at in Riyadh time with Arabic digits', async () => {
     const { rows } = await table(await get('all-accounts'))
     const { rows: [profile] } = await db.query<{ created_at: Date }>("select created_at from profiles where email = 'u02@test.local'")

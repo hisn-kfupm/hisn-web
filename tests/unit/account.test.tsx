@@ -120,6 +120,19 @@ describe('ProfileForm', () => {
     expect(mocks.saveProfile.mock.calls[0][0]).toMatchObject({ major_code: 'SWE', major_other: null })
   })
 
+  it('«هندسة أخرى» asks for the major too, and sends it', async () => {
+    mocks.saveProfile.mockResolvedValue({ ok: true })
+    const user = userEvent.setup()
+    renderForm()
+    await user.selectOptions(screen.getByLabelText(t('ar', 'account.major')), 'هندسة أخرى')
+    const own = screen.getByLabelText(t('ar', 'account.majorOther'))
+    expect(own).toBeRequired()
+    await user.type(own, 'هندسة الطيران')
+    await user.click(save())
+    await waitFor(() => expect(mocks.saveProfile).toHaveBeenCalledTimes(1))
+    expect(mocks.saveProfile.mock.calls[0][0]).toMatchObject({ major_code: 'ENG_OTHER', major_other: 'هندسة الطيران' })
+  })
+
   it('says when the save worked', async () => {
     mocks.saveProfile.mockResolvedValue({ ok: true })
     const user = userEvent.setup()

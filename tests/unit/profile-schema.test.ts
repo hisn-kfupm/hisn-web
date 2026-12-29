@@ -26,6 +26,12 @@ describe('profileSchema', () => {
     expect(problems({ ...valid, major_code: 'OTHER' })).toStrictEqual({ major_other: 'profile.error.majorOther' })
   })
 
+  it('needs it for ENG_OTHER too, and keeps it', () => {
+    expect(problems({ ...valid, major_code: 'ENG_OTHER' })).toStrictEqual({ major_other: 'profile.error.majorOther' })
+    expect(problems({ ...valid, major_code: 'ENG_OTHER', major_other: ' ' })).toStrictEqual({ major_other: 'profile.error.majorOther' })
+    expect(profileSchema.parse({ ...valid, major_code: 'ENG_OTHER', major_other: ' هندسة طيران ' }).major_other).toBe('هندسة طيران')
+  })
+
   it('drops major_other for a listed major', () => {
     const result = profileSchema.safeParse({ ...valid, major_code: 'SWE', major_other: 'x' })
     expect(result.success && result.data.major_other).toBeNull()

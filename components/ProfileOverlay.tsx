@@ -8,7 +8,7 @@ import { Button } from '@/components/ui/Buttons'
 import { Icon } from '@/components/ui/Icon'
 import { getSession } from '@/lib/auth/session'
 import { cn } from '@/lib/cn'
-import { academicLevels, label, majors } from '@/lib/data/labels'
+import { academicLevels, label, majors, needsMajorText } from '@/lib/data/labels'
 import type { FieldErrors } from '@/lib/forms/types'
 import type { Locale } from '@/lib/i18n/locale'
 import { t, type StringKey } from '@/lib/i18n/t'
@@ -57,7 +57,7 @@ function Notice({ id, role, children }: { id?: string; role?: 'alert'; children:
 
 /**
  * The profile step (dev-2 D2-7, spec §7.2) as a modal <dialog>, in the page's language: Arabic
- * name, major (with a typed major for «أخرى»), academic level, gender with nothing chosen, and the
+ * name, major (with a typed major for «أخرى» and «هندسة أخرى»), academic level, gender with nothing chosen, and the
  * announcements box unticked. There is no language field: the save carries the page's language,
  * which becomes the email language (changed later on /account). The server checks everything
  * (saveProfile) and names each problem, shown under its field. ProfileGateProvider
@@ -83,8 +83,8 @@ export function ProfileOverlay({ locale, onClose, onSaved }: Props) {
 
   const controlId = (field: Field) => (field === 'gender' ? `${id}-male` : `${id}-${field}`)
   const errorId = (field: Field) => `${id}-${field}-error`
-  /** major_other has a field only while «أخرى» is the major */
-  const shown = (field: Field) => field !== 'major_other' || fields.major_code === 'OTHER'
+  /** major_other has a field only while the major is «أخرى» or «هندسة أخرى» */
+  const shown = (field: Field) => field !== 'major_other' || needsMajorText(fields.major_code)
 
   useEffect(() => {
     const box = dialog.current
@@ -135,7 +135,7 @@ export function ProfileOverlay({ locale, onClose, onSaved }: Props) {
     const input = {
       full_name_ar: fields.full_name_ar,
       major_code: fields.major_code,
-      major_other: fields.major_code === 'OTHER' ? fields.major_other : null,
+      major_other: needsMajorText(fields.major_code) ? fields.major_other : null,
       academic_level_code: fields.academic_level_code,
       gender: fields.gender,
       announcements_opt_in: fields.announcements_opt_in,
@@ -293,7 +293,7 @@ export function ProfileOverlay({ locale, onClose, onSaved }: Props) {
             {problem('major_code')}
           </div>
 
-          {fields.major_code === 'OTHER' && (
+          {needsMajorText(fields.major_code) && (
             <div>
               <label htmlFor={controlId('major_other')} className={labelClass}>
                 {t(locale, 'profile.majorOther')}

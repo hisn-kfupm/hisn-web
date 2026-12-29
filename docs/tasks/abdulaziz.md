@@ -634,13 +634,14 @@ Rules for the list:
 **Interfaces — produces:**
 ```ts
 // lib/talent/fields.ts
-export const FIELDS_VERSION = 'final-1'
+export const FIELDS_VERSION = 'final-2'
 export type Branch = 'student' | 'graduate'                    // graduate = graduates and employees
 export type TalentOption = { code: string; labelKey: StringKey; exportLabel: string }   // codes append-only after launch
 export type TalentField = {
   key: string; labelKey: StringKey; hintKey?: StringKey; exportHeader: string;
   kind: 'text' | 'textarea' | 'number' | 'date' | 'url' | 'single' | 'multi' | 'scale'; required: boolean;
   options?: TalentOption[]; allowOther?: boolean;              // single and multi; "other" adds free text
+  onlyWhen?: { field: string; codes: string[] };               // asked, and required, only for these answers of another question
   control?: 'dropdown';                                        // single only; without it, radio buttons
   rules?: { min?: number; max?: number; minLength?: number; maxLength?: number; minItems?: number; maxItems?: number; pattern?: RegExp;
             maxByField?: { field: string; max: Record<string, number> } }   // gpa: { field: 'gpa_scale', max: { '4': 4, '5': 5, '100': 100 } }
@@ -753,6 +754,7 @@ Source: screenshots of the live Google Form, 27 Dec 2026. Copy every label, help
 5. رقم الجوال * — help: «مثال: 0551234567» — short text
 6. مدينة الإقامة الحالية * — dropdown:
    الرياض، جدة، مكة المكرمة، المدينة المنورة، الدمام، الخبر، الظهران، الأحساء، الجبيل، القطيف، حفر الباطن، الخرج، الطائف، ينبع، تبوك، أبها، خميس مشيط، القصيم، حائل، جازان، نجران، الباحة، الجوف، عرعر، مدينة أخرى داخل المملكة، خارج المملكة
+6a. اكتب مدينتك * — short text — **[only for «مدينة أخرى داخل المملكة» and «خارج المملكة»; added 29 Dec 2026]**
 7. كيف عرفت عن قاعدة المواهب؟ * — radio: حسابات حصن / خلال فعالية من فعاليات حصن / صديق أو زميل / الجامعة أو جهة العمل / أخرى: (text) — **[moved here from the form's section ٢, 27 Dec 2026]**
 
 #### Section ٢. وضعك الحالي
@@ -774,7 +776,7 @@ Section help: «للطلاب: بيانات الدرجة اللي تدرسها ح
 15. أعلى درجة علمية * — radio: دبلوم / بكالوريوس / ماجستير / دكتوراه — **[from profile, never asked; A-31 adds دبلوم to the profile]**
 16. الجامعة * — dropdown:
     جامعة الملك فهد للبترول والمعادن، جامعة الملك سعود، جامعة الملك عبدالعزيز، جامعة الملك عبدالله للعلوم والتقنية (كاوست)، جامعة الإمام عبدالرحمن بن فيصل، جامعة الإمام محمد بن سعود الإسلامية، جامعة الأميرة نورة بنت عبدالرحمن، جامعة الأمير سطام بن عبدالعزيز، جامعة الملك فيصل، جامعة القصيم، جامعة أم القرى، جامعة طيبة، جامعة الملك خالد، جامعة الطائف، جامعة جدة، جامعة تبوك، جامعة حائل، جامعة جازان، جامعة نجران، جامعة الباحة، جامعة الجوف، جامعة الحدود الشمالية، جامعة حفر الباطن، جامعة المجمعة، جامعة شقراء، جامعة بيشة، الجامعة السعودية الإلكترونية، جامعة الأمير سلطان، جامعة الفيصل، جامعة الأمير محمد بن فهد، جامعة عفت، جامعة دار الحكمة، الكليات والمعاهد التقنية، كليات الهيئة الملكية بالجبيل وينبع، جامعة خارج المملكة، أخرى
-17. اسم الجامعة (إذا اخترت «أخرى» أو «خارج المملكة») — short text, optional
+17. اسم الجامعة * — short text — **[only for «أخرى» and «جامعة خارج المملكة»; changed 29 Dec 2026: it was always shown, and optional]**
 18. مجال التخصص * — help: «اختر الأقرب لتخصصك، واكتب اسمه بالضبط في السؤال اللي بعده» — dropdown — **[from profile, never asked; A-31 gives the profile this list]**:
     الهندسة الكهربائية والإلكترونية، هندسة الاتصالات، الهندسة الميكانيكية، هندسة الطيران والفضاء، هندسة الحاسب، هندسة التحكم والأجهزة، الهندسة الصناعية وهندسة النظم، الهندسة الكيميائية، هندسة المواد، الهندسة المدنية، العمارة والتصميم الداخلي، هندسة أخرى، علوم الحاسب، هندسة البرمجيات، الأمن السيبراني، الذكاء الاصطناعي وعلوم البيانات، نظم وتقنية المعلومات، الجغرافيا ونظم المعلومات الجغرافية، العلوم (فيزياء، كيمياء، رياضيات، إحصاء)، إدارة الأعمال، إدارة المشاريع، سلاسل الإمداد واللوجستيات، المالية والمحاسبة، الموارد البشرية، التسويق والإعلام، القانون، اللغات والترجمة، العلوم العسكرية والأمنية، أخرى
 19. اسم التخصص بالضبط * — help: «مثال: هندسة الطيران، Software Engineering» — short text — **[asked, with this help text]**
@@ -825,6 +827,7 @@ Proposed 27 Dec 2026; approved when this PR is merged. The question numbers are 
 - Not in `talentSections`: 1, 3, 15 and 18 (from the profile), 42 (the CV upload, shown in section `links`), 43 (consent) and 44 (the announcements subscription).
 - Lengths, the mobile format and the LinkedIn check are not in the form; the owner approved them on 27 Dec 2026. The lengths keep `answers` under the database's 20,000 bytes.
 - Arabic digits typed in the mobile and number fields are converted before checking.
+- "Asked only when" is `onlyWhen`: with any other answer the question is hidden, and what was written in it is not saved.
 - "Dropdown" is `control: 'dropdown'`; every other `single` is radio buttons and every `multi` is checkboxes.
 
 | No. | Section | `key` | `kind` | Required | Rules | `exportHeader` |
@@ -833,6 +836,7 @@ Proposed 27 Dec 2026; approved when this PR is merged. The question numbers are 
 | 4 | `personal` | `nationality` | single | yes | – | Nationality |
 | 5 | `personal` | `phone` | text | yes | `05` + 8 digits, or `+` and 8–15 digits | Mobile |
 | 6 | `personal` | `city` | single | yes | dropdown | City of residence |
+| 6a | `personal` | `city_other` | text | yes | ≤ 200; asked only when `city` is `OTHER_KSA` or `ABROAD` | City name (if other or abroad) |
 | 7 | `personal` | `heard_from` | single | yes | `allowOther` | How they heard about the database |
 | 8 | `status` | `status` | single | yes | `BRANCH_FIELD`: `STUDENT_UG`, `STUDENT_PG` → `student`; the rest → `graduate` | Current status |
 | 9 | `student` | `training_done` | single | yes | – | Training completed |
@@ -842,7 +846,7 @@ Proposed 27 Dec 2026; approved when this PR is merged. The question numbers are 
 | 13 | `graduate` | `employer_sector` | single | yes | – | Employer sector |
 | 14 | `graduate` | `career_level` | single | yes | – | Career level |
 | 16 | `education` | `university` | single | yes | dropdown | University |
-| 17 | `education` | `university_other` | text | no | ≤ 200 | University name (if other or abroad) |
+| 17 | `education` | `university_other` | text | yes | ≤ 200; asked only when `university` is `ABROAD` or `OTHER` | University name (if other or abroad) |
 | 19 | `education` | `major_exact` | text | yes | ≤ 200 | Exact major name |
 | 20 | `education` | `graduation_year` | single | yes | dropdown | Graduation year |
 | 21 | `education` | `gpa_scale` | single | yes | – | GPA scale |
