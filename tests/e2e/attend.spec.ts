@@ -2,7 +2,7 @@ import { expect, test } from '@playwright/test'
 import { t } from '@/lib/i18n/t'
 import { addRegistration } from '../db/helpers'
 import { attendedVia, screenPath } from './helpers/attendance'
-import { readQr } from './helpers/qr'
+import { scanQr } from './helpers/qr'
 import { cleanUp, newEmail, newEvent, signIn, signInReady } from './helpers/people'
 
 /*
@@ -30,7 +30,7 @@ test('scan the shared screen, sign in with an emailed code, confirm', async ({ b
   await display.goto(screenPath(eventId))
   const qr = display.getByRole('img', { name: t('ar', 'attend.screen.qr') }).filter({ visible: true })
   await expect(qr).toBeVisible()
-  const scanned = readQr(await qr.screenshot())
+  const scanned = await scanQr(qr)
   expect(new URL(scanned).pathname).toBe('/api/attend')
 
   const phone = await (await browser.newContext()).newPage()
